@@ -1,10 +1,11 @@
 /** Offline paired retrieval on public LoCoMo turns. No generated answers. An optional loopback service embeds public text. */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { getEncoding } from 'js-tiktoken'
 import { prepareRecall, prepareSearch } from '../src/retrieval.ts'
-import { localVectors, pairs, prepareSemantic, queryText } from '../src/semantic.ts'
+import { localVectors, meanVector, pairs, prepareSemantic, queryViews } from '../src/semantic.ts'
 import panel from './locomo-80.json' with { type: 'json' }
 
 interface Turn { dia_id: string; speaker: string; text: string }
@@ -15,6 +16,7 @@ interface Conversation {
 
 const [file, split = 'eval', flag, portText, rerankText] = process.argv.slice(2)
 assert.ok(file && ['dev', 'eval'].includes(split), 'Usage: node research/multihop.ts path/to/locomo10.json [dev|eval]')
+const audit = process.env.MINDMEM_RETRIEVAL_LOG && resolve(process.env.MINDMEM_RETRIEVAL_LOG)
 const mem0 = flag === '--mem0'
 const semantic = flag === '--semantic' || mem0
 const port = Number(portText)
@@ -24,6 +26,7 @@ assert.ok(!flag || semantic && Number.isSafeInteger(port) && port > 0 && port <=
 const raw = readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
 assert.equal(createHash('sha256').update(raw).digest('hex'),
   '79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4', 'Unexpected LoCoMo revision')
+if (audit) writeFileSync(audit, '', { flag: 'wx', mode: 0o600 })
 const conversations = JSON.parse(raw) as Conversation[]
 const exclude = new Set(panel.map(row => row.id))
 const encoding = getEncoding('o200k_base')
@@ -64,7 +67,7 @@ function measure(rank: Ranker, task: string, gold: Set<string>) {
   const ids = new Set(hits.map(row => row.id))
   assert.equal(ids.size, k)
   const recall = [...gold].filter(id => ids.has(id)).length / gold.size
-  return { recall, complete: recall === 1, tokens: hits.reduce((sum, hit) => sum + hit.tokens, 0), ms }
+  return { ids: [...ids], recall, complete: recall === 1, tokens: hits.reduce((sum, hit) => sum + hit.tokens, 0), ms }
 }
 
 type Result = ReturnType<typeof measure>
@@ -102,13 +105,19 @@ for (const [i, { conversation, qa }] of conversations.entries()) {
       semanticRows.push({ base: linked, enhanced: measure(() => hits, question, gold), queryMs })
     } else if (rank) {
       const start = performance.now()
-      const [query] = await encode([queryText(question)])
+      const query = meanVector(await encode(queryViews(question, entries)))
       const hits = rerankPort
-        ? await rank.rerank(question, query!, k, rerankPort, AbortSignal.timeout(30000))
-        : rank(question, query!, k)
+        ? await rank.rerank(question, query, k, rerankPort, AbortSignal.timeout(30000))
+        : rank(question, query, k)
       const queryMs = performance.now() - start
       const enhanced = measure(() => hits, question, gold)
       semanticRows.push({ base: linked, enhanced, queryMs })
+    }
+    if (audit && category === 1) {
+      const hits = semantic ? semanticRows.at(-1)!.enhanced : linked
+      appendFileSync(audit, JSON.stringify({
+        id: 'conv' + i + '_q' + j, expected: [...gold], retrieved: hits.ids,
+      }) + '\n')
     }
     results.push({ category, old, direct, linked })
   }

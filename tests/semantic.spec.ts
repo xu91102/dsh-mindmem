@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { localVectors, prepareSemantic, pairs } from '../src/semantic.ts'
+import { localVectors, prepareSemantic, pairs, queryText, semanticPool } from '../src/semantic.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
 
 it('checks vector order, unit normalizes each row and rejects incomplete and non-finite results', async () => {
@@ -62,4 +62,53 @@ it('uses prior intent only for continuations and supports explicit suppression',
   expect(intent('review this', ['编译一下']).needs).toEqual(['review'])
   expect(optedOut("Don't use any saved memories")).toBe(true)
   expect(optedOut('Review memory allocation')).toBe(false)
+})
+
+it('keeps a distinctive source ahead of repeated generic replies with slightly higher cosine', () => {
+  const chat = ['Thanks for letting me know', 'Thanks for telling me that', 'Thanks for letting me know', 'We moved into the new flat']
+  const rows = chat.map((quote, i) => ({ quote, session: String(i) }))
+  const rank = prepareSemantic(rows, [[0.85, 0.527], [0.85, 0.527], [0.85, 0.527], [0.8, -0.6]])
+  expect(rank('When was relocation?', [1, 0], 1)).toEqual([rows[3]])
+})
+
+it('prefers the named speaker’s firsthand account to a follow-up about the same event', () => {
+  const rows = ['Pat: Did you attend the design workshop?', 'Pat: I attended the design workshop last Monday.']
+    .map(quote => ({ quote, speaker: 'Pat', session: 'room' }))
+  const rank = prepareSemantic(rows, [[1, 0], [1, 0]])
+  expect(rank('Which training did Pat join?', [1, 0], 1)).toEqual([rows[1]])
+})
+
+it('credits a direct project account without a speaker label', () => {
+  const rows = ['Can somebody check that again?', 'I just checked the report.']
+    .map(quote => ({ quote, session: 'project' }))
+  expect(prepareSemantic(rows, [[1], [1]])('status', [1], 1)).toEqual([rows[1]])
+})
+
+it('embeds a named question and its first-person wording without changing the retrieved quotes', async () => {
+  const rows = [
+    { quote: 'Nora: That was nice!', speaker: 'Nora', session: 'one' },
+    { quote: 'Nora: I kayaked.', speaker: 'Nora', session: 'two' },
+  ]
+  const seen: string[] = []
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    seen.push(...input)
+    return Response.json({ data: input.map((text, index) => ({
+      index, embedding: text.includes('kayaked') || text.endsWith('What was my hobby?') ? [0, 1]
+        : text.endsWith("What was Nora's hobby?") ? [0.8, 0.6] : [1, 0],
+    })) })
+  })
+  try {
+    const result = await semanticPool(48626, rows, "What was Nora's hobby?", 1, 4096, new AbortController().signal)
+    expect(seen.filter(s => s.startsWith('Instruct:'))).toEqual([
+      queryText("What was Nora's hobby?"), queryText('What was my hobby?'),
+    ])
+    expect(result).toEqual([rows[1]])
+  } finally { post.mockRestore() }
+})
+
+it('does not credit a speaker for a substring inside a different name', () => {
+  const rows = ['Jamie', 'Sam'].map(speaker => ({ speaker, session: 'same', quote: speaker + ': All clear.' }))
+  const rank = prepareSemantic(rows, [[1, 0], [0.95, 0.312]])
+  expect(rank('Did Samantha call?', [1, 0], 1)).toEqual([rows[0]])
 })

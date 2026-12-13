@@ -19,6 +19,10 @@ const observation = z.strictObject({
 })
 
 const annotation = z.strictObject({
+  cost: z.strictObject({
+    stage: z.literal('judge'), input: z.int().positive(), output: z.int().positive(),
+    ms: z.int().nonnegative(), model: z.literal('workbuddy/deepseek-v4.1-flash'),
+  }).optional(),
   source: z.string(), case: z.string(), answerSHA256: z.string().length(64),
   decision: z.enum(['apply', 'withhold', 'misuse', 'mention']), note: z.string().min(1),
 })

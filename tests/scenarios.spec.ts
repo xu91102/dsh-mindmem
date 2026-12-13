@@ -1,4 +1,6 @@
-import { expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { openGateway } from '../research/live-gateway.ts'
+import { expect, it, vi } from 'vitest'
 import { panel, scenario, score, stages, variants, type Outcome } from '../research/scenarios.ts'
 import { optedOut } from '../plugins/mindmem/intent.ts'
 
@@ -41,4 +43,21 @@ it('separates state cues, episode candidates, selected IDs and injected quotes o
   expect(stages(row, { ...complete, selected: '{"S":[],"V":["V3"]}' })).toEqual({ candidate: true, proposed: false, injected: true })
   expect(stages(row, { ...complete, selector: '', selected: JSON.stringify([fact, link]) }))
     .toEqual({ candidate: true, proposed: null, injected: true })
+})
+
+it('rejects a gateway substitution even when the reply has valid usage', async () => {
+  vi.stubEnv('MAGPIE_GATEWAY_KEY', randomUUID())
+  vi.stubEnv('MINDMEM_SYNTHETIC_LIVE', 'yes')
+  const gateway = openGateway(':memory:')
+  vi.stubGlobal('fetch', async () => Response.json({
+    model: 'other', choices: [{ finish_reason: 'stop', message: { content: 'ok' } }],
+    usage: { prompt_tokens: 10, completion_tokens: 1 },
+  }))
+  try {
+    await expect(gateway.send('panel', 'answer', [{ role: 'user', content: 'test' }], 16)).rejects.toThrow()
+  } finally {
+    gateway.close()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
 })

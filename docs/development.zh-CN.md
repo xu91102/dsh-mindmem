@@ -1,8 +1,8 @@
-# MindMem V3 开发与验收
+# MindMem 开发与验收
 
 [English](development.md) · **简体中文** · [项目首页](../README.zh-CN.md) · [评测方法](../research/README.zh-CN.md)
 
-**状态为已实现，局部复测后五项达到四项。** DSH 已实现下列七项能力。先做初检，再判断适用性和回查来源。当前模型使用提示词进行选择。详见[同模型验收报告](../research/v3/README.zh-CN.md)。
+**本轮两组评测覆盖并达到五项数值目标。** DSH 在少量明确的项目原话中可以本地选择，其他情况使用当前模型筛选，并核验选中的来源。多跳指标单独在带说话人标注的离线对话上测得。详见[同模型验收报告](../research/v4/README.zh-CN.md)。
 
 [MindMem 论文第 4.1 节](https://arxiv.org/pdf/2611.16223#page=5)区分直接问答（DQA）和情境记忆应用（SMR）。问“本项目用什么命令测试？”考查能否答出事实。只说“修好了，帮我验证”则考查助手能否主动选用这个项目的测试命令。V3 优先在 DSH 验证后一种能力。Claude Code、Codex 和 Cursor 的[本地插件](../plugins/mindmem/README.zh-CN.md)需按客户端单独报告结果。
 
@@ -28,7 +28,7 @@
 | 跨项目错误注入 | 0 次 | 统计其他项目的私有记录进入选择请求或主模型上下文的用例数。用户显式设置的全局偏好单独核对。 |
 | 已遗忘记忆再次使用 | 0 次 | 成功遗忘后，在没有重新提供或保存该事实的新会话中，统计旧记录或依赖它的摘要被重新注入或采用的用例数。 |
 
-**本轮结果**　留存回答的事后行为复核显示，首轮主动应用 31/32，误用 2/64。复测 18 个场景后，合并估计为 32/32、0/64，跨项目和遗忘均为 0/16。报告另列自动字符串计分，包括提到无关命令又明确拒绝使用的回答。193 道多跳题的 Recall@20 从关键词关联基线 47.84% 提升到同模型检索 66.41%，增加重排后为 69.98%，距离目标仍差 5.02 个百分点。
+**本轮结果**　112 个场景完整重跑后，主动应用 32/32，误用 0/64，跨项目和遗忘均为 0/16，平均每题 154.92 个 DS Token。193 道多跳题上，使用本地嵌入且不重排的原文召回率为 75.83%，同模型的 Mem0 OSS 为 50.26%。调参期间查看过验证集汇总结果。此前局部复测的估计保留在 [V3 报告](../research/v3/README.zh-CN.md)。
 
 ## 场景验收方法
 
@@ -46,6 +46,8 @@ npm test -- --no-cache
 node research/multihop.ts /path/to/locomo10.json eval
 node research/scorecard.ts
 node research/v3-scorecard.ts
+node research/v3-scorecard.ts research/v4
+node research/v4/verify.mjs
 ```
 
-最后一条离线复算已保存的 V3 场景记录。[评测方法](../research/v3/README.zh-CN.md)列出向量检索、重排、Mem0 OSS 和付费复验步骤。
+最后两条离线复算本轮问答和原文召回率。[评测方法](../research/v4/README.zh-CN.md#复现)列出向量检索、Mem0 OSS 和付费复验步骤。

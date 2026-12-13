@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文** · [返回项目首页](../README.zh-CN.md) · [逐题统计](locomo-80.json) · [计算脚本](scorecard.ts) · [Mem0 的公开记录](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
 
-[V3 同模型对照](v3/README.zh-CN.md)记录 112 个场景的 DS 回答、193 题的原文检索和成本。本页下方保留早期关键词检索与历史问答。
+[最新同模型实测](v4/README.zh-CN.md)记录两轮各 112 题的完整对照和 193 道多跳题的检索结果。[V3 同模型对照](v3/README.zh-CN.md)记录 112 个场景的 DS 回答、193 题的原文检索和成本。本页下方保留早期关键词检索与历史问答。
 
 <a id="retrieval"></a>
 ## 前 20 条候选的多跳检索实验

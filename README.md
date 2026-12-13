@@ -6,31 +6,31 @@
 
 MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Save a build command, a review convention or a lesson from a previous incident. In a fresh session, DSH can look up the original message, apply the rule to the current task and show you where it came from.
 
-[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [V3 development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/locomo-80.json) · [MIT](LICENSE)
+[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/v4/README.md) · [MIT](LICENSE)
 
 | Client | How recall works | Get started |
 |---|---|---|
-| DeepSeek Harness | The model selects states and episodes, then MindMem verifies original messages. | [Build the DSH patch](#quick-start) |
+| DeepSeek Harness | MindMem verifies original messages and uses local or model selection. | [Build the DSH patch](#quick-start) |
 | Claude Code | Match the prompt to explicitly saved project notes. | [Install from the marketplace](plugins/mindmem/README.md) |
 | Codex | Match the prompt to explicitly saved project notes. Both catalog paths install the same plugin. | [Install from the marketplace](plugins/mindmem/README.md) |
 | Cursor | Load recent notes at session start and search older notes on demand. | [Install the local plugin](plugins/mindmem/README.md) |
 
 The three additional clients share ranking code and use separate local databases. They never read DSH sessions. The examples, benchmarks and settings below cover DSH and its research tools.
 
-**Same-model comparison** · On 193 LoCoMo multi-hop questions with the same Qwen3 embedding model, source Recall@20 was **66.41% for MindMem and 49.96% for Mem0 OSS**. Optional reranking raised MindMem to 69.98%, below the 75% target. [See scenario answers, latency and per-case records](research/v3/README.md).
+**Same-model comparison** · On 193 LoCoMo multi-hop questions, source Recall@20 was **75.83% for MindMem and 50.26% for Mem0 OSS** with the same Qwen3 embedding model and no reranking. On a separate 112-task panel, WorkBuddy DeepSeek V4.1 Flash used **154.92 and 249.50 tokens per task**, respectively. [See the full results, records and limitations](research/v4/README.md).
 
 ### One project, two sessions
 
 | In DSH | What happens |
 |---|---|
 | Session A · `/memory set test Use pnpm test and start with tests for the files you changed` | MindMem links the rule to your message. |
-| Session B, same directory · “The fix is ready. How do I verify it?” | Even though the question omits `pnpm`, the selector can find the testing rule and check its source before DSH answers. |
+| Session B, same directory · “The fix is ready. How do I verify it?” | Even though the question omits `pnpm`, MindMem can find the testing rule and check its source before DSH answers. |
 | `/memory show test` | Inspect the key, quotation and source. |
 | Start a session in another directory | The rule stays in its original project. Only explicit `global:` preferences follow you across projects. |
 
 **Best fit** · Individual developers keeping a small set of project rules. The example retains up to 96 entries per layer for 90 days. Full chat archives, concurrent team writes and per-role access control are outside its scope.
 
-**Data handling** · The local SQLite index stores plaintext. Your configured model provider receives states and candidate quotes for selection. Requests and injected evidence appear in the session log. Keep secrets out. Deleting an index entry leaves historical sessions and backups intact.
+**Data handling** · The local SQLite index stores plaintext. Your model provider receives injected quotes and, on model-selected reads, states and candidates. Requests and injected evidence appear in the session log. Keep secrets out. Deleting an index entry leaves historical sessions and backups intact.
 
 <a id="paper"></a>
 ## From character memory to project memory
@@ -53,20 +53,24 @@ This is an independent adaptation. The paper's Mind model used supervised fine-t
 Choose MindMem when you work in DSH and want project isolation, editable keys and source checks against your session history. The plugin runs without a separate memory service. For an application serving multiple users or agents, evaluate [Mem0 Platform or self-hosted Mem0 OSS](https://docs.mem0.ai/platform/platform-vs-oss). They provide SDKs, APIs and identifiers for users, agents and runs.
 
 <a id="benchmarks"></a>
-## V3 same-model results
+## Same-model results
 
-Both systems used DeepSeek V4.1 Flash to answer 112 synthetic project scenarios. Mem0 used the open-source TypeScript SDK 3.3.1. The updated MindMem column combines 18 retests with 94 first-run cases.
+WorkBuddy DeepSeek V4.1 Flash answered all 112 synthetic tasks for each system. We compared MindMem’s bundled DSH settings with Mem0 OSS 3.3.1 using explicit writes. Both systems used the same reader prompt. Each column represents one complete run.
 
-| Metric | MindMem first run | MindMem with retests | Mem0 OSS |
-|---|---:|---:|---:|
-| Required value and links present | 31/32 | 32/32 | 32/32 |
-| Applied the rule, post-hoc assessment | 31/32 | 32/32 | 32/32 |
-| Misuse in negatives, post-hoc assessment | 2/64 | 0/64 | 11/64 |
-| Required strings present without distractor | 30/32 | 31/32 | 23/32 |
-| Forbidden mentions in negatives, lower is better | 6/64 | 1/64 | 22/64 |
-| Mean total tokens / p50 | 821 / 3.009 s | 632 / 2.769 s | 237 / 0.976 s |
+| Metric | MindMem | Mem0 OSS |
+|---|---:|---:|
+| Applied the rule, DS review | 32/32 | 32/32 |
+| Flagged as misuse by DS | 0/64 | 16/64 |
+| Required values and links without distractor | 32/32 | 25/32 |
+| Forbidden mentions, including warnings | 0/64 | 25/64 |
+| Other project exposed / forgotten record reused | 0/16 · 0/16 | 0/16 · 0/16 |
+| Temporary replacement present without old value | 16/16 | 6/16 |
+| Mean DS tokens per task | 154.92 | 249.50 |
+| Median / p95 latency | 1.035 / 2.244 s | 1.121 / 2.368 s |
 
-Both systems supplied the required information equally often after retests. Strict scoring penalizes even explicit warnings to ignore a distractor. MindMem exposed fewer irrelevant details at the cost of extra selector calls and tokens. See [the report](research/v3/README.md) for denominators, misses, retrieval costs and reproduction steps. The older studies below use different methods.
+At least four of the 16 OSS misuse flags involve rejection or historical context. The strict count includes these mentions. See [judge limitations](research/v4/README.md#judge).
+
+The small, explicit histories let MindMem select records locally. More complex requests still incur a model selection call. [Results and raw data](research/v4/README.md) cover both complete comparisons, the separate retrieval experiment and known limits. [V3](research/v3/README.md) retains the historical retest estimates. Hosted Mem0 and automatic fact extraction remain unmeasured.
 
 ## Multi-hop retrieval with lexical linking
 
@@ -178,6 +182,7 @@ See the [example patch](src/mindmem.patch.yml).
 |---|---|
 | `modelDirectory` | Optional local BGE directory from `DSH_MINDMEM_MODEL`. With no models or services configured, the plugin uses lexical linking. |
 | `semanticPort` / `rerankPort` | Omitted by default. Enable [local Qwen3 services](research/v3/README.md) explicitly. Reranking requires embeddings. Only configure trusted loopback listeners. They receive tasks, recent context and verified candidate quotes. |
+| `directReadLimit` | The bundled patch enables local selection for up to six verified project quotes. Omit this field to use the selector on eligible reads. |
 | `simpleCandidates` / `simpleMaxTokens` | Routine read-only tasks use at most 6 initial candidates and 1,024 selector output tokens in the example. The overall limits still apply. |
 | `maxCandidates` | Caps local search and the initial verified candidate pool at 20 in the example. |
 | `maxEvidence` | Caps combined, deduplicated evidence at 16 in the example. |
@@ -199,9 +204,11 @@ To enable vector ranking, download `tokenizer.json`, `tokenizer_config.json` and
 
 After a successful turn, a serial queue generates embeddings, skips exact duplicates on automatic insertion and removes expired records from the affected layer. Reads and shutdown wait for queued writes. Stale edits cannot overwrite newer records.
 
-Manual search combines optional cosine similarity with query coverage weighted by word rarity in visible records. Recency breaks ties. Automatic recall also indexes verified quotes. It makes one pass from direct matches to adjacent visible records in each session and records linked by uncommon terms. Only the strongest link contributes to each candidate. Promoted records cannot expand again. The selector decides which candidates the main model sees.
+Manual search combines optional cosine similarity with query coverage weighted by word rarity in visible records. Recency breaks ties. Automatic recall also indexes verified quotes. It makes one pass from direct matches to adjacent visible records in each session and records linked by uncommon terms. Only the strongest link contributes to each candidate. Promoted records cannot expand again. The plugin checks current revisions again before injecting any selected evidence.
 
-The selector reads populated [Appendix A](https://arxiv.org/pdf/2611.16223#page=11) dimensions and ranked episodes. Write-enabled requests include all 40 dimensions. Manual entries double as cues. Each source is verified before ranking or selection. The selector suggests a reply and independently selects states and episodes. States may link to sources outside the initial pool.
+For a first-turn read with only verbatim project records, local selection matches significant terms and bilingual task types. It can follow one capitalized identifier to a second source. A miss injects nothing, so a paraphrase with no matching terms or topic can be missed. Ambiguous matches, recognized recall requests, past outcomes, prior dialogue, write-enabled tasks, summaries, other memory layers and configured embeddings use the model selector. The candidate and evidence caps also bound local selection.
+
+The model selector reads populated [Appendix A](https://arxiv.org/pdf/2611.16223#page=11) dimensions and ranked episodes. Write-enabled requests include all 40 dimensions. Manual entries double as cues. Each source is verified before ranking or selection. The selector suggests a reply and independently selects states and episodes. States may link to sources outside the initial pool.
 
 The plugin validates all references before keeping the first eight distinct selections per dimension. Excess selections discard the suggestion and proposed write. An unknown reference invalidates the selection. Before injection, the plugin checks session, event position, time, quote span, digest and current revision. Shared records must match an explicit global write. The main model receives chronological evidence. Suggestions and states appear only when all selected sources fit. Suggestions never become historical facts.
 
@@ -212,7 +219,7 @@ With the example settings, ten new records in a layer allow an automatic write t
 <a id="model-experience"></a>
 ## What reaches the model
 
-The plugin logs the auxiliary request as `plugin:mindmem/request`. The selector matches subjects, attributes and intermediate links, even when an index cue omits the value. The main request receives a logged `mindmem` message containing source locations and quotes marked as untrusted. The reader should check names and dates and acknowledge missing evidence. A memory cannot authorize an action. Pending automatic writes include a status message. Lists request exact keys and quotes. Unverifiable sources are omitted. Selector failure leaves the main request available.
+When it calls the selector, the plugin logs the auxiliary request as `plugin:mindmem/request`. The selector matches subjects, attributes and intermediate links, even when an index cue omits the value. The main request receives a logged `mindmem` message containing source locations and quotes marked as untrusted. The reader should check names and dates and acknowledge missing evidence. A memory cannot authorize an action. Pending automatic writes include a status message. Lists request exact keys and quotes. Unverifiable sources are omitted. Selector failure leaves the main request available.
 
 **Token use** · An eligible user turn can add one selection request, bounded recall text and a later consolidation request. Management commands bypass selection. Read-only requests omit write instructions and skip selection when there are no visible records. The example allows up to 4,096 output tokens per auxiliary call and 30 seconds for selection and verification. A reasoning model may run out of tokens before producing JSON.
 
