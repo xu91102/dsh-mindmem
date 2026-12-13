@@ -1,0 +1,14 @@
+# CPython 3.12. The public runner is a separate pinned checkout, not an installed model.
+accelerate==1.16.0
+aiohttp==3.14.5
+aiolimiter==1.3.0
+duckdb==2.0.1
+numpy==2.5.5
+openai==3.68.0
+python-dateutil==4.0.0
+python-dotenv==1.2.4
+requests==2.34.2
+tiktoken==0.14.0
+torch==2.15.0
+tqdm==4.70.1
+transformers==5.27.1

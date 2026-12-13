@@ -1,0 +1,11 @@
+- id: agent-default-model
+  config:
+    provider: mindmem-test
+    model: fixture
+
+- id: session-title-llm
+  disabled: true
+
+- insert:
+    - id: mindmem-model
+      name: './model.mjs'
