@@ -1,0 +1,20 @@
+{
+  "name": "mindmem-plugins",
+  "interface": {
+    "displayName": "MindMem Plugins"
+  },
+  "plugins": [
+    {
+      "name": "mindmem",
+      "source": {
+        "source": "local",
+        "path": "./plugins/mindmem"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

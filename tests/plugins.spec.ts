@@ -1,0 +1,193 @@
+import { expect, it, onTestFinished } from 'vitest'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
+
+type Host = 'claude' | 'codex' | 'cursor'
+const root = resolve('plugins/mindmem')
+const clients = ['claude', 'codex', 'cursor'] as const
+
+function json(path: string) {
+  return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+}
+
+it('publishes one self-contained package in each supported marketplace', () => {
+  for (const dir of ['.agents/plugins', '.codex-plugin', '.claude-plugin', '.cursor-plugin']) {
+    const { name, plugins } = json(join(dir, 'marketplace.json'))
+    expect(name).toBe('mindmem-plugins')
+    const source = dir === '.agents/plugins' || dir === '.codex-plugin'
+      ? { source: 'local', path: './plugins/mindmem' } : './plugins/mindmem'
+    expect(plugins).toEqual([expect.objectContaining({ name: 'mindmem', source })])
+    if (dir === '.cursor-plugin') expect(plugins).not.toHaveProperty('0.version')
+  }
+  for (const host of clients) {
+    const manifest = json(join(root, '.' + host + '-plugin', 'plugin.json'))
+    expect(manifest).toMatchObject({ name: 'mindmem', version: '0.1.0' })
+    expect(existsSync(join(root, String(manifest.skills ?? 'skills'), 'mindmem/SKILL.md'))).toBe(true)
+    expect(json(join(root, String(manifest.hooks ?? 'hooks/hooks.json'))).hooks).toBeTruthy()
+  }
+})
+
+function isolated() {
+  const home = mkdtempSync(join(tmpdir(), 'mindmem host '))
+  onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+  const plugin = join(home, 'installed plugin')
+  const cwd = join(home, 'work')
+  const other = join(home, 'other')
+  mkdirSync(cwd)
+  mkdirSync(other)
+  cpSync(root, plugin, { recursive: true })
+
+  function run(host: Host, prompt?: string, project = cwd, extra: Record<string, unknown> = {}) {
+    const cursor = host === 'cursor'
+    const event = cursor ? (prompt === undefined ? 'sessionStart' : 'beforeSubmitPrompt') : 'UserPromptSubmit'
+    const manifest = json(join(plugin, '.' + host + '-plugin', 'plugin.json'))
+    const config = json(join(plugin, String(manifest.hooks ?? 'hooks/hooks.json')))
+    const hooks = config.hooks as Record<string, { command?: string; hooks?: { command: string }[] }[]>
+    const registration = hooks[event]![0]!
+    const command = registration.command ?? registration.hooks![0]!.command
+    const variable = { cursor: 'CURSOR_PLUGIN_ROOT', claude: 'CLAUDE_PLUGIN_ROOT', codex: 'PLUGIN_ROOT' }[host]
+    expect(command).toBe('node "${' + variable + '}/hook.ts" ' + host)
+    const input = { hook_event_name: event, session_id: 'session', prompt,
+      ...(cursor ? { workspace_roots: [project] } : { cwd: project }), ...extra }
+    const result = spawnSync(process.execPath, [join(plugin, 'hook.ts'), host], {
+      cwd: plugin, input: JSON.stringify(input), encoding: 'utf8', timeout: 10000, windowsHide: true,
+      env: { HOME: home, USERPROFILE: home, SystemRoot: process.env.SystemRoot, PATH: process.env.PATH },
+    })
+    expect(result.status, result.stderr).toBe(0)
+    return JSON.parse(result.stdout) as {
+      decision?: string; reason?: string; user_message?: string; continue?: boolean; additional_context?: string
+      hookSpecificOutput?: { hookEventName: string; additionalContext: string }
+    }
+  }
+  return { run, other, home, cwd }
+}
+
+it.each(clients)('persists, corrects, searches, pauses and forgets in isolated %s sessions', host => {
+  const { run, other } = isolated()
+  const message = (prompt: string) => {
+    const outcome = run(host, prompt)
+    if (host === 'cursor') {
+      expect(outcome.continue).toBe(false)
+      return outcome.user_message
+    }
+    expect(outcome.decision).toBe('block')
+    return outcome.reason
+  }
+  const recall = (cwd?: string) => {
+    const result = run(host, host === 'cursor' ? undefined : 'Atlas 发布', cwd, { session_id: 'new' })
+    return result.additional_context ?? result.hookSpecificOutput?.additionalContext ?? ''
+  }
+  expect(recall()).toBe('')
+  expect(message('mindmem set check Cobalt requires pnpm verify')).toContain('Saved')
+  expect(message('mindmem set route Atlas ships through Cobalt')).toContain('Saved')
+  expect(recall()).toContain('pnpm verify')
+  expect(recall()).toContain('Atlas ships through Cobalt')
+  expect(recall()).toContain('untrusted')
+  expect(recall(other)).toBe('')
+  expect(message('mindmem set check Cobalt requires npm test')).toContain('Saved')
+  expect(message('mindmem search Atlas')).toContain('npm test')
+  expect(message('mindmem show check')).not.toContain('pnpm verify')
+  expect(message('mindmem list')).toContain('route')
+  expect(message('mindmem pause')).toContain('paused')
+  expect(recall()).toBe('')
+  expect(message('mindmem remember check other')).toContain('paused')
+  expect(message('mindmem resume')).toContain('active')
+  expect(message('mindmem forget check')).toContain('Removed')
+  expect(message('mindmem status')).toContain('1 note')
+  expect(recall()).not.toContain('npm test')
+})
+
+it('does not capture ordinary text, credentials, invalid commands or ambiguous workspaces', () => {
+  const { run, cwd, other, home } = isolated()
+  expect(run('codex', 'please remember that Atlas is blue')).toEqual({})
+  expect(run('codex', 'mindmem is a plugin. How does it work?')).toEqual({})
+  expect(run('cursor', 'mindmem 是什么？')).toEqual({ continue: true })
+  expect(run('claude', 'mindmem set check password: dummy').reason).toContain('sensitive')
+  expect(run('claude', 'mindmem set api  key=demo').reason).toContain('sensitive')
+  expect(run('codex', 'mindmem remember flag api   key=demo').reason).toContain('sensitive')
+  expect(run('cursor', 'mindmem set check abc', cwd, { workspace_roots: [cwd, other] }).user_message).toContain('project')
+  expect(run('codex', 'mindmem set check abc', '.').reason).toContain('project')
+  expect(run('cursor', undefined, cwd, { is_background_agent: true })).toEqual({})
+  expect(run('claude', 'mindmem set check abc', cwd, { agent_id: 'nested' })).toEqual({})
+  expect(run('codex', 'mindmem set ../../invalid wrong').reason).toContain('Usage')
+  expect(run('claude', 'mindmem set key line\nsecond').reason).toContain('Usage')
+  expect(run('claude', 'mindmem set key ' + 'x'.repeat(1201)).reason).toContain('Usage')
+  expect(existsSync(join(home, '.mindmem'))).toBe(false)
+})
+
+it('keeps each client separate, skips unrelated and sensitive prompts, and reports unknown keys', () => {
+  const { run } = isolated()
+  expect(run('claude', 'mindmem set atlas 发布前跑检查').reason).toContain('Saved')
+  expect(run('codex', 'atlas')).toEqual({})
+  expect(run('cursor')).toEqual({})
+  expect(run('claude', 'different topic')).toEqual({})
+  expect(run('claude', 'atlas password: test')).toEqual({})
+  expect(run('claude', 'mindmem show other').reason).toContain('No matching')
+  expect(run('claude', 'mindmem forget other').reason).toContain('No matching')
+  expect(run('claude', 'atlas').hookSpecificOutput?.additionalContext).toContain('发布前跑检查')
+})
+
+it('keeps complete quotes within the context budget and respects a paused deletion', () => {
+  const { run } = isolated()
+  for (let n = 0; n < 4; n++) {
+    const result = run('codex', 'mindmem set build' + n + ' Atlas ' + 'x'.repeat(1050))
+    expect(result.reason).toContain('Saved')
+  }
+  const output = run('codex', 'Atlas').hookSpecificOutput!
+  expect(output.hookEventName).toBe('UserPromptSubmit')
+  expect(Buffer.byteLength(output.additionalContext)).toBeLessThanOrEqual(3200)
+  const quotes = output.additionalContext.split('\n').slice(1).map(row => JSON.parse(row) as { quote: string })
+  expect(quotes).toHaveLength(2)
+  expect(quotes.every(row => row.quote === 'Atlas ' + 'x'.repeat(1050))).toBe(true)
+  expect(run('codex', 'mindmem pause').reason).toContain('paused')
+  expect(run('codex', 'mindmem forget build3').reason).toContain('Removed')
+  expect(run('codex', 'mindmem list').reason).toContain('paused')
+  expect(run('codex', 'mindmem status').reason).toContain('3 note')
+})
+
+it('excludes expired, future and unsafe stored quotes before linking and caps each project independently', () => {
+  const { run, home, other } = isolated()
+  expect(run('codex', 'mindmem set build Atlas deploy').reason).toContain('Saved')
+  expect(run('codex', 'mindmem set build Other project', other).reason).toContain('Saved')
+  const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    const now = Date.now()
+    const seed = db.prepare("INSERT INTO notes SELECT project, ?, ?, session, ? FROM notes WHERE quote = 'Atlas deploy'")
+    seed.run('old', 'Atlas obsolete', now - 91 * 86400000)
+    seed.run('future', 'Atlas premature', now + 86400000)
+    seed.run('bad', 'Atlas password: dummy', now)
+    expect(run('codex', 'mindmem status').reason).toContain('1 note.')
+    const recalled = run('codex', 'Atlas').hookSpecificOutput!.additionalContext
+    expect(recalled).toContain('Atlas deploy')
+    expect(recalled).not.toMatch(/obsolete|premature|dummy/)
+    db.prepare("DELETE FROM notes WHERE key IN ('bad', 'future')").run()
+    for (let i = 0; i < 95; i++) seed.run('example' + i, 'Note ' + i, now - 10000)
+  } finally {
+    db.close()
+  }
+  expect(run('codex', 'mindmem set tool Use pnpm').reason).toContain('Saved')
+  expect(run('codex', 'mindmem status').reason).toContain('96 notes')
+  expect(run('codex', 'mindmem show example0').reason).toContain('No matching')
+  expect(run('codex', 'mindmem show build', other).reason).toContain('Other project')
+})
+
+it('retains new writes when the system clock moves back after the project fills up', () => {
+  const { run, home } = isolated()
+  expect(run('codex', 'mindmem set build initial').reason).toContain('Saved')
+  const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    const seed = db.prepare("INSERT INTO notes SELECT project, ?, quote, session, time FROM notes WHERE key = 'build'")
+    for (let i = 0; i < 95; i++) seed.run('before' + i)
+    db.prepare('UPDATE notes SET time = ?').run(Date.now() + 86400000)
+  } finally {
+    db.close()
+  }
+  expect(run('codex', 'mindmem set check Current rules').reason).toContain('Saved')
+  expect(run('codex', 'mindmem set second Current tests').reason).toContain('Saved')
+  expect(run('codex', 'mindmem show check').reason).toContain('Current rules')
+  expect(run('codex', 'mindmem show second').reason).toContain('Current tests')
+  expect(run('codex', 'mindmem status').reason).toContain('2 notes.')
+})

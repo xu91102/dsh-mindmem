@@ -6,6 +6,9 @@ import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import { z } from 'zod'
 import { dimension, revision, type Slot } from './slots.ts'
 import { prepareSearch, type loadEncoder } from './retrieval.ts'
+import { sensitive } from '../plugins/mindmem/sensitive.ts'
+
+export { sensitive } from '../plugins/mindmem/sensitive.ts'
 
 /** Stable user-addressable name, unique within a project. */
 export const keySchema = z.string().regex(/^(?:(?:global|lesson):)?[\p{L}\p{N}_.-]+$/u)
@@ -37,16 +40,6 @@ export const spec = defineDomain({
   name: 'mindmem', version: 1, layout: 'per-record',
   tables: { projects: domainTable<string, MindMemEntry[]>(z.array(entry)) },
 })
-
-/**
- * Screen common credential formats before auxiliary dispatch or storage.
- * @param text - Candidate text.
- * @returns Whether to exclude the message.
- */
-export function sensitive(text: string): boolean {
-  return /(?:password|passwd|secret|api[ _-]?key|token|bearer|密码|密钥|口令|私钥|令牌|-----BEGIN)/iu.test(text)
-    || /(?:\bsk-|\bgh[pousr]_|github_pat_|AKIA[A-Z0-9]{16}|:\/\/[^\s/]+:[^\s/]+@)/iu.test(text)
-}
 
 /**
  * Ignore attachments, model text, and injected context.

@@ -1,4 +1,4 @@
-# MindMem for DSH
+# MindMem
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -6,7 +6,16 @@
 
 MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Save a build command, a review convention or a lesson from a previous incident. In a fresh session, DSH can look up the original message, apply the rule to the current task and show you where it came from.
 
-[Quick start](#quick-start) · [Benchmarks](#benchmarks) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/locomo-80.json) · [MIT](LICENSE)
+[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/locomo-80.json) · [MIT](LICENSE)
+
+| Client | How recall works | Get started |
+|---|---|---|
+| DeepSeek Harness | The model selects states and episodes, then MindMem verifies original messages. | [Build the DSH patch](#quick-start) |
+| Claude Code | Match the prompt to explicitly saved project notes. | [Install from the marketplace](plugins/mindmem/README.md) |
+| Codex | Match the prompt to explicitly saved project notes. Both catalog paths install the same plugin. | [Install from the marketplace](plugins/mindmem/README.md) |
+| Cursor | Load recent notes at session start and search older notes on demand. | [Install the local plugin](plugins/mindmem/README.md) |
+
+The three additional clients share ranking code and use separate local databases. They never read DSH sessions. The examples, benchmarks and settings below cover DSH and its research tools.
 
 **Multi-hop retrieval** · With the same 20 candidate slots, MindMem found every labeled source for 47 of 193 LoCoMo multi-hop questions, up from 21. We report source coverage and answer accuracy separately below.
 

@@ -1,4 +1,4 @@
-# MindMem for DSH
+# MindMem
 
 [English](README.md) · **简体中文**
 
@@ -6,7 +6,16 @@
 
 MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的独立记忆插件。它能把用户说过的规则带到同一目录的新会话里。每条记忆都能回查原话，规则改了可以覆盖，过期了可以忘掉。
 
-[快速开始](#quick-start) · [多跳实测](#benchmarks) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [逐题数据](research/locomo-80.json) · [MIT 许可](LICENSE)
+[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [逐题数据](research/locomo-80.json) · [MIT 许可](LICENSE)
+
+| 客户端 | 召回方式 | 安装 |
+|---|---|---|
+| DeepSeek Harness | 模型选择状态和候选，插件回查原始会话。 | [构建 DSH 补丁](#quick-start) |
+| Claude Code | 提问时匹配显式保存的项目记录。 | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
+| Codex | 提问时匹配显式保存的项目记录，两个市场入口指向同一插件。 | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
+| Cursor | 会话开始时加载近期记录，早期记录可手动搜索。 | [安装本地插件](plugins/mindmem/README.zh-CN.md) |
+
+新增的三个客户端共用排序代码，各用独立的本地数据库，不读取 DSH 会话。下文的示例、评测和配置针对 DSH 及其研究工具。
 
 **多跳检索实测**　在 193 道 LoCoMo 多跳题中，同样只取前 20 条候选，找齐全部标注原文的题从 21 道增加到 47 道。下面分别报告原文召回和模型答题成绩。
 
