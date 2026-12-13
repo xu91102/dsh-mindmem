@@ -1,0 +1,27 @@
+- id: storage-domain
+  config:
+    backend: json
+    routes:
+      mindmem: sqlite
+
+- insert:
+    - id: mindmem-sqlite
+      name: './sqlite.mjs'
+      config:
+        path: !!js dshHomePath('storages', 'mindmem.sqlite')
+    - id: mindmem
+      name: './mindmem.mjs'
+      config:
+        modelDirectory: !!js process.env.DSH_MINDMEM_MODEL || ''
+        maxCandidates: 20
+        maxEvidence: 16
+        role: DSH coding assistant
+        recentTurns: 10
+        consolidateEvery: 10
+        consolidationWindow: 20
+        maxEntries: 96
+        maxAgeMs: 7776000000
+        maxInputBytes: 262144
+        maxContextBytes: 16384
+        maxTokens: 4096
+        timeoutMs: 30000

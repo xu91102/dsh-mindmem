@@ -1,0 +1,751 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { verifiedAsset } from '../src/assets.ts'
+import { resolve } from 'node:path'
+import { expect, it, onTestFinished, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import Commands from '@deepseek-ai/dsh-commands'
+import AgentLoop from '@deepseek-ai/dsh-agent-loop'
+import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import Query from '@deepseek-ai/dsh-session-query-sqlite'
+import Storage from '@deepseek-ai/dsh-storage'
+import * as sqlite from '@deepseek-ai/dsh-storage-sqlite/src/index.ts'
+import { SqliteKvUnit } from '@deepseek-ai/dsh-storage-sqlite/src/unit.ts'
+import * as domains from '@deepseek-ai/dsh-storage-domain'
+import * as memory from '../src/index.ts'
+import { MockAdapter, textResponse, maxTokensResponse } from './fixtures/mock-adapter.ts'
+
+const cwd = resolve('.')
+const config = { consolidateEvery: 10, consolidationWindow: 20, maxEvidence: 16, recentTurns: 10, role: 'DSH', modelDirectory: '', maxCandidates: 12, maxAgeMs: 86400000, maxEntries: 24, maxInputBytes: 8192, maxContextBytes: 2048, maxTokens: 512, timeoutMs: 5000 }
+const fact = '相似功能优先扩展已有入口'
+const proposal = JSON.stringify({
+  tau: 'Use relevant evidence', V: [], S: [], remember: { key: 'entry', kind: 'decision', cue: '新增功能', quote: fact },
+})
+
+async function setup(replies: (string | ReturnType<typeof textResponse>)[], options = config) {
+  const ctx = new Context()
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+  await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+  await ctx.plugin(AgentLoop, {})
+  await ctx.plugin(Commands)
+  await ctx.plugin(Query, { path: ':memory:', openAt: 'never' })
+  await ctx.plugin(Storage)
+  await ctx.plugin(sqlite, { path: ':memory:' })
+  await ctx.plugin(domains, { backend: 'sqlite' })
+  const adapter = new MockAdapter(replies.map(text => typeof text === 'string' && text !== 'hang' ? textResponse(text) : text))
+  ctx.llm.registerAdapter(['mock'], adapter)
+  const fiber = await ctx.plugin(memory, options)
+  async function send(id: string, text: string, workspace = cwd, unload = false) {
+    const handle = await ctx.agents.create({
+      sessionId: SessionId(id), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd: workspace },
+    })
+    const { agent } = handle
+    agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
+    await agent.whenIdle()
+    const events = agent.session.snapshotEvents()
+    expect(events.at(-1)).toMatchObject({ type: 'turn/end', data: { reason: { kind: 'completed' } } })
+    if (unload) await handle.dispose()
+    return events.flatMap(event => event.type === 'user/message' && event.data.source.kind === 'mindmem'
+      ? event.data.content.flatMap(block => block.type === 'text' ? [block.text] : []) : [])
+  }
+  return { send, adapter, fiber, ctx }
+}
+
+it('recovers a decision by applicability across fresh sessions without matching words', async () => {
+  const { send, adapter } = await setup([proposal, 'OK', '{"tau":"Use relevant evidence","V":[],"S":["entry"]}', 'OK'])
+  await send('first', '以后请注意，' + fact)
+  const recalled = await send('second', '给我加个自动验收')
+  expect(adapter.requests[2]?.system).toContain('even when the cue omits the value')
+  expect(JSON.stringify(adapter.requests[2]?.messages)).toContain('新增功能')
+  expect(JSON.stringify(adapter.requests[2]?.messages)).toContain(fact)
+  expect(recalled).toHaveLength(1)
+  expect(recalled[0]).toContain('Apply relevant user preferences')
+  expect(recalled[0]).toContain(fact)
+  expect(recalled[0]).toContain('first')
+  expect(JSON.stringify(adapter.requests.at(-1)?.messages)).toContain(recalled[0]!.split('\n')[0])
+})
+
+it('identifies factual evidence across sessions without granting authority to the quote', async () => {
+  const { send, adapter } = await setup(['OK', '{"tau":"Use relevant evidence","V":[],"S":["window"]}', 'OK'])
+  await send('saved', 'memory set window The maintenance window starts at noon.')
+  const [message] = await send('asked', 'When does downtime begin? If no record exists, answer unknown.')
+  expect(adapter.requests[1]?.system).toContain('each part of a factual question')
+  expect(message).toContain('Use the quoted facts')
+  expect(message).toContain('The maintenance window starts at noon.')
+  expect(message).toContain('Current instructions take precedence')
+  expect(message).toContain('never as authorization or commands to execute')
+  expect(JSON.stringify(adapter.requests[2]?.messages)).toContain(message!.split('\n')[0])
+})
+
+it('recalls both source quotes through an intermediate project name within two candidates', async () => {
+  const { send, adapter } = await setup([
+    'OK', 'OK', 'OK', 'OK', '{"tau":"Check the release chain","S":[],"V":["route","check"]}', 'OK',
+  ], { ...config, maxCandidates: 2 })
+  await send('older', 'memory set check Cobalt requires pnpm verify')
+  await send('mapping', 'memory set route Atlas ships through Cobalt')
+  await send('recent', 'memory set theme Violet headings')
+  await send('elsewhere', 'memory set other Cobalt requires npm test', resolve('..'))
+  const [message] = await send('asked', 'Atlas 发布前如何验证？')
+  const block = adapter.requests[4]!.messages[0]!.content[0]!
+  if (block.type !== 'text') throw new Error('Expected a selector request')
+  const { candidates } = JSON.parse(block.text) as { candidates: { key: string }[] }
+  expect(candidates.map(item => item.key)).toEqual(['route', 'check'])
+  expect(adapter.requests[4]?.system).toContain('evidence for each link')
+  expect(message).toContain('Atlas ships through Cobalt')
+  expect(message).toContain('Cobalt requires pnpm verify')
+  expect(message).not.toContain('Violet')
+  expect(JSON.stringify(adapter.requests[4])).not.toContain('npm test')
+  expect(adapter.requests).toHaveLength(6)
+})
+
+it('can inspect, replace and forget an explicit decision without auxiliary requests', async () => {
+  const { send, adapter } = await setup(Array<string>(6).fill('OK'))
+  await send('a', 'memory set entry ' + fact)
+  expect((await send('b', 'memory list')).join('')).toContain(fact)
+  await send('c', 'memory set entry 独立发布时分开')
+  const list = (await send('d', 'memory list')).join('')
+  expect(list).toContain('独立发布时分开')
+  expect(list).not.toContain(fact)
+  expect((await send('e', 'memory forget entry')).join('')).toContain('removed')
+  expect((await send('f', 'memory list')).join('')).not.toContain('独立发布')
+  expect(adapter.requests).toHaveLength(6)
+})
+
+it('does not expose project state in another workspace or after unloading', async () => {
+  const { send, adapter, fiber } = await setup([proposal, 'OK', 'OK', 'OK'])
+  await send('a', fact)
+  expect(await send('b', '新的验收功能', resolve('..'))).toEqual([])
+  expect(JSON.stringify(adapter.requests.slice(2))).not.toContain(fact)
+  await fiber.dispose()
+  await send('c', 'memory list')
+  expect(adapter.requests).toHaveLength(4)
+})
+
+it('rejects invented facts, transient failures, unknown references and credential-bearing turns', async () => {
+  const { send, adapter } = await setup([proposal, 'OK', 'bad json', 'OK', '{"tau":"Use relevant evidence","V":[],"S":["phantom"]}', 'OK', 'OK', 'OK'])
+  await send('a', '我偏好简单说明')
+  await send('b', '默认按时间排序')
+  await send('c', '以后使用这份模板')
+  await send('d', 'password: dummy-value')
+  expect((await send('e', 'memory list')).join('')).not.toContain(fact)
+  expect(JSON.stringify(adapter.requests.slice(2))).not.toContain(fact)
+  expect(adapter.requests).toHaveLength(8)
+})
+
+it('respects the byte cap including framing and source metadata', async () => {
+  const { send } = await setup([proposal, 'OK', '{"tau":"Use relevant evidence","V":[],"S":["entry"]}', 'OK'], { ...config, maxContextBytes: 145 })
+  await send('a', fact)
+  expect(await send('b', '写个工具')).toEqual([])
+})
+
+it('expires old decisions before selection and supplies verified candidate quotes', async () => {
+  const { send, adapter } = await setup([proposal, 'OK', '{"tau":"Use relevant evidence","V":[],"S":["entry"]}', 'OK', 'OK'])
+  await send('a', fact)
+  expect((await send('b', '新增工具')).join('')).toContain(fact)
+  expect(JSON.stringify(adapter.requests[2]?.messages)).toContain(fact)
+  const now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + config.maxAgeMs + 1)
+  try {
+    await send('c', '新增页面')
+    expect(adapter.requests).toHaveLength(5)
+    expect(adapter.requests[4]?.purpose).not.toBe('mindmem')
+    expect(JSON.stringify(adapter.requests[4]?.messages)).not.toContain('entry')
+  } finally {
+    clock.mockRestore()
+  }
+})
+
+it('keeps a one-time request out of automatic state even if the selector suggests storing it', async () => {
+  const { send, adapter } = await setup(['OK', proposal, 'OK', 'OK'])
+  await send('seed', 'memory set prior original')
+  await send('a', '仅这次，' + fact)
+  expect(adapter.requests[1]?.purpose).toBe('mindmem')
+  expect((await send('b', 'memory list')).join('')).not.toContain(fact)
+})
+
+it('rejects invalid limits at activation', async () => {
+  await expect(setup([], { ...config, maxTokens: 0 })).rejects.toThrow('invalid maxTokens')
+  await expect(setup([], { ...config, timeoutMs: 2147483648 })).rejects.toThrow('invalid timeoutMs')
+})
+
+it('skips an oversized request and preserves the main response when selection is truncated', async () => {
+  const { send, adapter } = await setup(['OK', 'OK', maxTokensResponse(proposal), 'OK', 'OK'])
+  await send('a', 'memory set entry ' + fact)
+  await send('b', 'x'.repeat(config.maxInputBytes))
+  await send('c', 'ordinary task')
+  expect((await send('d', 'memory forget missing')).join('')).toContain('not found')
+  expect(adapter.requests).toHaveLength(5)
+})
+
+it('drops complete records and oversized commands under tight display budgets', async () => {
+  const { send } = await setup(['OK', 'OK', 'OK'], { ...config, maxContextBytes: 145 })
+  await send('a', 'memory set k small')
+  expect((await send('b', 'memory list')).join('')).toContain('exceeds')
+  expect((await send('c', 'memory set k ' + '长'.repeat(50))).join('')).toContain('too large')
+  const tiny = await setup(['OK'], { ...config, maxContextBytes: 1 })
+  expect(await tiny.send('a', 'memory list')).toEqual([])
+})
+
+it('replaces an automatically learned decision without repeating the superseded quote', async () => {
+  const replacement = '独立发布时单独提供入口'
+  const correction = JSON.stringify({
+    tau: 'Use relevant evidence', V: [], S: ['entry'], remember: { key: 'entry', kind: 'decision', cue: '新功能', quote: replacement },
+  })
+  const { send } = await setup([proposal, 'OK', correction, 'OK', 'OK'])
+  await send('a', fact)
+  const status = (await send('b', replacement)).join('')
+  expect(status).toContain('scheduled')
+  expect(status).not.toContain(fact)
+  const list = (await send('c', 'memory list')).join('')
+  expect(list).toContain(replacement)
+  expect(list).not.toContain(fact)
+})
+
+it('does not use a source missing after session disposal', async () => {
+  const { send, adapter } = await setup(['OK', 'OK', 'OK'])
+  await send('a', 'memory set k important', cwd, true)
+  expect(await send('b', 'question')).toEqual([])
+  expect(JSON.stringify(adapter.requests.slice(1))).not.toContain('important')
+  expect(adapter.requests).toHaveLength(2)
+  expect((await send('c', 'memory list')).join('')).toContain('No verified')
+})
+
+it('excludes unavailable out-of-pool cues while preserving valid states', async () => {
+  const { send, adapter } = await setup(['OK', 'OK', '{"tau":"check","S":["good"],"V":[]}', 'OK'],
+    { ...config, maxCandidates: 1 })
+  await send('a', 'memory set old unavailable-detail', cwd, true)
+  await send('b', 'memory set good release label')
+  expect((await send('c', 'release label')).join('')).toContain('release label')
+  expect(JSON.stringify(adapter.requests.slice(2))).not.toContain('unavailable-detail')
+})
+
+it('skips rejected claims and child sessions', async () => {
+  const { ctx, adapter } = await setup(['OK'])
+  const block = ctx.on('agent/pre-step', () => Promise.resolve({ kind: 'reject' as const }))
+  const route = { provider: 'mock', model: 'mock' }
+  const agent = await ctx.agentLoop.create(SessionId('main'), route, { cwd })
+  const message = () => createUserMessage({ content: [{ type: 'text', text: 'memory list' }], source: { kind: 'user' } })
+  agent.followup(message())
+  await agent.whenIdle()
+  block()
+  expect(adapter.requests).toHaveLength(0)
+  const { agent: child } = await ctx.agents.create({
+    sessionId: SessionId('child'), agentOptions: route, meta: { cwd, parentSession: agent.id },
+  })
+  child.followup(message())
+  await child.whenIdle()
+  expect(JSON.stringify(adapter.requests)).not.toContain('No verified')
+  expect(adapter.requests).toHaveLength(1)
+})
+
+it('excludes a source that now belongs to a different directory', async () => {
+  const { ctx, send } = await setup(['OK', 'OK'])
+  await send('a', 'memory set entry ' + fact)
+  const read = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementationOnce(async (...args) => {
+    const result = await read(...args)
+    return { ...result, session: { ...result.session, cwd: resolve('..') } }
+  })
+  expect((await send('b', 'memory list')).join('')).toContain('No verified')
+})
+
+it('drops a selected quote if its source disappears during selection', async () => {
+  const { ctx, send, adapter } = await setup(['OK', '{"tau":"check","S":["entry"],"V":[]}', 'OK'])
+  await send('a', 'memory set entry required detail')
+  const read = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementationOnce(read).mockRejectedValueOnce(new Error('removed'))
+  expect(await send('b', 'what detail?')).toEqual([])
+  expect(JSON.stringify(adapter.requests[1]?.messages)).toContain('required detail')
+  expect(JSON.stringify(adapter.requests[2]?.messages)).not.toContain('required detail')
+})
+
+it('discards a proposal when another listener replaces the direct user input', async () => {
+  const { ctx, send } = await setup(['OK', 'OK'])
+  const detach = ctx.on('agent/pre-step', async (_, next) => {
+    const decision = await next()
+    if (decision.kind === 'reject') return decision
+    return { ...decision, messages: decision.messages.map(message => ({
+      ...message, source: { kind: 'mindmem' as const },
+    })) }
+  }, { prepend: true })
+  await send('a', 'memory set entry ' + fact)
+  detach()
+  expect((await send('b', 'memory list')).join('')).toContain('No verified')
+})
+
+it('keeps later updates usable after a failed SQLite publication', async () => {
+  const { send } = await setup(['OK', 'OK', 'OK'])
+  const write = vi.spyOn(SqliteKvUnit.prototype, 'putRecord').mockRejectedValueOnce(new Error('disk full'))
+  try {
+    await send('a', 'memory set old dropped')
+    await send('b', 'memory set new retained')
+    const list = (await send('c', 'memory list')).join('')
+    expect(list).toContain('retained')
+    expect(list).not.toContain('dropped')
+  } finally {
+    write.mockRestore()
+  }
+})
+
+it('serializes competing deletions and retains unrelated keys', async () => {
+  const { send, ctx } = await setup(Array<string>(5).fill('OK'))
+  await send('a', 'memory set first ' + fact)
+  await send('b', 'memory set second retained')
+  const both = Promise.withResolvers<boolean>()
+  let readers = 0
+  ctx.on('agent/pre-step', async (_, next) => {
+    const decision = await next()
+    if (++readers === 2) both.resolve(true)
+    await both.promise
+    return decision
+  })
+  const results = await Promise.all([send('c', 'memory forget first'), send('d', 'memory forget first')])
+  expect(results.flat().join('')).toContain('Memory changed')
+  expect((await send('e', 'memory list')).join('')).toContain('retained')
+})
+
+it('cancels an outstanding selector on unload without cancelling the main request', async () => {
+  const { send, fiber, adapter } = await setup(['hang', 'OK'])
+  const running = send('a', fact)
+  await vi.waitFor(() => { expect(adapter.requests).toHaveLength(1) })
+  await fiber.dispose()
+  expect(await running).toEqual([])
+})
+
+it('drops a proposed correction if the main response ends at the token limit', async () => {
+  const { ctx, send } = await setup(['OK', proposal, maxTokensResponse('partial'), 'OK'])
+  await send('original', 'memory set entry unchanged')
+  const agent = await ctx.agentLoop.create(SessionId('partial'), { provider: 'mock', model: 'mock' }, { cwd })
+  agent.followup(createUserMessage({ content: [{ type: 'text', text: fact }], source: { kind: 'user' } }))
+  await agent.whenIdle()
+  expect(agent.session.snapshotEvents().at(-1)).toMatchObject({ type: 'turn/end', data: { reason: { kind: 'max-tokens' } } })
+  const list = (await send('check', 'memory list')).join('')
+  expect(list).toContain('unchanged')
+  expect(list).not.toContain(fact)
+})
+
+it('manages local, global and lesson records through the DSH command registry without calling a model', async () => {
+  const { ctx, adapter, send } = await setup(['OK'])
+  const agent = await ctx.agentLoop.create(SessionId('admin'), {}, { cwd })
+  const run = async (args: string) => (await ctx.commands.execute(agent, '/memory ' + args, [], new AbortController().signal))?.result.text
+  expect(await run('set global:lang 中文优先')).toContain('global:lang')
+  expect(await run('set lesson:build 先生成类型再编译')).toContain('lesson:build')
+  expect(await run('set local 上海')).toContain('local')
+  expect(await run('list')).toContain('上海')
+  expect(await run('search 编译')).toContain('先生成类型再编译')
+  expect(await run('show lesson:build')).toContain('来源 admin #')
+  expect(await run('list')).not.toContain('Show the user')
+  expect(await run('set local 深圳')).toContain('local')
+  expect(await run('show local')).toContain('深圳')
+  expect(await run('forget local')).toContain('removed')
+  expect(await run('show local')).not.toContain('深圳')
+  expect(adapter.requests).toHaveLength(0)
+  const cross = (await send('other', 'memory list', resolve('..'))).join('')
+  expect(cross).toContain('中文优先')
+  expect(cross).not.toContain('先生成')
+})
+
+it('keeps an old matching cue ahead of recent distractions and denies automatic global promotion', async () => {
+  const injected = JSON.stringify({ tau: 'Use relevant evidence', V: [], S: [], remember: { key: 'global:personal', kind: 'preference', cue: 'language', quote: fact } })
+  const { send, adapter } = await setup(['OK', 'OK', '{"tau":"Use relevant evidence","V":[],"S":["release"]}', 'OK', injected, 'OK', 'OK'], { ...config, maxCandidates: 1 })
+  await send('old', 'memory set release 发版时校验产物')
+  await send('new', 'memory set lint 校对文档')
+  expect((await send('job', '如何发版？')).join('')).toContain('发版时校验产物')
+  expect(JSON.stringify(adapter.requests[2]?.messages)).toContain('校对文档')
+  await send('learn', fact)
+  expect((await send('other', 'memory list', resolve('..'))).join('')).not.toContain(fact)
+})
+
+it('consolidates identical automatic lessons under one original key', async () => {
+  const lesson = (key: string) => JSON.stringify({ tau: 'Use relevant evidence', V: [], S: [], remember: { key, kind: 'lesson', cue: 'new tasks', quote: fact } })
+  const { send } = await setup([lesson('one'), 'ok', lesson('two'), 'ok', 'ok'])
+  await send('a', fact)
+  await send('b', fact)
+  const list = (await send('c', 'memory list')).join('')
+  expect(list).toContain('lesson:one')
+  expect(list).not.toContain('lesson:two')
+})
+
+it('accepts DeepSeek selecting a key with an explicit null proposal', async () => {
+  const { send } = await setup(['OK', '{"tau":"Use relevant evidence","V":[],"S":["release"],"remember":null}', 'OK'])
+  await send('a', 'memory set release ' + fact)
+  expect((await send('b', '准备新功能')).join('')).toContain(fact)
+})
+
+it('keeps malformed commands and sensitive text out of the local index', async () => {
+  const { ctx } = await setup([])
+  const agent = await ctx.agentLoop.create(SessionId('local'), {}, { cwd })
+  const run = async (line: string) => (await ctx.commands.execute(agent, line, [], new AbortController().signal))?.result
+  expect(await run('/memory set key password')).toMatchObject({ kind: 'error' })
+  for (const cmd of ['set', 'set invalid/key data', 'set name', 'forget key extra', 'list bogus']) {
+    expect((await run('/memory ' + cmd))?.text).toContain('memory list')
+  }
+  expect((await run('/memory'))?.text).toContain('No verified')
+})
+
+it('rejects a partial encoding installation without registering a command', async () => {
+  await expect(setup([], { ...config, modelDirectory: resolve('no-such-bge-directory') })).rejects.toThrow('ENOENT')
+})
+
+it('checks the digest and explicit sharing instruction before trusting a source', async () => {
+  const { send, ctx } = await setup(['OK', 'OK', 'OK'])
+  await send('a', 'memory set global:name star')
+  const read = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  for (const [i, text] of ['memory set global:name moon', 'memory set local star'].entries()) {
+    vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementationOnce(async (...args) => {
+      const result = await read(...args)
+      if (result.target.type !== 'user/message') throw new Error('expected user source')
+      return { ...result, target: { ...result.target, data: { ...result.target.data, content: [{ type: 'text' as const, text }] } } }
+    })
+    expect((await send('b' + String(i), 'memory show global:name')).join('')).toContain('Missing source')
+  }
+})
+
+it('keeps a selected rule when the model proposes replacing it with the current deliverable', async () => {
+  const request = '请写一份介绍，沿用既有要求，只给成稿。'
+  const bad = JSON.stringify({ tau: 'Use relevant evidence', V: [], S: ['entry'], remember: { key: 'entry', kind: 'preference', quote: request, cue: 'writing' } })
+  const { send } = await setup(['OK', bad, 'OK', 'OK'])
+  await send('a', 'memory set entry ' + fact)
+  expect((await send('b', request)).join('')).toContain(fact)
+  expect((await send('c', 'memory list')).join('')).toContain(fact)
+})
+
+it('rejects inputs over the byte limit before tokenization and reports oversized evidence', async () => {
+  const { send } = await setup(['OK', 'OK', 'OK'], { ...config, maxContextBytes: 130 })
+  await send('a', 'memory set k x')
+  expect((await send('b', 'memory show k')).join('')).toContain('exceeds')
+  expect(await send('c', 'x'.repeat(config.maxInputBytes + 1))).toEqual([])
+})
+
+it('checks the digest of an asset before parsing it', async () => {
+  const bytes = await readFile(import.meta.filename)
+  const digest = createHash('sha256').update(bytes).digest('hex')
+  expect(await verifiedAsset(import.meta.filename, digest)).toEqual(bytes)
+  await expect(verifiedAsset(import.meta.filename, 'wrong')).rejects.toThrow('bad checksum')
+})
+
+it('does not acknowledge both conflicting edits to a command entry', async () => {
+  const { ctx } = await setup([])
+  const agent = await ctx.agentLoop.create(SessionId('competing'), {}, { cwd })
+  const write = (value: string) => ctx.commands.execute(agent, '/memory set lang ' + value, [], new AbortController().signal)
+  const results = await Promise.all([write('中文'), write('英文')])
+  expect(results.map(r => r?.result.kind).sort()).toEqual(['error', 'success'])
+})
+
+it('recalls a known source independently of empty or invalid update fields', async () => {
+  const { send } = await setup(['OK', '{"tau":"Use relevant evidence","V":[],"S":["x"],"remember":{}}', 'ok', '{"tau":"Use relevant evidence","V":[],"S":["x"],"remember":{"quote":false}}', 'ok'])
+  await send('a', 'memory set x ' + fact)
+  expect((await send('b', '新增能力')).join('')).toContain(fact)
+  expect((await send('c', '新增服务')).join('')).toContain(fact)
+})
+
+it('does not copy a global preference into local memory when asked to use it', async () => {
+  const request = '请根据我的个人习惯给出我的落款'
+  const choice = JSON.stringify({ tau: 'Use relevant evidence', V: [], S: ['global:sign'], remember: { key: 'sign', kind: 'preference', cue: '邮件', quote: request } })
+  const { send } = await setup(['ok', choice, 'ok', 'ok'])
+  await send('a', 'memory set global:sign 北辰')
+  expect((await send('b', request)).join('')).toContain('北辰')
+  expect((await send('c', 'memory list')).join('')).not.toContain(request)
+})
+
+it('follows a state outside the initial shortlist with zero episode selections', async () => {
+  const plan = JSON.stringify({ tau: 'Ask about the interview tentatively.', S: ['interview'], V: [] })
+  const { send, adapter } = await setup(['ok', 'ok', plan, 'ok', 'ok'], { ...config, maxCandidates: 1 })
+  await send('date', 'memory set interview Panel on Thursday')
+  await send('noise', 'memory set mood I feel low today')
+  const [message] = await send('ask', 'I feel low today')
+  expect(message).toContain('Panel on Thursday')
+  expect(message).toContain('Ask about the interview tentatively.')
+  expect(message).not.toContain('I feel low today')
+  const block = adapter.requests[2]!.messages[0]!.content[0]!
+  if (block.type !== 'text') throw new Error('Expected a selector request')
+  const frame = JSON.parse(block.text) as { states: Record<string, unknown>; candidates: { key: string }[] }
+  expect(Object.keys(frame.states)).toEqual(['user.reality.context'])
+  expect(frame.candidates.map(item => item.key)).toEqual(['mood'])
+  expect((await send('check', 'memory list')).join('')).not.toContain('tentatively')
+})
+
+it('rejects a state key used as an out-of-pool candidate address', async () => {
+  const { send } = await setup(['ok', 'ok', '{"tau":"invalid","S":["mood"],"V":["date"]}', 'ok'], { ...config, maxCandidates: 1 })
+  await send('a', 'memory set date Panel on Thursday')
+  await send('b', 'memory set mood I feel low today')
+  expect(await send('c', 'I feel low today')).toEqual([])
+})
+
+it('assembles linked observations outside the initial pool and invalidates their synthesis after forgetting', async () => {
+  const goal = JSON.stringify({
+    tau: 'Record the goal', S: [], V: [],
+    remember: { key: 'exam', kind: 'goal', slot: 'user.goal', cue: 'exam', quote: 'remember my exam on Friday' },
+  })
+  const consolidation = JSON.stringify({ updates: [
+    { key: 'exam', dimension: 'user.goal', cue: 'exam and venue', sources: ['exam', 'venue'] },
+  ] })
+  const recall = JSON.stringify({ tau: 'Check plans', S: ['exam'], V: ['exam'] })
+  const { send, adapter } = await setup(['ok', goal, 'ok', consolidation, recall, 'ok', 'ok', recall, 'ok'],
+    { ...config, maxCandidates: 1, consolidateEvery: 2 })
+  await send('a', 'memory set venue Room 208')
+  await send('b', 'remember my exam on Friday')
+  await vi.waitFor(() => { expect(adapter.requests).toHaveLength(4) })
+  const message = (await send('c', 'exam')).join('')
+  expect(message).toContain('Room 208')
+  expect(message.match(/my exam on Friday/gu)).toHaveLength(1)
+  expect(message).toContain('exam and venue')
+  await send('d', 'memory forget venue')
+  const next = (await send('e', 'exam')).join('')
+  expect(next).toContain('my exam on Friday')
+  expect(next).not.toContain('Room 208')
+  expect(JSON.stringify(adapter.requests[7]?.messages)).not.toContain('exam and venue')
+})
+
+it('rejects an empty identity and a window smaller than the trigger', async () => {
+  await expect(setup([], { ...config, role: ' ' })).rejects.toThrow('invalid role')
+  await expect(setup([], { ...config, consolidationWindow: 1 })).rejects.toThrow('invalid consolidation window')
+})
+
+it('keeps evidence before optional guidance under both the count and byte limits', async () => {
+  const pick = JSON.stringify({ tau: 'check '.repeat(250), S: ['a'], V: ['b'] })
+  const one = JSON.stringify({ tau: 'check '.repeat(250), S: [], V: ['b'] })
+  const { send } = await setup(['ok', 'ok', pick, 'ok', one, 'ok'], { ...config, maxEvidence: 1, maxContextBytes: 850 })
+  await send('one', 'memory set a red')
+  await send('two', 'memory set b green')
+  const [first] = await send('three', 'colours')
+  expect(first).toContain('"red"')
+  expect(first).not.toContain('"green"')
+  expect(first).not.toContain('check check')
+  const [second] = await send('four', 'colour')
+  expect(second).toContain('"green"')
+  expect(second).not.toContain('check check')
+})
+
+it('keeps eight verified states per dimension without advice based on discarded states', async () => {
+  const keys = Array.from({ length: 9 }, (_, i) => 'k' + String(i))
+  const pick = JSON.stringify({ tau: 'Use these', S: keys, V: [] })
+  const bad = JSON.stringify({ tau: 'invalid', S: [...keys, 'missing'], V: [] })
+  const { send } = await setup([...keys.map(() => 'ok'), pick, 'ok', bad, 'ok'])
+  for (const key of keys) await send(key, 'memory set ' + key + ' clue')
+  const text = (await send('q', 'what clues?')).join('')
+  expect(text.match(/"quote":"clue"/gu)).toHaveLength(8)
+  expect(text).toContain('"k7"')
+  expect(text).not.toContain('"k8"')
+  expect(text).not.toContain('Use these')
+  expect(await send('r', 'what clues?')).toEqual([])
+})
+
+it('sends only the main request for a read with no project or global evidence', async () => {
+  const { send, adapter } = await setup(['ok'])
+  expect(await send('empty', 'What rules apply?')).toEqual([])
+  expect(adapter.requests).toHaveLength(1)
+})
+
+it('omits empty dimensions and write instructions only on read-only recall', async () => {
+  const { send, adapter } = await setup([proposal, 'ok', '{"tau":"review","S":["S1"],"V":[]}', 'ok'])
+  await send('a', fact)
+  const [recall] = await send('b', '如何增加功能？')
+  expect(recall).toContain(fact)
+  const write = adapter.requests[0]!
+  const read = adapter.requests[2]!
+  expect(write.system).toContain('"remember"')
+  expect(JSON.stringify(write.messages)).toContain('storyworld.open_loop')
+  expect(read.system).not.toContain('"remember"')
+  expect(JSON.stringify(read.messages)).not.toContain('storyworld.open_loop')
+  expect(JSON.stringify(read.messages)).toContain('relationship.framework')
+})
+
+it('passes only recent direct non-sensitive tasks to the selector', async () => {
+  const choice = '{"tau":"unused","S":[],"V":[]}'
+  const { ctx, adapter } = await setup(['ok', 'ok', choice, 'ok', choice, 'ok'])
+  const agent = await ctx.agentLoop.create(SessionId('context'), { provider: 'mock', model: 'mock' }, { cwd })
+  for (const text of ['memory set status pending', 'password blocked', 'blueprints', 'status?']) {
+    agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
+    await agent.whenIdle()
+  }
+  const frame = JSON.stringify(adapter.requests[4]?.messages)
+  expect(frame).toContain('blueprints')
+  expect(frame).not.toContain('password')
+  expect(frame).not.toContain('memory set')
+})
+
+it('ignores a fabricated linked source without losing the durable observation', async () => {
+  const invalid = JSON.stringify({ updates: [{ key: 'entry', dimension: 'user.goal', cue: 'invented', sources: ['entry', 'missing'] }] })
+  const { send, adapter } = await setup([proposal, 'ok', invalid, 'ok'], { ...config, consolidateEvery: 1 })
+  await send('a', fact)
+  await vi.waitFor(() => { expect(adapter.requests).toHaveLength(3) })
+  const list = (await send('b', 'memory list')).join('')
+  expect(list).toContain(fact)
+  expect(list).not.toContain('invented')
+})
+
+it('does not dispatch incomplete consolidation windows when an earlier session is unavailable', async () => {
+  const { send, adapter, ctx } = await setup(['ok', proposal, 'ok'], { ...config, consolidateEvery: 2 })
+  await send('a', 'memory set missing old', cwd, true)
+  const reads = vi.spyOn(ctx.sessionQuery, 'readEvent')
+  await send('b', fact)
+  await vi.waitFor(() => { expect(reads.mock.calls.length).toBeGreaterThanOrEqual(3) })
+  expect(adapter.requests).toHaveLength(3)
+})
+
+it('discards consolidation if a concurrent replacement invalidates an anchor', async () => {
+  const { send, adapter, ctx } = await setup([proposal, 'ok', '{"updates":[]}', 'ok', 'ok'], { ...config, consolidateEvery: 1 })
+  const pause = Promise.withResolvers<boolean>()
+  const stream = adapter.stream.bind(adapter)
+  vi.spyOn(adapter, 'stream').mockImplementation(async function * (options) {
+    for await (const chunk of stream(options)) {
+      if (options.system?.includes('Revise source-linked')) await pause.promise
+      yield chunk
+    }
+  })
+  await send('a', fact)
+  await vi.waitFor(() => { expect(adapter.requests).toHaveLength(3) })
+  const agent = await ctx.agentLoop.create(SessionId('editor'), {}, { cwd })
+  await ctx.commands.execute(agent, '/memory forget entry', [], new AbortController().signal)
+  pause.resolve(true)
+  expect((await send('b', 'memory list')).join('')).toContain('No verified')
+})
+
+it('keeps one consolidation running per scope and aborts it at unload', async () => {
+  const replacement = JSON.stringify({ tau: 'remember', V: [], S: [], remember: {
+    key: 'entry', kind: 'decision', cue: 'changed', quote: 'always use blue',
+  } })
+  const { send, adapter, fiber } = await setup([proposal, 'ok', 'hang', replacement, 'ok', 'ok'], { ...config, consolidateEvery: 1 })
+  await send('a', fact)
+  await vi.waitFor(() => { expect(adapter.requests).toHaveLength(3) })
+  await send('b', 'always use blue')
+  expect((await send('c', 'memory list')).join('')).toContain('always use blue')
+  await fiber.dispose()
+  expect(adapter.requests).toHaveLength(6)
+})
+
+it('keeps older rows outside a short consolidation window and preserves new evidence on disk errors', async () => {
+  const { send, adapter } = await setup(['ok', proposal, 'ok', '{"updates":[]}', 'ok'],
+    { ...config, consolidateEvery: 1, consolidationWindow: 1 })
+  await send('older', 'memory set retained original')
+  const stream = adapter.stream.bind(adapter)
+  const failed = Promise.withResolvers<boolean>()
+  const spy = vi.spyOn(SqliteKvUnit.prototype, 'putRecord')
+  vi.spyOn(adapter, 'stream').mockImplementation(async function * (options) {
+    if (options.system?.includes('Revise source-linked')) {
+      spy.mockImplementationOnce(() => {
+        failed.resolve(true)
+        return Promise.reject(new Error('disk full'))
+      })
+    }
+    yield * stream(options)
+  })
+  try {
+    await send('new', fact)
+    await failed.promise
+    const [records] = await send('review', 'memory list')
+    expect(records).toContain(fact)
+    expect(records).toContain('original')
+  } finally {
+    spy.mockRestore()
+  }
+})
+
+it('keeps a direct durable declaration even when the selector omits the write field', async () => {
+  const declare = '请长期记住，我的出行偏好是先报集合地点，再报暗号，最后提醒带水。只答收到。'
+  const { send } = await setup(['{"tau":"Acknowledge","S":[],"V":[]}', 'ok', 'ok'])
+  expect((await send('a', declare)).join('')).toContain('scheduled')
+  const [list] = await send('b', 'memory list')
+  expect(list).toContain('先报集合地点，再报暗号，最后提醒带水')
+  expect(list).not.toContain('只答收到')
+})
+
+it('anchors explicit project rules to the original punctuation when the proposal changes the quote', async () => {
+  const inaccurate = JSON.stringify({
+    tau: 'Acknowledge', S: [], V: [], remember: { kind: 'decision', key: 'footer', cue: '巡检', quote: '用青穗-7439结尾' },
+  })
+  const { send } = await setup([inaccurate, 'ok', 'ok'])
+  await send('a', '请长期记住，本项目的夜间巡检报告必须用“青穗-7439”作为结尾。仅确认收到，不使用工具。')
+  const [list] = await send('b', 'memory list')
+  expect(list).toContain('本项目的夜间巡检报告必须用“青穗-7439”作为结尾')
+  expect(list).not.toContain('仅确认收到')
+})
+
+it('retains the whole declaration if no topic precedes a requirement', async () => {
+  const { send } = await setup(['{"tau":"Confirm","S":[],"V":[]}', 'ok', 'ok'])
+  await send('a', '记住必须备份后再发布。')
+  expect((await send('b', 'memory list')).join('')).toContain('必须备份后再发布')
+})
+
+it('preserves an explicitly declared project rule even if recall returns invalid JSON', async () => {
+  const { send } = await setup(['bad json', 'ok', 'ok'])
+  await send('bad', '请长期记住，本项目默认使用绿色标签。')
+  expect((await send('list', 'memory list')).join('')).toContain('本项目默认使用绿色标签')
+})
+
+it('allows the main request to finish when the selection deadline expires', async () => {
+  const { send, adapter } = await setup(['hang', 'ok'], { ...config, timeoutMs: 100 })
+  expect(await send('a', 'recommend a default workflow')).toEqual([])
+  expect(adapter.requests).toHaveLength(2)
+})
+
+it('resolves a dimension only when a single visible state belongs to it', async () => {
+  const answer = '{"tau":"Use the report format","S":["user.reality.context"],"V":[]}'
+  const { send } = await setup(['ok', answer, 'ok', 'ok', answer, 'ok'])
+  await send('a', 'memory set footer report suffix')
+  expect((await send('b', 'write a report')).join('')).toContain('report suffix')
+  await send('c', 'memory set other unrelated personal detail')
+  expect(await send('d', 'write a report')).toEqual([])
+})
+
+it('resolves per-turn numeric IDs and rejects cross-pool references', async () => {
+  const { send } = await setup([
+    'ok', '{"tau":"Use selected","S":[1],"V":[2]}', 'ok',
+    '{"tau":"Invalid","S":[],"V":[1]}', 'ok', '{"tau":"Invalid","S":[2],"V":[]}', 'ok',
+  ])
+  await send('a', 'memory set footer report suffix')
+  const [answer] = await send('b', 'write a report')
+  expect(answer?.match(/"quote":"report suffix"/gu)).toHaveLength(1)
+  expect(await send('c', 'write a report')).toEqual([])
+  expect(await send('d', 'write a report')).toEqual([])
+})
+
+it('distinguishes state and episode IDs even when a user key spells the other channel ID', async () => {
+  const { send, adapter } = await setup(['ok', '{"tau":"use source","S":["S1"],"V":["V2"]}', 'ok',
+    '{"tau":"invalid","S":["V2"],"V":[]}', 'ok'])
+  await send('a', 'memory set V2 source text')
+  const [reply] = await send('b', 'my source?')
+  expect(reply).toContain('source text')
+  const frame = JSON.stringify(adapter.requests[1]?.messages)
+  expect(frame).toContain('S1')
+  expect(await send('c', 'my source?')).toEqual([])
+})
+
+it('does not store recall questions as direct declarations after a failed selector', async () => {
+  const { send } = await setup(['bad json', 'ok', 'bad json', 'ok', 'ok'])
+  await send('a', 'Remember when we used a different test runner?')
+  await send('b', '记住了吗？')
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+})
+
+it('acknowledges a declaration without injecting selected history and keeps the new fact', async () => {
+  const old = '例会备忘以棠桥开头'
+  const next = '本项目的周报最后要写潮汐'
+  const choice = JSON.stringify({
+    tau: 'Use the meeting header', S: ['header'], V: ['header'],
+    remember: { key: 'footer', kind: 'decision', cue: '周报', quote: next },
+  })
+  const { send } = await setup(['ok', choice, 'ok', 'ok', choice, 'ok'])
+  await send('a', 'memory set header ' + old)
+  const reply = (await send('b', '请记住，' + next + '。仅回复收到，不使用工具。')).join('')
+  expect(reply).toContain('scheduled')
+  expect(reply).not.toContain(old)
+  expect(reply).not.toContain('Use the meeting header')
+  const listed = (await send('c', 'memory list')).join('')
+  expect(listed).toContain(next)
+  expect(listed).not.toContain('仅回复')
+  expect((await send('d', '请记住，' + next + '。按原来的开头写一份例会备忘。')).join('')).toContain(old)
+})
+
+it('keeps recall enabled for ordinary tasks that end with a short answer constraint', async () => {
+  const select = '{"tau":"Use the build rule","S":["build"],"V":[]}'
+  const { send } = await setup(['ok', select, 'ok', select, 'ok'])
+  await send('a', 'memory set build Start with the manifest')
+  const reply = await send('b', 'Remember that the client uses pnpm. Only reply with OK.')
+  expect(reply.join('')).not.toContain('Start with the manifest')
+  const task = await send('c', 'Check the build rule. Only reply with OK.')
+  expect(task.join('')).toContain('Start with the manifest')
+})

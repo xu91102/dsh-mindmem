@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Project memory",
+    "description": "Recall user decisions from earlier sessions in the same directory. Uses an extra model request."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "mindmem-plugins",
+  "owner": {
+    "name": "MindMem"
+  },
+  "metadata": {
+    "description": "Local project memory for coding agents."
+  },
+  "plugins": [
+    {
+      "name": "mindmem",
+      "source": "./plugins/mindmem",
+      "description": "Local project memory with linked recall, explicit corrections and per-client isolation.",
+      "version": "0.1.0"
+    }
+  ]
+}

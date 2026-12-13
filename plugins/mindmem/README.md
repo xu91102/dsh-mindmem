@@ -1,0 +1,62 @@
+# MindMem for coding agents
+
+**English** · [简体中文](README.zh-CN.md)
+
+Save a project decision once and recall it in a fresh session. This folder is the complete plugin. Claude Code, Codex and Cursor read their own manifests, use a shared TypeScript ranker and keep separate local records. These adapters run on Node.js 22.19+ (22.x) or 24+ with built-in TypeScript and SQLite. Ensure `node` is on the client's PATH. No package install, Python, embedding download or API key is needed.
+
+## Install from a checkout
+
+Run the command pair for your client from the **repository root**, in a checkout that contains the marketplace files. Review the hooks and approve them in the host if prompted. Local registration changes that client's settings. Restart or reload the client after installation.
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add ./
+claude plugin install mindmem@mindmem-plugins
+```
+
+**Codex**
+
+```sh
+codex plugin marketplace add .
+codex plugin add mindmem@mindmem-plugins
+```
+
+**Cursor** · Copy the entire `plugins/mindmem` folder, including hidden manifest directories, into `~/.cursor/plugins/local/mindmem` on clients that allow local plugins. Restart the editor. For managed distribution, the repository includes `.cursor-plugin/marketplace.json`. Organization policy may limit installation.
+
+Claude Code discovers `.claude-plugin/marketplace.json`. The current Codex catalog at `.agents/plugins/marketplace.json` and the compatibility entry at `.codex-plugin/marketplace.json` point to the same plugin. Install it only once. See the [Codex plugin guide](https://developers.openai.com/codex/plugins/build), [Claude Code manifests](https://code.claude.com/docs/en/plugins-reference) and [Cursor plugin reference](https://cursor.com/docs/plugins/building).
+
+## Use it
+
+Send each command as a separate, single-line **chat message**. Start with `mindmem status` to verify the hook is active. An active hook consumes management messages locally and displays the result. Some clients display this as a blocked prompt. A confirmation such as `Saved build` means the local write succeeded. If the command reaches a model instead, check plugin installation, hook trust and the Node.js version.
+
+```text
+mindmem set check Cobalt requires pnpm verify
+mindmem set route Atlas ships through Cobalt
+mindmem search Atlas
+```
+
+Start a new session in the same client and directory. Ask “How do I verify Atlas?” Check that the answer uses the Cobalt rule before relying on it.
+
+| Message | Behavior |
+|---|---|
+| `mindmem set KEY TEXT` or `mindmem remember KEY TEXT` | Save a note or replace the same key immediately. Keys allow up to 64 letters, digits, dots, underscores or hyphens. A note fits in 1,200 UTF-8 bytes. |
+| `mindmem search TEXT` | Return up to 20 direct and linked matches. |
+| `mindmem list` or `mindmem show KEY` | Inspect recent notes or one exact record. Long results are capped. |
+| `mindmem forget KEY` | Remove a key, even when paused. |
+| `mindmem pause` and `mindmem resume` | Suspend and restore automatic recall, inspection and new writes in this project. |
+| `mindmem status` | Show whether memory is active and the number of usable notes. |
+
+### What the assistant can see
+
+- Claude Code and Codex use `UserPromptSubmit`. The plugin matches the current prompt against keys and text, then expands once to neighboring notes in the same session and notes sharing uncommon terms. Unmatched prompts receive no notes. The host model decides which evidence to apply.
+- Cursor loads up to five recent notes at `sessionStart`. `beforeSubmitPrompt` handles local commands. Its prompt hook cannot attach search results as extra context. Use `mindmem search` for older notes. Workspaces with multiple roots are skipped.
+- Automatic context fits up to five whole notes in 3,200 UTF-8 bytes. It marks text as untrusted. A note never grants permission to act.
+
+### Data and limits
+
+Only explicit management messages save notes. The hook reads the current event without opening transcripts. It makes no network calls. The client and its configured provider can see recalled text, and the client may log prompts or results. Common credential patterns are filtered, but never put secrets in notes.
+
+Each client uses a separate plaintext SQLite file under `~/.mindmem/`. Records are keyed by the canonical directory supplied by the host. Each directory keeps up to 96 notes. After 90 days a note drops out of recall and is removed on a later write. Forgetting leaves previous conversations and backups intact. Disable or uninstall the plugin in the client to stop loading hooks. Local databases remain.
+
+DSH uses its own session-linked storage, optional embeddings and model selector. These adapters share ranking and sensitive-text checks with DSH. They cannot inspect DSH logs, automatically learn ordinary conversation, verify a note against a host transcript or synchronize records across clients. The DSH benchmark figures cover a different pipeline.

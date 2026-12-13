@@ -1,0 +1,114 @@
+/** Shared lexical and linked ranking, independent of the host and its storage. */
+const segmenter = new Intl.Segmenter('zh', { granularity: 'word' })
+
+function words(text: string) {
+  return new Set(Array.from(segmenter.segment(text.normalize('NFKC').toLowerCase()))
+    .filter(part => part.isWordLike).map(part => part.segment))
+}
+
+type RecordText = { key: string; cue: string; vector?: number[] }
+/** A retrieved quote with its local session identity. */
+export type Episode = RecordText & { session: string; quote: string }
+
+function terms(text: string, stemmer: (token: string) => string) {
+  return new Set([...words(text)].map(token => {
+    const bare = token.replace(/['’]s$/u, '')
+    return /^[a-z]{4,32}$/u.test(bare) ? stemmer(bare) : bare
+  }))
+}
+
+const common = (stemmer: (token: string) => string) => terms('what did does when where why which who how would could should is are was were have has do the a an to of for in and on', stemmer)
+
+function scores<T extends RecordText>(entries: T[], tokens: Set<string>[]) {
+  const postings = new Map<string, number[]>()
+  for (const [i, row] of tokens.entries()) {
+    for (const word of row) {
+      const rows = postings.get(word)
+      if (rows) rows.push(i)
+      else postings.set(word, [i])
+    }
+  }
+  function direct(query: Set<string>, vector: number[] | undefined) {
+    const hits = new Float64Array(entries.length)
+    let total = 0
+    for (const word of query) {
+      const rows = postings.get(word) ?? []
+      const weight = Math.log((entries.length + 1) / (rows.length + 0.5))
+      total += weight
+      for (const i of rows) hits[i] = hits[i]! + weight
+    }
+    return entries.map((item, i) => {
+      const overlap = total ? hits[i]! / total : 0
+      const cosine = vector && item.vector ? item.vector.reduce((sum, n, j) => sum + n * vector[j]!, 0) : 0
+      return { item, i, overlap, score: cosine + (1 - cosine) * overlap }
+    }).sort((a, b) => b.score - a.score)
+  }
+  return { direct, postings }
+}
+
+/**
+ * Index visible keys and cues for direct search. Input order breaks ties.
+ * @param entries - Scope-checked records, newest first.
+ * @returns Ranker for the supplied records only.
+ */
+export function prepareSearch<T extends RecordText>(entries: T[]) {
+  const { direct } = scores(entries, entries.map(item => words(item.key + ' ' + item.cue)))
+  return (task: string, vector: number[] | undefined, limit: number) =>
+    direct(words(task), vector).slice(0, limit).map(row => row.item)
+}
+
+/**
+ * Rank verified episodes with one round of support from direct matches.
+ * A promoted record cannot propagate its score or outrank its supporting match.
+ * @param entries - Verified sources from this request only, newest first.
+ * @param stemmer - Host's English term normalizer.
+ * @param selection - Use only related results for direct injection. DSH can rerank a wider pool.
+ * @returns A fixed-budget ranker. The direct stage exposes the order before linking for comparison.
+ */
+export function prepareLinked<T extends Episode>(
+  entries: T[], stemmer: (token: string) => string, selection: 'matches' | 'pool',
+) {
+  const functionWords = common(stemmer)
+  const tokens = entries.map(item => terms(item.key + ' ' + item.cue + ' ' + item.quote, stemmer))
+  const { direct, postings } = scores(entries, tokens)
+  const neighbors = entries.map((): number[] => [])
+  const last = new Map<string, number>()
+  for (const [i, item] of entries.entries()) {
+    const previous = last.get(item.session)
+    if (previous !== undefined) {
+      neighbors[previous]!.push(i)
+      neighbors[i]!.push(previous)
+    }
+    last.set(item.session, i)
+  }
+
+  return (task: string, vector: number[] | undefined, limit: number, stage: 'direct' | 'linked' = 'linked') => {
+    const query = terms(task, stemmer)
+    const content = new Set([...query].filter(term => !functionWords.has(term)))
+    if (!content.size && selection === 'matches') return []
+    const ranked = direct(content.size ? content : query, vector)
+    const take = () => ranked.filter(row => selection === 'pool' || row.score > 0).slice(0, limit).map(row => row.item)
+    if (stage === 'direct') return take()
+    const support = new Float64Array(entries.length)
+    for (const { i, overlap, score } of ranked.slice(0, limit)) {
+      const strength = Math.min(overlap, score)
+      if (strength <= 0) continue
+      for (const j of neighbors[i]!) support[j] = Math.max(support[j]!, strength)
+      for (const term of tokens[i]!) {
+        if (query.has(term) || functionWords.has(term) || term.length < 2 || !/\p{L}/u.test(term)) continue
+        const linked = postings.get(term)!
+        // A pair receives full support. Discount larger groups and ignore common terms.
+        if (linked.length < 2 || linked.length > Math.max(2, Math.sqrt(entries.length))) continue
+        for (const j of linked) {
+          if (j !== i) support[j] = Math.max(support[j]!, strength * 2 / linked.length)
+        }
+      }
+    }
+    for (const row of ranked) {
+      const linked = support[row.i]!
+      if (linked > 0 && linked > row.score) row.score = (row.score + linked) / 2
+    }
+    ranked.sort((a, b) => b.score - a.score)
+    return take()
+  }
+}

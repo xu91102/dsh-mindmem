@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+.dsh/
+.venv/
+__pycache__/
+*.pyc
+*.sqlite*
+*.db
+*.log
+*.onnx
+*.tsbuildinfo
