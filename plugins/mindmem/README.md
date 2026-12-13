@@ -1,5 +1,7 @@
 # MindMem for coding agents
 
+Claude Code and Codex recognize English and Chinese task cues and explicit per-request memory opt-outs. Cursor loads recent notes at session start before the task is available. See [individual client results](../../research/v3/README.md).
+
 **English** · [简体中文](README.zh-CN.md)
 
 Save a project decision once and recall it in a fresh session. This folder is the complete plugin. Claude Code, Codex and Cursor read their own manifests, use a shared TypeScript ranker and keep separate local records. These adapters run on Node.js 22.19+ (22.x) or 24+ with built-in TypeScript and SQLite. Ensure `node` is on the client's PATH. No package install, Python, embedding download or API key is needed.

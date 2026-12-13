@@ -17,7 +17,7 @@ MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 
 新增的三个客户端共用排序代码，各用独立的本地数据库，不读取 DSH 会话。下文的示例、评测和配置针对 DSH 及其研究工具。
 
-**多跳检索实测**　在 193 道 LoCoMo 多跳题中，同样只取前 20 条候选，找齐全部标注原文的题从 21 道增加到 47 道。下面分别报告原文召回和模型答题成绩。
+**同模型对照**　在 193 道 LoCoMo 多跳题上，同用 Qwen3 嵌入模型，MindMem 和 Mem0 OSS 的原文 Recall@20 分别为 **66.41% 和 49.96%**。额外重排把 MindMem 提升到 69.98%，仍未达到 75% 目标。[查看场景问答、时延和逐题记录](research/v3/README.zh-CN.md)。
 
 ### 一个项目，两次会话
 
@@ -53,7 +53,22 @@ MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 **围绕一个本地代码库工作**，MindMem 提供 DSH 命令、自动按工作目录隔离、按会话原文回查和同名键纠错，构建插件无需另设记忆服务。**为多个应用或用户提供记忆服务**，可优先评估 [Mem0 Platform 或自托管 OSS](https://docs.mem0.ai/platform/platform-vs-oss)。它们提供 SDK、API 和按用户、智能体、运行实例区分记忆的接口。
 
 <a id="benchmarks"></a>
-## 多跳检索实测
+## V3 同模型实测
+
+在 112 个合成项目场景中，双方都用 DeepSeek V4.1 Flash 回答。Mem0 使用开源 TypeScript SDK 3.3.1。MindMem 的复测列合并了 18 个重跑场景和 94 个首轮场景。
+
+| 指标 | MindMem 首轮 | MindMem 局部复测后 | Mem0 OSS |
+|---|---:|---:|---:|
+| 给出正确约定和必要关联 | 31/32 | 32/32 | 32/32 |
+| 回答主动采用约定，事后复核 | 31/32 | 32/32 | 32/32 |
+| 负例误用，事后复核 | 2/64 | 0/64 | 11/64 |
+| 包含必需值且未提干扰命令 | 30/32 | 31/32 | 23/32 |
+| 负例提及禁止内容，越低越好 | 6/64 | 1/64 | 22/64 |
+| 平均总 Token / p50 | 821 / 3.009 s | 632 / 2.769 s | 237 / 0.976 s |
+
+MindMem 局部复测后，两边给出正确约定的次数相同。严格计分会扣掉明确劝用户忽略干扰命令的回答。MindMem 较少带出无关内容，代价是额外选择请求和更多 Token。[验收报告](research/v3/README.zh-CN.md)列出完整分母、失败样例、检索成本和复现步骤。下方历史成绩使用不同方法。
+
+## 多跳检索实测（关键词关联基线）
 
 假设你先告诉 DSH “Cobalt 需要执行 `pnpm verify`”，几天后又说“Atlas 通过 Cobalt 发布”。新会话里只问“Atlas 发布前怎么验证？”，第二条约定能找出 Cobalt 这个中间环节，第一条才给出命令。[跨进程测试](scripts/smoke.mjs)把候选限制为两条，加一条更新的配色记录作为干扰，检查两条原话能否同时进入主请求。
 
@@ -152,7 +167,9 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 | 配置项 | 作用 |
 |---|---|
-| `modelDirectory` | 从 `DSH_MINDMEM_MODEL` 读取可选的本地模型目录。留空时仅用关键词排序。 |
+| `modelDirectory` | 从 `DSH_MINDMEM_MODEL` 读取可选的本地 BGE 目录。未配置模型或服务时用关键词关联检索。 |
+| `semanticPort` / `rerankPort` | 默认省略。按需启用[本机 Qwen3 服务](research/v3/README.zh-CN.md)。重排依赖嵌入服务。启用后，任务、近期上下文和核实过的候选原文会发往指定回环端口，只配置可信服务。 |
+| `simpleCandidates` / `simpleMaxTokens` | 简单只读任务默认最多 6 条初检候选、1,024 个选择输出 Token。仍受总上限约束。 |
 | `maxCandidates` | 限制本地检索和首轮已核对的原文候选数，示例为 20。 |
 | `maxEvidence` | 限制两条路径去重后的证据总数，示例为 16。 |
 | `role` | 回复者的公开身份。 |

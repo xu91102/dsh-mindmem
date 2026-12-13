@@ -108,7 +108,7 @@ export class Projects {
     const pending = this.tail.then(async () => {
       const entries = table.get(id) ?? []
       const current = entries.find(item => item.key === key && Date.now() - item.time <= this.maxAgeMs)
-      if (current?.session !== previous?.session || current?.seq !== previous?.seq) return false
+      if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
       const rest = entries.filter(item => item.key !== key && Date.now() - item.time <= this.maxAgeMs)
       if (value) {
         const { quote, manual, ...row } = value
