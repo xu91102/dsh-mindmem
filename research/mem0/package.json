@@ -1,0 +1,10 @@
+{
+  "name": "mindmem-mem0-benchmark",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "compromise": "14.21.0",
+    "mem0ai": "3.3.1",
+    "natural": "8.2.6"
+  }
+}

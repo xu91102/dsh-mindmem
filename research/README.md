@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Per-question data](locomo-80.json) · [Mem0 results](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
 
+[V3 same-model evaluation](v3/README.md) covers DS responses on 112 scenarios, retrieval on 193 questions and cost. The earlier lexical experiments and historical QA follow below.
+
 <a id="retrieval"></a>
 ## Multi-hop retrieval at 20 candidates
 

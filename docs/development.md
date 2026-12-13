@@ -2,7 +2,7 @@
 
 **English** · [简体中文](development.zh-CN.md) · [Project home](../README.md) · [Evaluation methods](../research/README.md)
 
-**Status — proposed roadmap.** V3 aims to apply relevant project history without a reminder and to leave inapplicable or superseded rules out of the response. The targets below are proposed acceptance criteria. Full evaluation is pending.
+**Implemented. Four of five targets met after targeted retests.** DSH implements the seven behaviors below. It retrieves initial candidates, uses the current model to judge applicability and verifies the selected sources. See the [same-model evaluation](../research/v3/README.md).
 
 [Section 4.1 of the MindMem paper](https://arxiv.org/pdf/2611.16223#page=5) distinguishes direct question answering (DQA) from situated memory realization (SMR). “Which command tests this project?” checks factual recall. “The fix is ready. Please verify it” checks whether the assistant uses the project’s test command on its own. V3 prioritizes the second behavior in DSH. Report [Claude Code, Codex and Cursor](../plugins/mindmem/README.md) results separately for each client.
 
@@ -28,7 +28,7 @@
 | Cross-project injection | 0 cases | Count cases where another project’s private record enters the selector request or main model context. Check explicit global preferences separately. |
 | Reuse after forgetting | 0 cases | After confirmed deletion, count fresh sessions that inject or apply the old record or a dependent summary without the fact being supplied or saved again. |
 
-**Current baseline** · On [193 LoCoMo multi-hop evaluation questions](../research/README.md#retrieval), Recall@20 reached **47.84%**, leaving a gap of **27.16 percentage points**. The ranker found every labeled source for 47 questions. These measures track average coverage and complete sets respectively. Earlier QA scores, scripted smoke tests and a few desktop examples cannot establish the other four metrics.
+**Results** · Post-hoc assessment found 31/32 cases of proactive use and 2/64 misapplications in the first run. After 18 retests the combined estimates were 32/32 and 0/64, with 0/16 incidents each for project leaks and forgotten records. The report also includes automatic string scores which penalize explicit warnings against a distractor. Across 193 multi-hop questions, Recall@20 rose from 47.84% with lexical linking to 66.41% with the shared embedding model and 69.98% with reranking. The remaining gap is 5.02 percentage points.
 
 ## Run a scenario evaluation
 
@@ -45,6 +45,7 @@ After installing dependencies, run these commands at the repository root. Downlo
 npm test -- --no-cache
 node research/multihop.ts /path/to/locomo10.json eval
 node research/scorecard.ts
+node research/v3-scorecard.ts
 ```
 
-These commands run plugin regressions, measure source retrieval and recompute earlier QA results respectively. Measuring the full V3 proactive application rate still requires separate live model runs.
+The last command recomputes saved V3 scenario scores offline. See [evaluation methods](../research/v3/README.md) for local embeddings, reranking, Mem0 OSS and paid reruns.

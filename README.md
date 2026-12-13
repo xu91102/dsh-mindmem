@@ -6,7 +6,7 @@
 
 MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Save a build command, a review convention or a lesson from a previous incident. In a fresh session, DSH can look up the original message, apply the rule to the current task and show you where it came from.
 
-[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [V3 development plan](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/locomo-80.json) · [MIT](LICENSE)
+[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [V3 development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/locomo-80.json) · [MIT](LICENSE)
 
 | Client | How recall works | Get started |
 |---|---|---|
@@ -17,7 +17,7 @@ MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/
 
 The three additional clients share ranking code and use separate local databases. They never read DSH sessions. The examples, benchmarks and settings below cover DSH and its research tools.
 
-**Multi-hop retrieval** · With the same 20 candidate slots, MindMem found every labeled source for 47 of 193 LoCoMo multi-hop questions, up from 21. We report source coverage and answer accuracy separately below.
+**Same-model comparison** · On 193 LoCoMo multi-hop questions with the same Qwen3 embedding model, source Recall@20 was **66.41% for MindMem and 49.96% for Mem0 OSS**. Optional reranking raised MindMem to 69.98%, below the 75% target. [See scenario answers, latency and per-case records](research/v3/README.md).
 
 ### One project, two sessions
 
@@ -53,7 +53,22 @@ This is an independent adaptation. The paper's Mind model used supervised fine-t
 Choose MindMem when you work in DSH and want project isolation, editable keys and source checks against your session history. The plugin runs without a separate memory service. For an application serving multiple users or agents, evaluate [Mem0 Platform or self-hosted Mem0 OSS](https://docs.mem0.ai/platform/platform-vs-oss). They provide SDKs, APIs and identifiers for users, agents and runs.
 
 <a id="benchmarks"></a>
-## Multi-hop retrieval
+## V3 same-model results
+
+Both systems used DeepSeek V4.1 Flash to answer 112 synthetic project scenarios. Mem0 used the open-source TypeScript SDK 3.3.1. The updated MindMem column combines 18 retests with 94 first-run cases.
+
+| Metric | MindMem first run | MindMem with retests | Mem0 OSS |
+|---|---:|---:|---:|
+| Required value and links present | 31/32 | 32/32 | 32/32 |
+| Applied the rule, post-hoc assessment | 31/32 | 32/32 | 32/32 |
+| Misuse in negatives, post-hoc assessment | 2/64 | 0/64 | 11/64 |
+| Required strings present without distractor | 30/32 | 31/32 | 23/32 |
+| Forbidden mentions in negatives, lower is better | 6/64 | 1/64 | 22/64 |
+| Mean total tokens / p50 | 821 / 3.009 s | 632 / 2.769 s | 237 / 0.976 s |
+
+Both systems supplied the required information equally often after retests. Strict scoring penalizes even explicit warnings to ignore a distractor. MindMem exposed fewer irrelevant details at the cost of extra selector calls and tokens. See [the report](research/v3/README.md) for denominators, misses, retrieval costs and reproduction steps. The older studies below use different methods.
+
+## Multi-hop retrieval with lexical linking
 
 Suppose you tell DSH “Cobalt requires `pnpm verify`” and later “Atlas ships through Cobalt.” You ask how to verify Atlas. One record identifies the intermediate project and the other supplies the command. Our [cross-process test](scripts/smoke.mjs) includes a newer, unrelated theme setting and allows just two candidates. It checks that both relevant quotes reach the main request.
 
@@ -161,7 +176,9 @@ See the [example patch](src/mindmem.patch.yml).
 
 | Setting | Effect |
 |---|---|
-| `modelDirectory` | Optional local BGE directory from `DSH_MINDMEM_MODEL`. An empty value selects lexical ranking. |
+| `modelDirectory` | Optional local BGE directory from `DSH_MINDMEM_MODEL`. With no models or services configured, the plugin uses lexical linking. |
+| `semanticPort` / `rerankPort` | Omitted by default. Enable [local Qwen3 services](research/v3/README.md) explicitly. Reranking requires embeddings. Only configure trusted loopback listeners. They receive tasks, recent context and verified candidate quotes. |
+| `simpleCandidates` / `simpleMaxTokens` | Routine read-only tasks use at most 6 initial candidates and 1,024 selector output tokens in the example. The overall limits still apply. |
 | `maxCandidates` | Caps local search and the initial verified candidate pool at 20 in the example. |
 | `maxEvidence` | Caps combined, deduplicated evidence at 16 in the example. |
 | `role` | Public identity of the responding assistant. |
@@ -197,7 +214,7 @@ With the example settings, ten new records in a layer allow an automatic write t
 
 The plugin logs the auxiliary request as `plugin:mindmem/request`. The selector matches subjects, attributes and intermediate links, even when an index cue omits the value. The main request receives a logged `mindmem` message containing source locations and quotes marked as untrusted. The reader should check names and dates and acknowledge missing evidence. A memory cannot authorize an action. Pending automatic writes include a status message. Lists request exact keys and quotes. Unverifiable sources are omitted. Selector failure leaves the main request available.
 
-**Token use** · An eligible user turn can add one selection request, bounded recall text and a later consolidation request. Management commands bypass selection. Read-only requests omit write instructions and skip selection when there are no visible records. The example allows 4,096 output tokens per auxiliary call and 30 seconds for selection and verification. A reasoning model may run out of tokens before producing JSON.
+**Token use** · An eligible user turn can add one selection request, bounded recall text and a later consolidation request. Management commands bypass selection. Read-only requests omit write instructions and skip selection when there are no visible records. The example allows up to 4,096 output tokens per auxiliary call and 30 seconds for selection and verification. A reasoning model may run out of tokens before producing JSON.
 
 **KV cache** · Evidence follows the reusable prefix. Older messages remain visible until compaction.
 

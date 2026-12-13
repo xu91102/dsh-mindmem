@@ -1,9 +1,10 @@
-/** Offline paired retrieval on public LoCoMo turns. No generated answers or model calls. */
+/** Offline paired retrieval on public LoCoMo turns. No generated answers. An optional loopback service embeds public text. */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { getEncoding } from 'js-tiktoken'
 import { prepareRecall, prepareSearch } from '../src/retrieval.ts'
+import { localVectors, pairs, prepareSemantic, queryText } from '../src/semantic.ts'
 import panel from './locomo-80.json' with { type: 'json' }
 
 interface Turn { dia_id: string; speaker: string; text: string }
@@ -12,8 +13,14 @@ interface Conversation {
   qa: { question: string; evidence: string[]; category: number }[]
 }
 
-const [file, split = 'eval'] = process.argv.slice(2)
+const [file, split = 'eval', flag, portText, rerankText] = process.argv.slice(2)
 assert.ok(file && ['dev', 'eval'].includes(split), 'Usage: node research/multihop.ts path/to/locomo10.json [dev|eval]')
+const mem0 = flag === '--mem0'
+const semantic = flag === '--semantic' || mem0
+const port = Number(portText)
+const rerankPort = Number(rerankText)
+assert.ok(!rerankText || semantic && !mem0 && Number.isSafeInteger(rerankPort) && rerankPort > 0 && rerankPort <= 65535)
+assert.ok(!flag || semantic && Number.isSafeInteger(port) && port > 0 && port <= 65535, 'Use --semantic PORT')
 const raw = readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
 assert.equal(createHash('sha256').update(raw).digest('hex'),
   '79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4', 'Unexpected LoCoMo revision')
@@ -38,13 +45,16 @@ function corpus(history: Conversation['conversation']) {
       assert.ok(Array.isArray(turns))
       return turns.map(({ speaker, text, dia_id }, seq) => {
         const quote = speaker + ': ' + text
-        return { key: '', cue: quote, quote, session, seq, id: dia_id, tokens: encoding.encode(quote).length }
+        return { key: '', cue: quote, quote, speaker, session, seq, id: dia_id, tokens: encoding.encode(quote).length }
       })
     }).reverse()
 }
 
 type Entry = ReturnType<typeof corpus>[number]
 type Ranker = ReturnType<typeof prepareSearch<Entry>>
+type Comparison = { prepare(entries: Entry[], port: number): Promise<(query: string, limit: number) => Promise<Entry[]>> }
+// The optional SDK and its native database are installed separately under research/mem0.
+const peer: Comparison | undefined = mem0 ? await import(new URL('./mem0/locomo.ts', import.meta.url).href) : undefined
 
 function measure(rank: Ranker, task: string, gold: Set<string>) {
   rank(task, undefined, k)
@@ -59,6 +69,8 @@ function measure(rank: Ranker, task: string, gold: Set<string>) {
 
 type Result = ReturnType<typeof measure>
 const results: { category: number; old: Result; direct: Result; linked: Result }[] = []
+const semanticRows: { base: Result; enhanced: Result; queryMs: number }[] = []
+let indexMs = 0
 const excluded: number[] = []
 for (const [i, { conversation, qa }] of conversations.entries()) {
   if ((i < 3) !== (split === 'dev')) continue
@@ -67,7 +79,13 @@ for (const [i, { conversation, qa }] of conversations.entries()) {
   assert.equal(ids.size, entries.length)
   const search = prepareSearch(entries)
   const recall = prepareRecall(entries)
+  const indexStart = performance.now()
+  const encode = (texts: string[]) => localVectors(port, texts, AbortSignal.timeout(180000))
+  const compare = await peer?.prepare(entries, port)
+  const rank = semantic && !mem0 ? prepareSemantic(entries, await encode(entries.map(e => e.quote)), await encode(pairs(entries))) : undefined
+  indexMs += performance.now() - indexStart
   for (const [j, { category, question, evidence: labels }] of qa.entries()) {
+    if (semantic && category !== 1) continue
     if (category === 5 || exclude.has('conv' + i + '_q' + j)) continue
     const gold = evidence(labels)
     if (!gold.size || [...gold].some(id => !ids.has(id))) {
@@ -77,6 +95,21 @@ for (const [i, { conversation, qa }] of conversations.entries()) {
     const old = measure(search, question, gold)
     const direct = measure((...args) => recall(...args, 'direct'), question, gold)
     const linked = measure(recall, question, gold)
+    if (compare) {
+      const start = performance.now()
+      const hits = await compare(question, k)
+      const queryMs = performance.now() - start
+      semanticRows.push({ base: linked, enhanced: measure(() => hits, question, gold), queryMs })
+    } else if (rank) {
+      const start = performance.now()
+      const [query] = await encode([queryText(question)])
+      const hits = rerankPort
+        ? await rank.rerank(question, query!, k, rerankPort, AbortSignal.timeout(30000))
+        : rank(question, query!, k)
+      const queryMs = performance.now() - start
+      const enhanced = measure(() => hits, question, gold)
+      semanticRows.push({ base: linked, enhanced, queryMs })
+    }
     results.push({ category, old, direct, linked })
   }
 }
@@ -85,7 +118,20 @@ function mean(values: number[]) {
   return values.reduce((a, b) => a + b, 0) / values.length
 }
 
-console.table(categories.flatMap((category, i) => {
+if (semantic) {
+  const times = semanticRows.map(r => r.queryMs + r.enhanced.ms).sort((a, b) => a - b)
+  const percentile = (p: number) => Number(times[Math.ceil(p * times.length) - 1]!.toFixed(2))
+  const recall = (arm: 'base' | 'enhanced') => 100 * mean(semanticRows.map(row => row[arm].recall))
+  console.log(JSON.stringify({
+    split, engine: mem0 ? 'Mem0 OSS' : 'MindMem', reranked: Boolean(rerankPort), n: times.length, excluded: excluded.length, indexMs: Math.round(indexMs),
+    baseline: recall('base'), recall: recall('enhanced'),
+    complete: semanticRows.filter(r => r.enhanced.complete).length,
+    gained: semanticRows.filter(r => r.enhanced.complete && !r.base.complete).length,
+    lost: semanticRows.filter(r => !r.enhanced.complete && r.base.complete).length,
+    meanTokens: Math.round(mean(semanticRows.map(r => r.enhanced.tokens))),
+    p50ms: percentile(0.5), p95ms: percentile(0.95),
+  }))
+} else console.table(categories.flatMap((category, i) => {
   const rows = results.filter(row => row.category === i + 1)
   return (['old', 'direct', 'linked'] as const).map(arm => {
     const group = rows.map(row => row[arm])

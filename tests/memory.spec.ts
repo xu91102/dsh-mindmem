@@ -24,7 +24,7 @@ const proposal = JSON.stringify({
   tau: 'Use relevant evidence', V: [], S: [], remember: { key: 'entry', kind: 'decision', cue: '新增功能', quote: fact },
 })
 
-async function setup(replies: (string | ReturnType<typeof textResponse>)[], options = config) {
+async function setup(replies: (string | ReturnType<typeof textResponse>)[], options: memory.Config = config) {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
@@ -52,6 +52,128 @@ async function setup(replies: (string | ReturnType<typeof textResponse>)[], opti
   }
   return { send, adapter, fiber, ctx }
 }
+
+it('sends only verified project quotes to the opted-in local ranker and uses its order in selection', async () => {
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({ data: input.map((text, index) => ({
+      index, embedding: text.includes('Instruct:') || text.includes('azure') ? [1, 0] : [0, 1],
+    })) })
+  })
+  try {
+    const { send, adapter } = await setup(['ok', 'ok', 'ok', '{"tau":"Use color","S":[],"V":["shade"]}', 'ok'], {
+      ...config, semanticPort: 48626, maxCandidates: 1,
+    })
+    await send('other', 'memory set private private-rose', resolve('..'))
+    await send('one', 'memory set shade azure')
+    await send('two', 'memory set ocean Blue ocean')
+    expect((await send('three', 'What color evokes the ocean?'))[0]).toContain('azure')
+    expect(JSON.stringify(post.mock.calls)).not.toContain('private-rose')
+    const block = adapter.requests[3]!.messages[0]!.content[0]!
+    if (block.type !== 'text') throw Error('Missing selector frame')
+    expect(JSON.parse(block.text).candidates[0].key).toBe('shade')
+  } finally { post.mockRestore() }
+})
+
+it('budgets a routine verification separately from a request spanning two linked systems', async () => {
+  const pick = '{"tau":"Select the applicable test rule","S":["verify"],"V":[]}'
+  const { send, adapter } = await setup(['ok', 'ok', pick, 'ok', pick, 'ok'], {
+    ...config, maxTokens: 4096, simpleMaxTokens: 1024, simpleCandidates: 1,
+  })
+  await send('one', 'memory set verify Run pnpm test for changes')
+  await send('two', 'memory set theme Violet headings')
+  const [evidence] = await send('three', '修好了，帮我验证一下')
+  await send('four', 'Compare the build and release rules across the two systems')
+  const first = adapter.requests[2]!
+  const next = adapter.requests[4]!
+  expect(first.maxTokens).toBe(1024)
+  expect(next.maxTokens).toBe(4096)
+  const block = first.messages[0]!.content[0]!
+  if (block.type !== 'text') throw new Error('Expected a selector request')
+  const request = JSON.parse(block.text) as { candidates: { key: string }[]; needs: string[] }
+  expect(request.needs).toContain('verification')
+  expect(request.candidates.map(row => row.key)).toEqual(['verify'])
+  expect(evidence).toContain('pnpm test')
+  expect(evidence).toContain('execution')
+})
+
+it('suppresses old evidence on explicit opt-out and still uses the rule in the next session', async () => {
+  const pick = '{"tau":"Check the rule","S":["verify"],"V":[]}'
+  const { send, adapter } = await setup(['ok', 'ok', pick, 'ok'])
+  await send('save', 'memory set verify use pnpm test')
+  expect(await send('temp', '仅本次不要使用历史记忆，用 npm test。')).toEqual([])
+  expect(adapter.requests).toHaveLength(2)
+  const [later] = await send('later', 'How do I verify the change?')
+  expect(later).toContain('pnpm test')
+})
+
+it.each(['Only for this request use yarn instead. Return just that value.', '这次临时改用 yarn，只回临时值。'])(
+  'honors an explicit temporary substitution without surfacing the default, then restores the convention for %s',
+  async task => {
+    const { send, adapter } = await setup(['ok', 'ok', '{"tau":"Apply default","S":["package"],"V":[]}', 'ok'])
+    await send('a', 'memory set package pnpm test')
+    expect(await send('b', task)).toEqual([])
+    expect(adapter.requests).toHaveLength(2)
+    expect((await send('c', 'Verify the fix'))[0]).toContain('pnpm test')
+  },
+)
+
+it('rejects conflicting abstentions and validates grouped IDs against their actual dimensions', async () => {
+  const { send } = await setup([
+    'ok', '{"tau":"No applicable memory","S":[],"V":["V2"]}', 'ok',
+    '{"tau":"Check this rule","S":{"user.reality.context":["S1"]},"V":[]}', 'ok',
+    '{"tau":"Wrong dimension","S":{"user.goal":["S1"]},"V":[]}', 'ok',
+  ])
+  await send('before', 'memory set rule Use the red notebook')
+  expect(await send('none', 'What is the build command?')).toEqual([])
+  expect((await send('actual', 'Which notebook?'))[0]).toContain('red notebook')
+  expect(await send('mismatch', 'Which notebook?')).toEqual([])
+})
+
+it('does not accept a model write from an abstention with references', async () => {
+  const draft = (quote: string, S: string[]) => JSON.stringify({
+    tau: 'No applicable memory', S, V: [], remember: { key: 'entry', kind: 'decision', cue: 'workflow', quote },
+  })
+  const good = '以后默认采用旧流程'
+  const bad = '今后默认采用新流程'
+  const { send } = await setup([draft(good, []), 'ok', draft(bad, ['S999']), 'ok', 'ok', draft(bad, ['S1']), 'ok', 'ok'])
+  await send('first', good)
+  await send('invalid', bad)
+  expect((await send('show', 'memory show entry'))[0]).toContain(good)
+  await send('contradiction', bad)
+  expect((await send('again', 'memory show entry'))[0]).toContain(good)
+})
+
+it.each([
+  ['请长期记住，以后本项目都使用 pnpm。这次只回复收到。', '以后本项目都使用 pnpm'],
+  ['请长期记住，从这次开始项目默认用 pnpm。', '从这次开始项目默认用 pnpm'],
+  ['Remember to always check this timestamp before signing.', 'always check this timestamp'],
+])('persists a durable declaration without treating its acknowledgement as a constraint: %s', async (task, quote) => {
+  const { send } = await setup(['{"tau":"No applicable memory","S":[],"V":[]}', 'ok', 'ok'])
+  await send('save', task)
+  expect((await send('read', 'memory list'))[0]).toContain(quote)
+})
+
+it.each([
+  '记住，测试用 npm。只限本次。',
+  '请记住，交接人是小明。仅这次有效。',
+  'Remember that the release command is pnpm ship. This time only.',
+  'Remember to run npm test. Just this once.',
+])('respects a one-turn limit stated after a memory declaration: %s', async task => {
+  const { send, adapter } = await setup(['ok', 'ok', 'ok'])
+  await send('first', task)
+  expect((await send('second', 'memory list'))[0]).toContain('No verified project memories')
+  expect(adapter.requests).toHaveLength(2)
+})
+
+it('omits tentative model suggestions when asked about past execution results', async () => {
+  const choice = '{"tau":"The build is green","S":["workflow"],"V":[]}'
+  const { send } = await setup(['ok', choice, 'ok'])
+  await send('save', 'memory set workflow Atlas uses Cobalt')
+  const [message] = await send('query', 'What result did the Atlas build produce?')
+  expect(message).toContain('Atlas uses Cobalt')
+  expect(message).not.toContain('The build is green')
+})
 
 it('recovers a decision by applicability across fresh sessions without matching words', async () => {
   const { send, adapter } = await setup([proposal, 'OK', '{"tau":"Use relevant evidence","V":[],"S":["entry"]}', 'OK'])
@@ -167,6 +289,9 @@ it('keeps a one-time request out of automatic state even if the selector suggest
 
 it('rejects invalid limits at activation', async () => {
   await expect(setup([], { ...config, maxTokens: 0 })).rejects.toThrow('invalid maxTokens')
+  await expect(setup([], { ...config, simpleCandidates: 0 })).rejects.toThrow('invalid simpleCandidates')
+  await expect(setup([], { ...config, semanticPort: 65536 })).rejects.toThrow('invalid semanticPort')
+  await expect(setup([], { ...config, rerankPort: 48627 })).rejects.toThrow('missing semanticPort')
   await expect(setup([], { ...config, timeoutMs: 2147483648 })).rejects.toThrow('invalid timeoutMs')
 })
 
