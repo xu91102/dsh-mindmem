@@ -1,6 +1,10 @@
 import { expect, it, vi } from 'vitest'
-import { loadEncoder, rank } from '../src/retrieval.ts'
+import { loadEncoder, prepareRecall, prepareSearch } from '../src/retrieval.ts'
 import type { MindMemEntry } from '../src/state.ts'
+
+function rank(task: string, entries: MindMemEntry[], vector: number[] | undefined, limit: number) {
+  return prepareSearch(entries)(task, vector, limit)
+}
 
 const release = vi.hoisted(() => vi.fn())
 vi.mock('../src/assets.ts', () => ({ verifiedAsset: async () => Buffer.from('{}') }))
@@ -18,6 +22,39 @@ vi.mock('onnxruntime-web', () => ({
     }),
   },
 }))
+
+it('matches the verified quote even if the cue omits it and the question uses a different inflection', () => {
+  const decoy = { key: 'noise', cue: 'How did the build start?', quote: 'How did the build start?', session: 'other', seq: 1 }
+  const source = { key: 'data', cue: '数据', quote: 'We import reports', session: 'work', seq: 1 }
+  const rows = [decoy, source]
+  const question = 'How did the importer work?'
+  expect(prepareSearch(rows)(question, undefined, 1)).toEqual([decoy])
+  expect(prepareRecall(rows)(question, undefined, 1)).toEqual([source])
+})
+
+it('supports adjacent evidence within one session and stops after one expansion', () => {
+  const rows = [
+    { key: 'a', cue: 'Fern', quote: 'Fern', session: 'a' },
+    { key: 'b', cue: 'Atlas', quote: 'Atlas', session: 'b' },
+    { key: 'c', cue: 'Slate', quote: 'Slate', session: 'c' },
+    { key: 'd', cue: 'Cobalt', quote: 'Cobalt', session: 'b' },
+    { key: 'e', cue: 'Cobalt check', quote: 'Cobalt check', session: 'b' },
+  ]
+  const recall = prepareRecall(rows)
+  expect(recall('Atlas', undefined, 3)).toEqual([rows[1], rows[3], rows[0]])
+  expect(recall('Atlas', undefined, 1)).toEqual([rows[1]])
+  expect(recall('?!', undefined, 2)).toEqual(rows.slice(0, 2))
+})
+
+it('does not propagate an embedding-only match or reorder the direct search results', () => {
+  const first = { key: 'a', cue: '颜色', quote: '蓝色', session: 'a', vector: [0.4] }
+  const second = { key: 'b', cue: '构建', quote: '使用红杉', session: 'b', vector: [0.9] }
+  const third = { key: 'c', cue: '发布', quote: '红杉要先检查', session: 'b', vector: [0.2] }
+  const rows = [first, second, third]
+  expect(prepareRecall(rows)('打包', [1], 2)).toEqual([second, first])
+  expect(prepareRecall(rows)('构建', undefined, 2)).toEqual([second, third])
+  expect(prepareSearch(rows)('构建', undefined, 2)).toEqual([second, first])
+})
 
 it('uses normalized CLS cosine to retrieve a paraphrase before a newer lexical miss', async () => {
   const model = await loadEncoder('local')

@@ -6,7 +6,12 @@ class Fixture extends LlmAdapter {
   async * stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     const seen = JSON.stringify(options.messages)
     let text = seen.includes('new module') && seen.includes('reuse the existing command') ? 'RECALLED' : 'ACK'
-    if (options.purpose === 'mindmem') {
+    if (seen.includes('Atlas?')) {
+      // The selector receives three states, followed by two ranked episode IDs.
+      if (options.purpose === 'mindmem') text = '{"tau":"Check both sources","S":[],"V":["V4","V5"]}'
+      else if (seen.includes('Atlas ships through Cobalt') && seen.includes('Cobalt requires pnpm verify')
+        && !seen.includes('Violet headings')) text = 'LINKED'
+    } else if (options.purpose === 'mindmem') {
       text = seen.includes('new module')
         ? '{"tau":"Use relevant evidence","V":[],"S":["S1"]}'
         : '{"tau":"Use relevant evidence","V":[],"S":[],"remember":{"key":"entry","kind":"decision","cue":"feature","quote":"reuse the existing command"}}'

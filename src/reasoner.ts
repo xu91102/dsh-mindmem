@@ -35,7 +35,7 @@ const recall = [
   'Choose project memories that would change how to handle this task, even without matching words.',
   'A cue is an index to a stored quote. The quote will be retrieved after selection.',
   'For each part of a factual question, select matching subjects and attributes even when the cue omits the value or uses another language.',
-  'Leave missing-answer decisions to the reader. Exclude records about different subjects or attributes.',
+  'Select evidence for each link between subjects, including intermediate names. Check dates. Leave gaps to the reader.',
   'Compare the underlying intent, intended audience and result of the task with each cue. A cue is an example, not a literal prerequisite.',
   'Select conventions that plausibly apply even if the user has not mentioned the detail they constrain.',
   'Ignore near-duplicate distractors. Shared words alone are insufficient. Select a record only if it could affect this particular reply.',

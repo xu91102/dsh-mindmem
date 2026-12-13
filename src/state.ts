@@ -5,7 +5,7 @@ import { defineDomain, domainTable, type Domain } from '@deepseek-ai/dsh-storage
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import { z } from 'zod'
 import { dimension, revision, type Slot } from './slots.ts'
-import { rank, type loadEncoder } from './retrieval.ts'
+import { prepareSearch, type loadEncoder } from './retrieval.ts'
 
 /** Stable user-addressable name, unique within a project. */
 export const keySchema = z.string().regex(/^(?:(?:global|lesson):)?[\p{L}\p{N}_.-]+$/u)
@@ -89,11 +89,14 @@ export class Projects {
    * @param task - Query to embed locally.
    * @param entries - Scope-checked rows.
    * @param limit - Candidate budget.
+   * @param prepare - Use linked recall only after the caller has verified the quotes.
    * @returns Ranked rows.
    */
-  async candidates<T extends MindMemEntry>(task: string, entries: T[], limit: number): Promise<T[]> {
+  async candidates<T extends MindMemEntry>(
+    task: string, entries: T[], limit: number, prepare: typeof prepareSearch<T> = prepareSearch,
+  ): Promise<T[]> {
     const query = entries.length ? await this.encoder?.encode(task) : undefined
-    return rank(task, entries, query, limit)
+    return prepare(entries)(task, query, limit)
   }
 
   /**

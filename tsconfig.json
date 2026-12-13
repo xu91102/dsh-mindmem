@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "tests", "research/scorecard.ts"]
+  "include": ["src", "tests", "research/*.ts"]
 }

@@ -1,7 +1,7 @@
 /** Exercise the built files across fresh CLI processes with a scripted, offline model. */
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
-import { copyFile, mkdtemp, mkdir, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -44,7 +44,15 @@ try {
   const other = join(dir, 'other')
   await mkdir(other)
   assert.equal(run('Introduce a new module', other), 'ACK')
-  console.log('Passed cross-session recall, acknowledgement and project isolation in four CLI processes.')
+  // Only the temporary copy is narrowed to force one of three candidates out.
+  const defaults = await readFile(patch, 'utf8')
+  assert.match(defaults, /maxCandidates: 20\b/)
+  await writeFile(patch, defaults.replace('maxCandidates: 20', 'maxCandidates: 2'))
+  assert.equal(run('memory set check Cobalt requires pnpm verify', other), 'ACK')
+  assert.equal(run('memory set route Atlas ships through Cobalt', other), 'ACK')
+  assert.equal(run('memory set theme Violet headings', other), 'ACK')
+  assert.equal(run('Atlas?', other), 'LINKED')
+  console.log('Passed recall, acknowledgement, project isolation and linked evidence in eight CLI processes.')
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

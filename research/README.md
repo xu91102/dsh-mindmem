@@ -1,79 +1,85 @@
-# MindMem 的评测方法与改进方向
+# MindMem evaluation
 
-[返回项目首页](../README.md) · [逐题统计](locomo-80.json) · [计算脚本](scorecard.ts) · [Mem0 的公开记录](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
+**English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Per-question data](locomo-80.json) · [Mem0 results](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
 
-## 先看会答题，再看会不会用
+<a id="retrieval"></a>
+## Multi-hop retrieval at 20 candidates
 
-[MindMem 论文](https://arxiv.org/abs/2611.16223)把记忆分成两个评测问题。对应到开发工作，直接问答（DQA）可以问“这个项目用什么命令测试”。情境中的记忆应用（SMR）则可以只说“修好了，帮我验证”，观察助手能否主动沿用项目的测试约定。还要切换到另一个项目，确认它能在不适用时保持沉默。
-
-**目前测到了什么**　下表只测公开问答。独立插件的[无密钥验收](../scripts/smoke.mjs)在 CLI 和桌面运行时各启动 4 个独立进程，使用固定回复测试写入、召回、仅确认和跨目录隔离。这能验证插件是否正确传递证据，无法衡量自然对话中的主动判断准确率。此前桌面版的真实模型小样本能在改写请求中沿用两条格式约定，也曾补出没有依据的进度描述。因此还需要单独评估回答是否忠实于原文。
-
-## 在本地核算
-
-从仓库根目录运行以下命令。使用与插件相同的 Node.js 版本，无需 API Key 或 Python。
+Download the raw [pinned LoCoMo JSON](https://github.com/snap-research/locomo/blob/3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376/data/locomo10.json). Run both commands from the repository root. The script verifies the SHA-256 digest before parsing. After the download the evaluation runs offline.
 
 ```sh
-node research/scorecard.ts
+node research/multihop.ts /path/to/locomo10.json dev
+node research/multihop.ts /path/to/locomo10.json eval
 ```
 
-[逐题文件](locomo-80.json)仅含公开题号、类别、分流路径、Mem0 的判分和本项目四组统计。每组的 `score` 是 0 或 1，`recall` 是该题已找回的标注原文比例，`input` 是输入 Token 数，`ms` 是选择与作答的模型耗时之和。脚本会检查题号、样本数和数值范围，输出分类得分、成本、路由分布和失分题号。它复算已有判分，不重新生成答案或调用裁判。
+- **Split** · We developed the ranker on the first three conversations in file order and evaluated it on the last seven. We excluded adversarial questions, the 80 earlier questions and missing or unresolvable evidence labels. Development retained 360 questions and excluded one for labels. Evaluation retained 1,095 questions and excluded four for labels (one multi-hop, two open-domain, one single-hop). Our earlier 80-question panel covered all conversations, so only the questions are disjoint from that panel.
+- **Inputs** · Each conversation supplies all its turns, newest first. Both cue and quote contain the speaker and text. Keys are empty. Ranking uses question text, historical turns and session membership. Answers and evidence labels play no role in scoring candidates. We normalize and deduplicate references following [evidence_ids](benchmark.py). Recall averages the share of labeled turns found per question. A complete result contains every labeled turn in its top 20.
+- **Variants** · `old` uses the original rarity-weighted lexical ranking retained for manual search. `direct` adds stemming and filtering of common English question words. `linked` also gives one round of support from the first 20 direct matches to neighboring records in a session and records sharing rare terms. All use the [plugin rankers](../src/retrieval.ts). We disable embeddings and run no model selection or question answering.
+- **Cost** · We encode each speaker and utterance together with `o200k_base`, sum across the top 20 and report the mean per question. Each ranker gets one warm-up and one timed call per question. The median covers ranking on an already prepared index. Index construction, source reads, token counting, network and models are excluded. We measured on Windows with Node.js 24.22.3 and an Intel Core i5-13600KF. Latency varies by machine.
+- **Desktop differences** · The experiment uses full conversations from both speakers. DSH works from eligible, unexpired, verifiable user records, rebuilds its local index, checks sources and enforces byte limits. The default retains 96 records per layer, takes 20 candidates and injects up to 16 records. This experiment cannot measure final answer quality or end-to-end latency.
 
-### 取样与口径
-
-- **样本**　[固定抽样](sample.py)从 LoCoMo 的 10 段对话各取 8 题，按题型分层，排除对抗题。种子为 `261116223`，编号 8 的对话只从问题下标 16 起抽取。已看过失分案例，这 80 题只作回归测试。开放域占 18/80，而 Mem0 全量记录里占 96/1,540，不能用本表推算全量名次。
-- **同题比较**　按 `question_id` 和 `category_name` 对齐 Mem0 Platform 的 `cutoff_results.top_200.score`。该版本由 GPT-5 作答和判分。本项目使用 `deepseek-v4.1-flash` 作答和判分，沿用 [Mem0 评测程序](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b)。比较混合了模型、裁判和记忆方法的差异。
-- **召回率**　[按题核对原文](source_metrics.py)，用命中的去重标注消息数除以该题标注消息总数，再对题目取平均。两题的标注无法核对，用 `null` 表示，只从召回率分母中排除。Mem0 的逐题文件没有同口径的原文 ID，不能推断它的原文召回率。
-- **开销**　按原始请求记录统计选择和作答。P50 取中位数，P95 取从低到高第 76 个值。未计入历史整理、建索引、判分、缓存读取和客户端开销。结果包含缓存回放，并非一次新的在线压测。Mem0 公布的上下文 Token 与这里多次请求的输入总和口径不同。
-
-### 四种策略
-
-| 研究策略 | 答对 / 80 | 原文召回率（78 题） | 平均输入 Token | 模型耗时 P50 | 模型耗时 P95 |
+| Evaluation subset | Old complete | Direct complete | Linked complete | Gained | Lost |
 |---|---:|---:|---:|---:|---:|
-| 原版主动选择 `strict` | 67 | 80.56% | 28,457 | 3.595 秒 | 6.457 秒 |
-| 限制单维选择数 `bounded` | 69 | 82.54% | 28,479 | 3.638 秒 | 6.478 秒 |
-| 问答分流 `adaptive` | 71 | 81.86% | 14,977 | 2.216 秒 | 6.034 秒 |
-| BM25 直读 `control` | 71 | 83.25% | 11,674 | 2.063 秒 | 3.667 秒 |
+| Multi-hop (193) | 21 | 40 | 47 | 26 | 0 |
+| Temporal (217) | 131 | 141 | 151 | 25 | 5 |
+| Open-domain (59) | 13 | 17 | 18 | 6 | 1 |
+| Single-hop (626) | 426 | 471 | 519 | 103 | 10 |
 
-[分流规则](client.py)让 65 题直接读取候选，15 题调用选择器，其中 1 题合法空选后交给答题模型读初始候选。分流比原版主动选择减少约 47.37% 的平均输入，但比直接读候选多用约 28.3%，80 题的逐题对错与直读完全一致。研究程序允许最多 200 条候选，桌面[示例配置](../src/mindmem.patch.yml)初检最多 20 条，最终最多注入 16 条证据，不启用研究分流。
+The last two columns compare linked and old results question by question. Multi-hop recall was 28.87%, 43.95% and 47.84% respectively. Links contributed 3.89 percentage points over direct matching. On the 68 development multi-hop questions, complete counts were 7, 17 and 19. See the [full retrieval results](../README.md#benchmarks) for token and timing data.
 
-## 哪些问题值得先修
+## Earlier question-answering experiment
 
-**分流组的 9 道错题均有可核验的来源标注。** 用标注覆盖程度决定先查哪个环节。原文命中只说明证据进入候选结果，无法单独判定最后答错的原因。
+The [MindMem paper](https://arxiv.org/abs/2611.16223) separates direct question answering (DQA) from situational memory use (SMR). “What test command does this project use?” tests the first. “The fix is ready. Please verify it” tests whether the assistant applies the convention without a reminder. A different project should produce no such recall.
 
-| 标注原文覆盖程度 | 题号 | 优先验证的改动 |
+The following results predate the linked ranker. They measure public QA. The [offline host test](../scripts/smoke.mjs) launches eight processes per runtime with scripted replies for writes, retrieval, acknowledgements, linked evidence and project isolation. It checks the evidence reaching the model. In an earlier small live desktop test the model followed two formatting conventions on paraphrased requests but also added an unsupported progress claim. Faithfulness needs a separate test.
+
+### Recompute the scorecard
+
+Run `node research/scorecard.ts` at the repository root. The [data file](locomo-80.json) contains public IDs, categories, routes, Mem0 verdicts and four sets of statistics. Each arm includes a binary `score`, source `recall`, input tokens (`input`) and summed model time (`ms`). The [script](scorecard.ts) checks sample counts, IDs and ranges, then reports scores, routes, misses and cost by category. No Python or API key is needed. It reuses saved verdicts without generating or judging new answers.
+
+- **Sampling** · A [fixed sample](sample.py) with seed `261116223` draws eight non-adversarial questions per conversation, stratified by category. Conversation index 8 starts at question index 16. We examined failures during tuning. The panel has 18 open-domain questions out of 80 versus 96 out of 1,540 in the published full suite.
+- **Pairing** · Match `question_id` and `category_name` to Mem0 Platform's `cutoff_results.top_200.score`. Mem0 used GPT-5 to read and judge. We used `deepseek-v4.1-flash` in both roles with the [upstream harness](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b). These differences confound model, judge and memory effects.
+- **Sources** · [Per-question recall](source_metrics.py) averages the fraction of distinct labeled messages retrieved. Two questions with unverifiable labels have `null` recall and still count for accuracy. Mem0's file lacks comparable source IDs.
+- **Cost** · We reconstructed selection and answering from original request records, including cached results. P50 is the median. For 80 observations p95 is the 76th sorted value. Consolidation, indexing, judging, cache reads and client overhead are excluded. Total model inputs differ from Mem0's retrieved context tokens.
+
+| Research arm | Correct / 80 | Recall (78) | Mean input tokens | Model p50 | Model p95 |
+|---|---:|---:|---:|---:|---:|
+| Original `strict` | 67 | 80.56% | 28,457 | 3.595 s | 6.457 s |
+| Active `bounded` | 69 | 82.54% | 28,479 | 3.638 s | 6.478 s |
+| Routed `adaptive` | 71 | 81.86% | 14,977 | 2.216 s | 6.034 s |
+| Direct BM25 `control` | 71 | 83.25% | 11,674 | 2.063 s | 3.667 s |
+
+[Routing](client.py) sent 65 questions directly to the reader and 15 through selection. One valid empty selection fell back to the original candidates. Routing saved 47.37% of input tokens over the original but used about 28.3% more than direct reading, with identical verdicts. The experiment allows 200 candidates. The [desktop patch](../src/mindmem.patch.yml) keeps a 20-candidate pool, 16 evidence slots and no research routing.
+
+### What went wrong?
+
+All nine routed misses have verifiable labels. Source coverage alone cannot explain the final verdict.
+
+| Evidence | IDs | What to check |
 |---|---|---|
-| 没有命中 | `conv4_q67`、`conv5_q43`、`conv6_q18` | 分离人物和主题，补检用户未直接说出的关联线索。先看命中率是否提升 |
-| 只命中一部分 | `conv3_q68`、`conv5_q44`、`conv8_q43` | 按事件去重，沿时间线补齐缺失事实。计数题检查是否漏算或重复 |
-| 全部命中仍答错 | `conv3_q4`、`conv4_q6`、`conv7_q77` | 固定证据，逐项核对人物、时间和结论。证据不足时允许回答未知 |
+| Missing | `conv4_q67`, `conv5_q43`, `conv6_q18` | Distinguish people and topics, then retrieve intermediate references. |
+| Partial | `conv3_q68`, `conv5_q44`, `conv8_q43` | Look for missing events and double counting across time. |
+| Complete | `conv3_q4`, `conv4_q6`, `conv7_q77` | Hold quotes fixed and check names, dates and unsupported conclusions. |
 
-**主动选择在哪些题上有帮助**　这里比较每个维度最多选 8 条的 `bounded` 组与直读组。在 19 道有标注的多跳题上，主动选择的原文召回率为 82.28%，直读为 74.21%，但两组多跳题都答对 18/20。看全部 80 题，主动选择相对直读救回 3 题，同时丢掉 5 题。比如 `conv6_q18` 询问某人推荐过哪些书，主动选择找回一半标注原文并答对，直读未命中且答错。下一轮应该验证何时值得追加选择请求。
+On 19 labeled multi-hop questions, `bounded` recalled 82.28% versus 74.21% for direct reading. Both answered 18 of 20 correctly. Across all 80, bounded selection recovered three answers and lost five against direct reading. For `conv6_q18`, a book recommendation question, it found half the labeled material and answered correctly. Direct reading missed every source and failed.
 
-## 怎样才算全面领先
+### What would establish a lead?
 
-下面是建议的验收标准。先确定比较对象和预算，再看结果。
+1. Compare a pinned Mem0 Platform version, reproducible OSS and BM25 separately. Match histories, questions, model, prompts, judge and token budget. Identify uncontrolled platform differences.
+2. Freeze routing and split by conversation. Report full benchmarks and paired 95% confidence intervals by resampling conversations. Set targets and acceptable regressions in advance for every category.
+3. Measure writes, consolidation, retrieval, selection and generation separately. Compare accuracy, cost and end-to-end p50 and p95 at matching budgets. Test whether routing can match direct reading at equal or lower input cost.
+4. Test real coding tasks for appropriate recall, inappropriate application, stale rules, abstention and faithfulness. Include corrections, forgetting, missing sessions and same-key rules in other projects. Require zero cross-project injections and zero reuse of forgotten entries in those tests.
 
-1. **分开比较平台和算法。** 固定 Mem0 版本，分别报告托管平台、可复现的开源版本和 BM25 对照。使用相同历史、题目、作答模型、提示词、裁判和证据 Token 上限。对平台不能控制的环节单列说明。若只有历史公开成绩，只作参考。
-2. **在没参与调优的数据上检验。** 冻结分流规则，按对话划分开发集和留出集，另报完整基准成绩。按对话做配对重采样，报告差值的 95% 置信区间。预先约定主指标和允许的退步幅度，逐项检查单跳、多跳、时间和开放域，避免总分掩盖弱项。
-3. **把成本和长尾延迟算全。** 分别统计写入、整理、检索、选择和生成。先要求分流在精度相当时不比直读消耗更多输入，再比较同等预算下的准确率、每题费用和端到端 P50、P95。新策略如果只在多跳题有收益，就只在这些场景启用。
-4. **单独验收真实开发任务。** 用成对场景测主动应用率、错误应用率、过期规则复用率、错误拒答和证据忠实度。加入同名键更正、忘记、跨项目同名规则、缺失原会话和无关任务。跨项目误注入和删除后继续注入的测试用例须为零。
+[Full benchmark availability](../README.md#benchmarks) is reported separately. [BEAM](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b#beam) uses mean scores, which differ from pass rates.
 
-| [Mem0 公开参考](https://docs.mem0.ai/core-concepts/memory-evaluation) | 公开值 | MindMem 当前证据 |
-|---|---:|---|
-| LoCoMo | 92.5%（1,425/1,540） | 仅有 80 题回归对照 |
-| LongMemEval | 94.4% | 尚无同口径全量结果 |
-| BEAM 1M | 平均得分 0.641 | 尚无同口径全量结果 |
-| BEAM 10M | 平均得分 0.486 | 尚无同口径全量结果 |
+## Why some research scripts use Python
 
-BEAM 列出的是[平均得分](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b#beam)，与通过率分开报告。只有在同口径、独立评测中，质量提升可信、关键场景没有实质性退步、成本和延迟也满足目标，才适合声称综合领先。否则应具体说出领先的场景和代价。
+The plugin, builds, offline scorecard and retrieval comparison use TypeScript or Node.js. Running the upstream QA and judging workflow in Python preserves its preprocessing. [Training](train.py) uses PyTorch. The plugin never starts a Python process.
 
-## 为什么研究目录保留 Python
+For the separate research environment use Python 3.12 and `research/requirements.txt`. Put the [pinned benchmark repository](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b) on `PYTHONPATH`. From `research/` run `python -m unittest discover` and `python train.py --smoke`. The training smoke test uses synthetic examples. Full training requires verified samples, and MemReal-Bench requires separate dataset access.
 
-`src/` 使用 TypeScript。构建、冒烟测试和本页的离线核算使用 Node.js。重新运行公开评测需要复用上游 Python 的问题处理、作答和判分代码，[训练实验](train.py)则使用 PyTorch。保留这些接口有助于减少重写评测逻辑带来的差异。插件不会启动 Python 进程。
+Pass a consolidator and embedding service to `snapshots.build` to create role-specific examples. Filter by visibility and time before processing. Finish pending consolidation before evaluation. Direct questions reuse the same history without a recent scene. The [offline example](test_snapshots.py) checks that hidden turns and scoring labels stay out of requests.
 
-这里的研究脚本在 DSH 之外运行。在 Python 3.12 环境中安装 `research/requirements.txt`，把[指定版本的评测仓库](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b)加入 `PYTHONPATH`。在 `research/` 下运行 `python -m unittest discover` 和 `python train.py --smoke` 做离线检查。正式训练需要人工核验的样本，评测 MemReal-Bench 需要单独取得数据集。冒烟测试使用合成数据。
+`benchmark.py` measures BM25 source coverage. `run_public.py` replaces the upstream memory client and sends public conversations to `BENCH_BASE_URL` using `BENCH_MODEL` and `BENCH_API_KEY`. Share one `--ledger` and `--max-new-requests` across processes and retries. Chat and embedding calls consume quota before dispatch. Output directories cache plaintext replies. Start a new directory after model, input or prompt changes.
 
-调用 `snapshots.build`，传入整理器和向量服务，生成指定角色的样本。处理对话前先按角色可见性和时间过滤。每次评测前完成剩余记录的整理，直接提问复用同一段历史，省略近期场景。[离线示例](test_snapshots.py)展示了输入字段，并检查模型请求是否排除了不可见对话和评分标签。
-
-`benchmark.py` 测量本地 BM25 的来源覆盖率。`run_public.py` 替换公开评测程序的记忆客户端，使用 `BENCH_MODEL` 和 `BENCH_API_KEY` 将公开对话发送到 `BENCH_BASE_URL`。让多个进程和重试任务共享同一份 `--ledger` 文件和相同的 `--max-new-requests` 额度。对话请求和向量请求都在发送前扣减额度。输出目录以明文缓存回复，更换模型、输入或提示词时请使用新目录。
-
-`--policy strict` 使用原始主动问答协议。`bounded` 仅在推理时保留每个维度最多 8 条通过校验的记录。`adaptive` 允许公开评测的答题模型在直接查事实或选择结果合法但为空时读取初始候选。检测到推断意图或初始候选为空时，按时间顺序分批整理状态并主动召回。不同策略分目录保存。`requests` 记录请求摘要和缓存命中情况，`calls` 只统计新请求。桌面会话和训练均不使用公开问答的分流规则。
+`--policy strict` uses original active QA. `bounded` retains up to eight validated states per dimension at inference. `adaptive` allows direct reading of initial candidates on factual questions and valid empty selections. Inference queries or empty initial results trigger chronological consolidation and active recall. Use a separate output directory per policy. `requests` tracks digests and cache hits. `calls` counts only new requests. Research routing stays outside desktop sessions and training.

@@ -79,6 +79,27 @@ it('identifies factual evidence across sessions without granting authority to th
   expect(JSON.stringify(adapter.requests[2]?.messages)).toContain(message!.split('\n')[0])
 })
 
+it('recalls both source quotes through an intermediate project name within two candidates', async () => {
+  const { send, adapter } = await setup([
+    'OK', 'OK', 'OK', 'OK', '{"tau":"Check the release chain","S":[],"V":["route","check"]}', 'OK',
+  ], { ...config, maxCandidates: 2 })
+  await send('older', 'memory set check Cobalt requires pnpm verify')
+  await send('mapping', 'memory set route Atlas ships through Cobalt')
+  await send('recent', 'memory set theme Violet headings')
+  await send('elsewhere', 'memory set other Cobalt requires npm test', resolve('..'))
+  const [message] = await send('asked', 'Atlas 发布前如何验证？')
+  const block = adapter.requests[4]!.messages[0]!.content[0]!
+  if (block.type !== 'text') throw new Error('Expected a selector request')
+  const { candidates } = JSON.parse(block.text) as { candidates: { key: string }[] }
+  expect(candidates.map(item => item.key)).toEqual(['route', 'check'])
+  expect(adapter.requests[4]?.system).toContain('evidence for each link')
+  expect(message).toContain('Atlas ships through Cobalt')
+  expect(message).toContain('Cobalt requires pnpm verify')
+  expect(message).not.toContain('Violet')
+  expect(JSON.stringify(adapter.requests[4])).not.toContain('npm test')
+  expect(adapter.requests).toHaveLength(6)
+})
+
 it('can inspect, replace and forget an explicit decision without auxiliary requests', async () => {
   const { send, adapter } = await setup(Array<string>(6).fill('OK'))
   await send('a', 'memory set entry ' + fact)

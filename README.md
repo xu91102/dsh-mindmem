@@ -1,71 +1,103 @@
 # MindMem for DSH
 
-**换个会话，继续沿用这个项目的约定。**
+**English** · [简体中文](README.zh-CN.md)
 
-MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的独立记忆插件。它能把用户说过的规则带到同一目录的新会话里。每条记忆都能回查原话，规则改了可以覆盖，过期了可以忘掉。
+**Keep project decisions across sessions. Trace each one to the words you used.**
 
-[快速开始](#quick-start) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [逐题数据](research/locomo-80.json) · [MIT 许可](LICENSE)
+MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Save a build command, a review convention or a lesson from a previous incident. In a fresh session, DSH can look up the original message, apply the rule to the current task and show you where it came from.
 
-### 一个项目，两次会话
+[Quick start](#quick-start) · [Benchmarks](#benchmarks) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/locomo-80.json) · [MIT](LICENSE)
 
-| 在 DSH 中输入 | 插件会做什么 |
+**Multi-hop retrieval** · With the same 20 candidate slots, MindMem found every labeled source for 47 of 193 LoCoMo multi-hop questions, up from 21. We report source coverage and answer accuracy separately below.
+
+### One project, two sessions
+
+| In DSH | What happens |
 |---|---|
-| 会话 A 里输入 `/memory set test 本项目用 pnpm test，先跑改动涉及的用例` | 把这条约定和原始消息关联起来 |
-| 同一目录的会话 B 里问「修完了，怎么验证？」 | 即使提问没写 `pnpm`，模型也可以选中测试约定，回查原文后再给建议 |
-| 输入 `/memory show test` | 查看规则、原话和出处 |
-| 切换到另一个项目，新开会话 | 原项目的 `test` 规则留在原目录。只有显式设置的 `global:` 偏好可以跨目录使用 |
+| Session A · `/memory set test Use pnpm test and start with tests for the files you changed` | MindMem links the rule to your message. |
+| Session B, same directory · “The fix is ready. How do I verify it?” | Even though the question omits `pnpm`, the selector can find the testing rule and check its source before DSH answers. |
+| `/memory show test` | Inspect the key, quotation and source. |
+| Start a session in another directory | The rule stays in its original project. Only explicit `global:` preferences follow you across projects. |
 
-**适合个人开发者。** 项目构建命令、代码评审习惯、发布前检查项，以及上次排错得到的经验，都可以用命名的键管理。示例配置每层最多保留 96 条、有效期 90 天，适合保存精选约定。完整聊天归档、团队共享写入和多角色权限管理超出了当前范围。
+**Best fit** · Individual developers keeping a small set of project rules. The example retains up to 96 entries per layer for 90 days. Full chat archives, concurrent team writes and per-role access control are outside its scope.
 
-**数据如何流动**　索引以明文保存在本地 SQLite。选择记忆时，当前模型服务会收到相关状态和候选原文。请求与注入内容会进入会话日志。请勿存入密钥。删除索引记录不会抹除历史会话或备份。
+**Data handling** · The local SQLite index stores plaintext. Your configured model provider receives states and candidate quotes for selection. Requests and injected evidence appear in the session log. Keep secrets out. Deleting an index entry leaves historical sessions and backups intact.
 
 <a id="paper"></a>
-## 论文里的想法，如何用到编程助手上
+## From character memory to project memory
 
-设计参考 Zhicheng Jia 等人的 [《We Are What We Remember: Mental-State-Driven Memory for Long-Term Character Dialogue》](https://arxiv.org/abs/2611.16223)（2026，arXiv:2611.16223）。论文研究长期角色对话，分别考查直接问起时能否答对，以及没人提醒时能否用上过去的经验。
+MindMem draws on [We Are What We Remember: Mental-State-Driven Memory for Long-Term Character Dialogue](https://arxiv.org/abs/2611.16223) by Zhicheng Jia et al. (2026). The paper distinguishes answering direct questions from applying a past experience when nobody explicitly asks about it.
 
-[论文第 3.2 节](https://arxiv.org/pdf/2611.16223#page=4)给出的顺序是 **先初检，再判断需要什么，最后沿线索回查原文**。例如，上面的问题只提到“验证”。即使初检没找到命令，模型仍可选中“本项目的测试约定”，沿着这条记录找到用户当时说的 `pnpm test`。
+[Section 3.2](https://arxiv.org/pdf/2611.16223#page=4) starts with **initial retrieval, then a decision about relevance, then a lookup of linked sources**. In the example above, the model can recognize that the testing rule matters even if the first pass missed the command. It can follow the rule back to the message containing `pnpm test`.
 
-| 环节 | 论文方法 | DSH 里的实现 |
+| Step | Paper | DSH implementation |
 |---|---|---|
-| 整理 | 将长期经历归入 40 个状态维度，保留来源关联 | [状态索引](src/slots.ts)沿用维度定义，按个人偏好、项目约定、项目经验划分存储范围 |
-| 选择 | 专用的 Mind 模型结合上下文、状态和候选判断当前需要 | [初检](src/retrieval.ts)使用关键词和可选本地 BGE 向量，[选择器](src/reasoner.ts)复用当前 DSH 模型 |
-| 回查 | 将选中的候选与状态关联的原文合并 | [插件](src/index.ts)先核验来源再提供提示，注入前复查选中引文和版本，按时间排序并限制长度 |
+| Organize | Maintain 40 state dimensions linked to past episodes. | A [state index](src/slots.ts) uses those dimensions across preferences, project rules and lessons. |
+| Select | A trained Mind model considers the context, states and initial candidates. | [Retrieval](src/retrieval.ts) combines lexical evidence with optional local BGE embeddings. The [selector](src/reasoner.ts) uses your DSH model. |
+| Look up | Combine selected episodes with the sources of selected states. | The [plugin](src/index.ts) verifies sources before selection, checks quotes and revisions again before injection, then orders and limits the evidence. |
 
-本项目独立实现了这套思路。论文的专用模型经过监督微调和强化学习。本仓库没有原作者训练权重、2,000 条训练样本或 MemReal-Bench 的复现成绩。下面的数字来自本项目的问答实验。
+This is an independent adaptation. The paper's Mind model used supervised fine-tuning and reinforcement learning. This repository does not include the authors’ weights, 2,000 training examples or a replicated MemReal-Bench score.
 
 <a id="comparison"></a>
-## 与 Mem0 怎么选
+## MindMem and Mem0
 
-**围绕一个本地代码库工作**，MindMem 提供 DSH 命令、自动按工作目录隔离、按会话原文回查和同名键纠错，构建插件无需另设记忆服务。**为多个应用或用户提供记忆服务**，可优先评估 [Mem0 Platform 或自托管 OSS](https://docs.mem0.ai/platform/platform-vs-oss)。它们提供 SDK、API 和按用户、智能体、运行实例区分记忆的接口。
+Choose MindMem when you work in DSH and want project isolation, editable keys and source checks against your session history. The plugin runs without a separate memory service. For an application serving multiple users or agents, evaluate [Mem0 Platform or self-hosted Mem0 OSS](https://docs.mem0.ai/platform/platform-vs-oss). They provide SDKs, APIs and identifiers for users, agents and runs.
 
-### LoCoMo 同题对照
+<a id="benchmarks"></a>
+## Multi-hop retrieval
 
-从 10 段对话各取 8 题，对齐 [Mem0 Platform 的 Top 200 逐题记录](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)。表中为答对题数，主动选择组每个状态维度最多选 8 条。**分流组只用于研究**，直接查事实时可以把初检候选交给答题模型。桌面插件不启用这条路径。
+Suppose you tell DSH “Cobalt requires `pnpm verify`” and later “Atlas ships through Cobalt.” You ask how to verify Atlas. One record identifies the intermediate project and the other supplies the command. Our [cross-process test](scripts/smoke.mjs) includes a newer, unrelated theme setting and allows just two candidates. It checks that both relevant quotes reach the main request.
 
-| 题型 | MindMem 分流 | MindMem 主动选择 | 同模型直读 BM25 | Mem0 公开记录 |
+### How much evidence fits in 20 candidates?
+
+| LoCoMo subset | Old recall | Direct¹ | New recall | All sources (old → new) | Mean tokens | Rank p50 |
+|---|---:|---:|---:|---:|---:|---:|
+| **Multi-hop** | 28.87% | 43.95% | **47.84%** | 21 → **47** / 193 | 781 | 0.171 ms |
+| Temporal | 64.55% | 69.12% | 73.12% | 131 → 151 / 217 | 782 | 0.173 ms |
+| Open-domain | 33.31% | 41.13% | 40.06% | 13 → 18 / 59 | 777 | 0.172 ms |
+| Single-hop | 69.73% | 77.16% | 84.53% | 426 → 519 / 626 | 784 | 0.170 ms |
+
+¹ The old ranker weights matching words by rarity. Direct matching adds English stemming and filters common question words. The new ranker also looks at neighboring records in a session and records sharing uncommon terms. Each version sees the same speaker names and utterances. Recall averages the fraction of labeled sources found per question. “All sources” counts questions with complete coverage.
+
+**The new ranker completed 26 more multi-hop questions and retained all 21 previously complete sets.** Mean candidate text fell from 808 to 781 tokens. Median ranking time rose from 0.066 to 0.171 ms. Evidence was still incomplete for 146 questions. On open-domain questions, linking reduced recall by 1.07 percentage points compared with direct matching.
+
+We used the first three [LoCoMo conversations](https://github.com/snap-research/locomo/blob/3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376/data/locomo10.json) for development and the remaining seven for evaluation. We excluded adversarial questions, our earlier 80 questions and unresolvable labels. The final two columns report estimated `o200k_base` tokens for the new top 20 and median local ranking time on a prepared index. The test searches whole conversations offline, without embeddings, model selection, generation or judging. [Reproduce the comparison](research/README.md#retrieval).
+
+### Earlier question-answering results
+
+This 80-question LoCoMo regression panel **predates the new ranker**. The original selector, active selection capped at eight states per dimension, and research-only routing answered 67, 69 and 71 questions correctly. The final two columns cover selection and answer generation for the routed strategy. The desktop plugin keeps active selection.
+
+| LoCoMo subset | Original | Active | Routed | Mem0 subset | Mean input tokens | Model p50 |
+|---|---:|---:|---:|---:|---:|---:|
+| Multi-hop (20) | 85.00% | 90.00% | 90.00% | 95.00% | 11,636 | 2.298 s |
+| Temporal (21) | 95.24% | 95.24% | 95.24% | 95.24% | 11,433 | 1.669 s |
+| Open-domain (18) | 61.11% | 66.67% | 66.67% | 66.67% | 20,876 | 3.515 s |
+| Single-hop (21) | 90.48% | 90.48% | 100% | 90.48% | 16,644 | 2.036 s |
+| **Overall (80)** | 83.75% | 86.25% | **88.75%** | 87.50% | 14,977 | 2.216 s |
+
+- **Single-hop facts** were the strongest category. Reading BM25 candidates directly also got all single-hop answers right. It matched every routed verdict across all 80 questions while using 11,674 input tokens on average and taking 2.063 s at p50.
+- **Multi-hop reasoning** scored 18/20, one behind [Mem0 on those questions](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json). **Open-domain reasoning** accounted for six of the nine routed misses.
+- Among 78 questions with verifiable labels, source recall was 81.86% for routing, 82.54% for capped active selection and 83.25% for direct reading. That experiment allowed 200 initial candidates, a different budget from the retrieval test above.
+
+Against Mem0, routing recorded five wins, four losses and 71 ties. MindMem used DeepSeek V4.1 Flash as reader and judge. Mem0 used GPT-5. We sampled eight questions per conversation and used this panel for tuning. **These results do not establish an overall lead.** Run `node research/scorecard.ts` to [check the numbers offline](research/README.md).
+
+### Full benchmark coverage
+
+| Full benchmark | MindMem score | Mem0 score | Mem0 tokens | Mem0 p50 |
 |---|---:|---:|---:|---:|
-| 单跳事实 | **21/21** | 19/21 | **21/21** | 19/21 |
-| 时间推理 | 20/21 | 20/21 | 20/21 | 20/21 |
-| 多跳推理 | 18/20 | 18/20 | 18/20 | **19/20** |
-| 开放域推断 | 12/18 | 12/18 | 12/18 | 12/18 |
-| **总计** | **71/80 · 88.75%** | 69/80 · 86.25% | **71/80 · 88.75%** | 70/80 · 87.50% |
+| LoCoMo | Unmeasured | 92.5% | 7.0K | 0.88 s |
+| LongMemEval | Unmeasured | 94.4% | 6.8K | 1.09 s |
+| BEAM (1M) | Unmeasured | 64.1 / 100 | 6.7K | 1.00 s |
+| BEAM (10M) | Unmeasured | 48.6 / 100 | 6.9K | 1.05 s |
 
-- **单跳事实**是这组数据里表现最好的场景。直接读候选也全部答对，尚不能把优势归因于主动推理。
-- **多跳推理**需要拼齐多段证据，分流组少答对 1 题。**开放域推断**占分流组 9 道错题中的 6 道。找回原话后，模型仍可能推断错误。
-- **原文召回率**衡量标注原话找回了多少。78 道可核验题上，分流组为 81.86%，主动选择为 82.54%，直读为 83.25%。Mem0 公开文件没有同口径的原文编号，因此无法比较这项指标。
-- **成本**方面，分流组每题平均输入 14,977 Token，模型耗时中位数 2.216 秒。直接读候选是 11,674 Token 和 2.063 秒，逐题对错完全相同。当前最需要验证的是主动选择能否在更小的证据预算下带来净收益。
-
-分流组与 Mem0 相比有 5 题独对、4 题独错、71 题同分。我们的作答和判分模型是 DeepSeek V4.1 Flash，公开记录使用 GPT-5。题目已用于调优，抽样比例也与全量不同，**目前没有证据证明全面领先**。这张表不能与 [Mem0 全量 LoCoMo 的 92.5%](https://docs.mem0.ai/core-concepts/memory-evaluation) 直接排名。
-
-只需 Node.js 即可离线核算表格，运行 `node research/scorecard.ts`。查看[评测方法、原文召回率、逐题失误和下一阶段目标](research/README.md)。
+[Mem0’s April 2026 table](https://github.com/mem0ai/mem0#new-memory-algorithm-april-2026) reports retrieval context tokens and its own latency figures. BEAM shows [mean scores](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b#beam) multiplied by 100. We have no comparable full-suite MindMem scores, token counts or p50 measurements yet. Neither subset model times nor local rank times support a speed comparison with Mem0.
 
 <a id="quick-start"></a>
-## 构建与使用
+## Quick start
 
-**插件核心用 TypeScript 编写**，构建与验收脚本使用 Node.js。日常使用、单元测试和成绩复核都不需要 Python。只有重新运行上游评测和训练实验才需要安装 Python 依赖。
+The plugin uses TypeScript. Node.js runs builds, tests and offline score checks. Python is only needed for upstream evaluation and training experiments.
 
-使用 Node.js 22.19 及以上的 22.x 版本或 Node.js 24 及以上版本。插件依赖固定到 DSH `0.3.0-rc.1`。从本仓库根目录运行以下命令即可生成独立的 `dist/` 目录。构建不需要克隆 Harness、下载模型或配置 API Key。
+Use Node.js 22.19 or later in the 22.x series, or Node.js 24+. DSH dependencies are pinned to `0.3.0-rc.1`. From the repository root, build the standalone `dist/` directory without a Harness checkout, model download or API key.
 
 ```sh
 npm ci
@@ -74,95 +106,99 @@ npm run typecheck
 npm test
 ```
 
-保留整个 `dist/` 目录，配置文件按相对路径加载插件和 SQLite 存储。以下示例需要已安装、已配置模型的 DSH 命令行。运行真实会话会使用当前模型额度。
+Keep `dist/` intact. The patch resolves the plugin and SQLite provider relative to itself. The example below requires a configured DSH CLI. Real sessions consume your model quota.
 
 ```sh
-dsh --profile headless --patch ./dist/mindmem.patch.yml "memory set build 本项目使用 pnpm"
-dsh --profile headless --patch ./dist/mindmem.patch.yml "本项目应该用什么包管理器？"
+dsh --profile headless --patch ./dist/mindmem.patch.yml "memory set build This project uses pnpm"
+dsh --profile headless --patch ./dist/mindmem.patch.yml "Which package manager should I use?"
 dsh --profile headless --patch ./dist/mindmem.patch.yml "memory show build"
 dsh --profile headless --patch ./dist/mindmem.patch.yml "memory forget build"
 ```
 
-每次启动时使用同一工作目录、DSH 主目录和补丁。省略补丁即可停用。示例将 `mindmem` 数据路由到 `$DSH_HOME/storages/mindmem.sqlite`，会替换 `storage-domain` 的配置。已有自定义路由时，请在原配置中合并路由并复用已配置的 SQLite 提供方。构建和测试命令不会改写用户的桌面配置。
+Use the same working directory, DSH home and patch across runs. Omit the patch to disable the plugin. The example replaces the `storage-domain` configuration and routes `mindmem` to `$DSH_HOME/storages/mindmem.sqlite`. If you have custom routes, merge this route into your configuration and reuse your SQLite provider. Building and testing leave your desktop configuration intact.
 
-### 无密钥验收
+### Offline smoke tests
 
-把已安装的 DSH JavaScript 入口文件作为参数传给冒烟测试。它会在隔离的临时目录中运行四次 CLI，用固定回复验证跨进程记忆、仅确认写入以及切换项目目录后的隔离。测试结束后移除自身临时目录。
+Pass the installed DSH JavaScript entry point. The test launches eight processes in an isolated temporary directory, uses scripted replies to check cross-session recall, acknowledgement-only writes, project isolation and linked evidence, then removes its own directory.
 
 ```sh
 npm run smoke -- /path/to/@deepseek-ai/dsh/lib/bin.js
 ```
 
-在装有 DSH 桌面版的 Windows 电脑上也可以用桌面程序自带的运行时验收。将示例路径替换为实际位置。命令在无界面模式下测试已构建的插件，不安装或替换个人配置。设置 `DSH_MINDMEM_MODEL` 后，还会在测试中加载指定的本地向量模型。
+On Windows you can also run the built plugin with the DSH desktop runtime. Replace the path with your installation. This runs headlessly without installing the plugin or replacing personal settings. Set `DSH_MINDMEM_MODEL` to include a local embedding model.
 
 ```powershell
 npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 ```
 
-构建产物通过宿主入口解析 `@deepseek-ai/dsh-session-store`，共享 DSH 正在使用的会话实例。升级宿主或变更安装目录后，请先运行上面的测试。
+The bundle resolves `@deepseek-ai/dsh-session-store` through the host entry point to share the live session instance. Repeat the smoke test after upgrading or moving DSH.
 
-### 管理记忆
+### Manage memories
 
-在 DSH 交互界面输入 `/memory` 查看已核验的记忆，用 `/memory search build` 按相关性检索，使用 `/memory show lesson:build` 查看原文和出处，用 `/memory forget lesson:build` 遗忘记录。这些命令在本地执行，不调用模型。命令日志会记录输入与输出，请勿输入秘密。
-
-用 `/memory set global:language 优先使用中文` 设置跨本地项目的偏好，用 `/memory set lesson:build 打包前先生成类型` 保存本目录经验，用 `/memory set package 使用 pnpm` 记录本目录约定。同名覆盖即可编辑。只有手动写入的全局记录可以跨目录使用。三层记忆共用 DSH 主目录和保留期限。
-
-在无界面模式下省略斜杠。每条管理指令单独作为用户消息发送，主模型会收到操作状态。设置同名键会在本轮成功结束后替换旧记录。列表在上下文预算内返回通过核对的原话。遗忘指令在处理时立即删除对应的键，历史会话日志、之前注入的文本和备份仍保留。停用插件也会保留数据库。
-
-| 配置项 | 作用 |
+| Interactive command | Action |
 |---|---|
-| `modelDirectory` | 从 `DSH_MINDMEM_MODEL` 读取可选的本地模型目录。留空时仅用关键词排序。 |
-| `maxCandidates` | 限制本地检索和首轮已核对的原文候选数，示例为 20。 |
-| `maxEvidence` | 限制两条路径去重后的证据总数，示例为 16。 |
-| `role` | 回复者的公开身份。 |
-| `recentTurns` | 向选择器提供当前会话内最近若干条符合条件的用户原话。 |
-| `consolidateEvery` | 同一层积累指定条数的新记录后，自动写入可触发整理。 |
-| `consolidationWindow` | 限制一次整理的近期记录数，不能小于触发条数。 |
-| `maxEntries` | 每层单独保留最近更新的若干条记忆。 |
-| `maxAgeMs` | 超时的来源不再参与选择，下次写入时清理。 |
-| `maxInputBytes` | 限制辅助请求 UTF-8 字节数，先舍弃靠后的候选。完整状态仍超限时跳过选择。 |
-| `maxContextBytes` | 限制整条召回消息的 UTF-8 字节数，放不下的记录整条略过。 |
-| `maxTokens` | 限制辅助模型的输出长度。 |
-| `timeoutMs` | 限制记忆选择和来源回查的耗时。 |
+| `/memory` or `/memory search build` | List verified entries or search by relevance. |
+| `/memory show lesson:build` | Inspect the quote and source. |
+| `/memory set lesson:build Generate types before packaging` | Save a lesson in this directory. |
+| `/memory set package Use pnpm` | Save a project rule. Set the same key again to correct it. |
+| `/memory set global:language Prefer English` | Share a preference across local projects. Only manual global writes can cross directories. |
+| `/memory forget lesson:build` | Remove the key immediately. |
+
+Interactive commands run locally without a model call. Command logs include inputs and outputs. All three layers share the DSH home and retention period. In headless mode, omit the slash and send each command as a separate message. The main model sees the operation status. A successful turn commits a replacement. Lists return verified quotes within the context budget. Forgetting leaves previous injections, session logs and backups intact. Disabling the plugin retains the database.
+
+### Configuration
+
+See the [example patch](src/mindmem.patch.yml).
+
+| Setting | Effect |
+|---|---|
+| `modelDirectory` | Optional local BGE directory from `DSH_MINDMEM_MODEL`. An empty value selects lexical ranking. |
+| `maxCandidates` | Caps local search and the initial verified candidate pool at 20 in the example. |
+| `maxEvidence` | Caps combined, deduplicated evidence at 16 in the example. |
+| `role` | Public identity of the responding assistant. |
+| `recentTurns` | Recent eligible user messages to include in selection. |
+| `consolidateEvery` | Number of new records in a layer before an automatic write can trigger consolidation. |
+| `consolidationWindow` | Recent records per consolidation, at least the trigger count. |
+| `maxEntries` | Most recently updated entries to retain in each layer. |
+| `maxAgeMs` | Expired sources leave selection immediately and are cleaned on the next write. |
+| `maxInputBytes` | UTF-8 limit for auxiliary requests. Drop lower-ranked candidates first. Skip selection if all states still exceed the limit. |
+| `maxContextBytes` | UTF-8 budget for the entire recalled message. Skip records that do not fit. |
+| `maxTokens` | Maximum model output per auxiliary request. |
+| `timeoutMs` | Deadline for selection and source lookup. |
 
 <a id="understand-the-implementation"></a>
-## 实现原理
+## How it works
 
-要启用向量排序，请从 [BGE-small-zh 固定版本](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/75c43b069aac4d136ba6bc1122f995fedcfd2781) 取得 `tokenizer.json`、`tokenizer_config.json` 和 `onnx/model_quantized.onnx`，按文件名平放到模型目录。插件核对每个文件的摘要，在本地运行 ONNX。目录无效时启动报错。缺少向量的旧记录仍会参与关键词匹配。
+To enable vector ranking, download `tokenizer.json`, `tokenizer_config.json` and `onnx/model_quantized.onnx` from the [pinned BGE-small-zh revision](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/75c43b069aac4d136ba6bc1122f995fedcfd2781). Place the three files directly in the model directory. The plugin checks their digests and runs ONNX locally. Invalid directories fail at startup. Older records without vectors remain eligible for lexical matches.
 
-每轮成功后，串行队列为摘录生成向量，跳过原文完全相同的自动新增建议，并清理本次写入层的过期记录。读取和关闭会等待队列完成。过期的修改请求无法覆盖较新的记录。插件根据向量相似度和每条记录覆盖的查询词比例排序，再交给模型选择。查询词在可见记录中出现得越少，权重就越高。同分时优先使用近期记录。
+After a successful turn, a serial queue generates embeddings, skips exact duplicates on automatic insertion and removes expired records from the affected layer. Reads and shutdown wait for queued writes. Stale edits cannot overwrite newer records.
 
-选择器分别读取[附录 A](https://arxiv.org/pdf/2611.16223#page=11)中有记录的状态维度和排序后的候选原文。允许写入时提供全部 40 个维度。手动写入的内容兼作提示。插件在提供提示和排序前逐条核验来源。选择器提出本轮回复建议，分别选择状态和候选原文。选中的状态可以关联首轮候选以外的事件。插件先校验全部引用，再按选择顺序保留每个维度的前 8 条不同记录。超限时舍弃建议和模型提议的写入。未知引用会使整次选择失效。注入前，插件对选中的来源再次核对会话、序号、时间、原文范围和摘要，并复查版本。共享条目还须匹配手动全局设置。主模型按时间顺序收到证据，只有选中的来源全部可用且预算允许时才附带建议和关联状态。本轮建议不会成为历史事实。
+Manual search combines optional cosine similarity with query coverage weighted by word rarity in visible records. Recency breaks ties. Automatic recall also indexes verified quotes. It makes one pass from direct matches to adjacent visible records in each session and records linked by uncommon terms. Only the strongest link contributes to each candidate. Promoted records cannot expand again. The selector decides which candidates the main model sees.
 
-只有成功结束的轮次才能提交已进入会话的用户原话。以“记住”或“remember”开头的明确声明即使选择器失败也可以保存首句。声明后单独要求“仅回复收到”时，选择器仍可识别更正所用的旧键，插件会从主回答请求中省略召回原话和建议。注入内容和助手回复均不能作为证据。示例配置下，同层累计 10 条新记录后，自动写入可以触发异步整理，使用最近至多 20 条经核对的记录。整理结果可关联多条原文。若来源版本发生变化，插件会放弃过期的整理结果。删除或替换来源后，关联摘要在下一次读取时失效。全局偏好不参加整理。
+The selector reads populated [Appendix A](https://arxiv.org/pdf/2611.16223#page=11) dimensions and ranked episodes. Write-enabled requests include all 40 dimensions. Manual entries double as cues. Each source is verified before ranking or selection. The selector suggests a reply and independently selects states and episodes. States may link to sources outside the initial pool.
+
+The plugin validates all references before keeping the first eight distinct selections per dimension. Excess selections discard the suggestion and proposed write. An unknown reference invalidates the selection. Before injection, the plugin checks session, event position, time, quote span, digest and current revision. Shared records must match an explicit global write. The main model receives chronological evidence. Suggestions and states appear only when all selected sources fit. Suggestions never become historical facts.
+
+Only a successful turn can commit a logged user quote. Explicit declarations beginning with “remember” or “记住” can save their first sentence if selection fails. An acknowledgement-only request still allows correction of an existing key while suppressing recalled quotes and suggestions in the main request. Assistant replies and injected text cannot become evidence.
+
+With the example settings, ten new records in a layer allow an automatic write to trigger background consolidation over the latest 20 verified records. Summaries can link several quotes. Stale consolidation results are discarded. Deleting or replacing a source invalidates dependent summaries on the next read. Global preferences skip consolidation.
 
 <a id="model-experience"></a>
-## 模型体验
+## What reaches the model
 
-### 项目记忆召回
+The plugin logs the auxiliary request as `plugin:mindmem/request`. The selector matches subjects, attributes and intermediate links, even when an index cue omits the value. The main request receives a logged `mindmem` message containing source locations and quotes marked as untrusted. The reader should check names and dates and acknowledge missing evidence. A memory cannot authorize an action. Pending automatic writes include a status message. Lists request exact keys and quotes. Unverifiable sources are omitted. Selector failure leaves the main request available.
 
-#### 模型看到的内容
+**Token use** · An eligible user turn can add one selection request, bounded recall text and a later consolidation request. Management commands bypass selection. Read-only requests omit write instructions and skip selection when there are no visible records. The example allows 4,096 output tokens per auxiliary call and 30 seconds for selection and verification. A reasoning model may run out of tokens before producing JSON.
 
-插件通过当前模型单独发起一次请求，选择适用的记忆并建议摘录一段原话。辅助输入以 `plugin:mindmem/request` 记录。主请求会收到已写入日志的 `mindmem` 消息，包含标为不可信数据的原话和来源位置。选择器逐项匹配问题的对象和属性。索引提示可以省略原话里的具体值。主模型可以依据相关原话回答问题或应用偏好，原话不能授权执行操作。接受自动更新建议后，插件会向主模型提示等待写入的状态。查看列表时会明确要求展示键和原话。无法回查的来源不参与召回。选择失败时主请求仍可继续。
-
-#### Token 影响
-
-每次符合条件的直接文本输入可能增加一次选择请求、一段有长度限制的召回文本和一次后续整理请求。管理指令不调用选择器。只读轮次省略写入说明，没有可见记录时跳过选择。示例允许辅助调用最多输出 4,096 个 token，选择及回查最长 30 秒。推理模型有可能在生成 JSON 前就用完预算。
-
-#### KV Cache 影响
-
-主请求在可复用的前缀后追加证据。历史消息在上下文压缩前仍然可见。
-
-## 已知限制与延期工作
-
-此配置使用当前模型和有容量限制的用户记录。它不含论文训练权重、完整对话档案或多角色访问控制。
+**KV cache** · Evidence follows the reusable prefix. Older messages remain visible until compaction.
 
 <a id="known-limitations-and-deferred-work"></a>
+## Limits
 
-- 使用私有 DSH 主目录，同一时间只用一个宿主写入。记忆以明文保存在本地。当前配置的模型会收到选择请求和召回的证据。插件过滤常见凭据格式，无法识别所有未标记的秘密。处理敏感任务时请关闭插件。自动学习要求输入包含中英文长期意图标记。只支持本地根会话，排除目录已切换的会话、远程执行和子会话。模型可能漏选或误判偏好，可以通过指定键名更正。记忆不能授予权限。
+Use a private DSH home and one writing host at a time. The plugin screens common credential patterns but cannot detect every secret. Disable it for sensitive tasks. Automatic learning requires a durable-intent marker in English or Chinese. Only local root sessions qualify. Remote runs, sub-sessions and sessions whose working directory changed are excluded. The selector can miss or misapply preferences. Correct them by key.
 
-## 来源
+## Sources
 
-公开问答脚本与桌面插件分开，仓库仅提供公开题号和统计数据。用户会话、模型权重和运行凭据不在仓库内。
+The public QA scripts run separately from the desktop plugin. The regression panel contains public question identifiers and statistics. User sessions, weights and credentials stay outside the repository.
 
-测试适配器 `tests/fixtures/mock-adapter.ts` 取自 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/core/agent-loop/tests/mock-adapter.ts)，保留其 [MIT 许可](LICENSE)。
+The test adapter in `tests/fixtures/mock-adapter.ts` comes from [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/core/agent-loop/tests/mock-adapter.ts) under the [MIT license](LICENSE).
