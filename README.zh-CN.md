@@ -6,7 +6,7 @@
 
 MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的独立记忆插件。它能把用户说过的规则带到同一目录的新会话里。每条记忆都能回查原话，规则改了可以覆盖，过期了可以忘掉。
 
-[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [逐题数据](research/locomo-80.json) · [MIT 许可](LICENSE)
+[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [V3 开发与验收](docs/development.zh-CN.md) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [逐题数据](research/locomo-80.json) · [MIT 许可](LICENSE)
 
 | 客户端 | 召回方式 | 安装 |
 |---|---|---|

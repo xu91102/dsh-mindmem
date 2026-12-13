@@ -6,7 +6,7 @@
 
 MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Save a build command, a review convention or a lesson from a previous incident. In a fresh session, DSH can look up the original message, apply the rule to the current task and show you where it came from.
 
-[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/locomo-80.json) · [MIT](LICENSE)
+[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [V3 development plan](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/locomo-80.json) · [MIT](LICENSE)
 
 | Client | How recall works | Get started |
 |---|---|---|
