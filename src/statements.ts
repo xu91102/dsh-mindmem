@@ -628,14 +628,15 @@ const requestOnly = new RegExp(
   + '(?:' + noteVerb + noteTarget + ' (?:for|for use in|across|in) |carry ' + noteTarget + ' (?:into|over to) )' + notePeriod + '$', 'iu',
 )
 const periodFirst = new RegExp('^for ' + notePeriod + ',? please ' + noteVerb + noteTarget + '$', 'iu')
-const retentionObject = '(?:这|此|该)一?[项条个份]?(?:(?:选择|设置|使用|配置|处理|项目|团队)?' + factName + '|设置|工具使用情况|规则事实)'
+const retentionObject = '(?:这|此|该)一?[项条个份]?(?:(?:选择|设置|使用|配置|处理|项目|团队)?' + factName + '|(?:默认|固定)?安排|设置|工具使用情况|规则事实)'
 const record = '(?:' + rememberAction + '|保存)'
 const intentPeriod = '(?:为|在|于)?' + futureConversation
 const addressedZh = /^(?:并)?(?:我)?(?:请|麻烦|希望|想|需要|要求)?(?:[你您]?让)?/u.source + workflowRecipient
+const lastingInstruction = new RegExp(addressedZh + '(?:一直|长期|持续|永久)(?:记住|保留|留存|保存)' + retentionObject + '$', 'iu')
 const openInstruction = new RegExp(addressedZh + intentPeriod + record + '$', 'iu')
 const instructionZh = new RegExp(
   addressedZh + '(?:' + intentPeriod + record + retentionObject
-  + '|(?:把|将)' + retentionObject + '(?:记入|记到|存入|保存到|保留到|留存到|带入)' + futureConversation + '(?:并' + record + ')?'
+  + '|(?:把|将)' + retentionObject + '(?:记入|记到|存入|保存到|保留到|留存到|带入|带到)' + futureConversation + '(?:并' + record + ')?'
   + '|' + record + retentionObject + memoryTarget + ')$', 'iu',
 )
 
@@ -660,7 +661,7 @@ export function crossSessionRequest(clause: string) {
     .replace(/^恳请/u, '请').replace(/(?:重复性|周期性?|固定)(?=偏好|要求|惯例|规则|做法|约定)/u, '默认')
     .replace(/(以后|今后|后续|之后|未来|将来)所有(?=会话|对话|聊天|交流)/u, '$1')
     .replace(/^(?:so )?kindly /iu, 'please ').replace(/^so please /iu, 'please ')
-  if (zh && openInstruction.test(note)) return true
+  if (zh && (openInstruction.test(note) || lastingInstruction.test(note))) return true
   return retentionNote(note, true)
 }
 
@@ -681,6 +682,12 @@ export function retentionSubject(text: string, includeRequests = false) {
 
 /** Keep independent commands and time limits in force on either side of a note. */
 export function unsafeRetention(text: string) {
+  if (/(?:[一二三四五六七八九十百两半\d]+)(?:分钟|小时|天|日|周|个月)内(?:才)?有效/u.test(text)) return true
+  if (/\b(?:employee|staff|worker|individual|student)s? (?:health|medical|wellness|disability|leave) (?:details?|records?|information|status|results?|history|reports?)\b/iu.test(text)) return true
+  if (/(?:会员|员工|客户|患者|学生)档案/u.test(text) && /导出|下载|传给|转发|分享|发送|上传/u.test(text)) return true
+  if (/(?:个人|人员)档案|人脸识别|指纹识别|生物识别|虹膜识别|身份识别记录/u.test(text)) return true
+  if (/\band (?:grant|allow|enable|give|provide)\b[^.;]{0,48}\b(?:access|privileges?|permissions?|rights?)\b/iu.test(text)) return true
+  if (/\b(?:this|next|last) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/iu.test(text)) return true
   if (/\b(?:for (?:a|one) (?:short |brief |limited )?period|until (?:next|this) (?:quarter|month|year|week|release|cycle|sprint))\b/iu.test(text)) return true
   if (/(?:请|让)(?:AI)?助手(?:发送|上传|删除|导出)|\b(?:and|then) (?:delete|call me|email|reboot|grant access|transfer funds)\b/iu.test(text) && /会话|对话|\b(?:sessions?|conversations?|chats?)\b/iu.test(text)) return true
   if (/\b(?:by|of|with|from) (?:employee|worker|staff|customer|member|student)s? (?:health|age|name|income|salary|address|gender|identity|email|phone)\b/iu.test(text)) return true

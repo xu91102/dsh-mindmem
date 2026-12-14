@@ -816,7 +816,7 @@ function directedDescription(text: string) {
 function calendarLimit(text: string) {
   // Recognize whole calendar labels even when they touch Chinese text.
   // A year embedded in an identifier such as QA-2026 is not a date.
-  return /(?<![\w-])(?:(?:FY|CY|Y|week|month|year|day|quarter)[- ]?\d{1,4}|(?:Q[1-4]|H[12])(?:[- ]?(?:FY|CY|Y)?[- ]?(?:19|20)\d\d)?|(?:early-|mid-|late-)?(?:19|20)\d\d)(?:[- ]?(?:Q[1-4]|H[12]))?\b/iu.test(text)
+  return /(?<![\w-])(?:(?:FY|CY|Y|week|month|year|day|quarter)[- ]?\d{1,4}|(?:Q[1-4]|H[12])(?:[- ]?(?:(?:FY|CY|Y)[- ]?\d{2}|(?:FY|CY|Y)?[- ]?(?:19|20)\d\d))?|(?:early-|mid-|late-)?(?:19|20)\d\d)(?:[- ]?(?:Q[1-4]|H[12]))?\b/iu.test(text)
     || /\b(?:through|until|in|on|under|before|after|during|for|by|at|over|within) (?:Christmas|Easter|Thanksgiving|Halloween|spring|summer|fall|autumn|winter|holidays?|midnight|noon|dawn|dusk|sunset)\b/iu.test(text)
 }
 
@@ -828,6 +828,9 @@ function procedureBody(text: string) {
     .replace(/^(?:kindly |please )?(?:hold(?: on(?:to)?)?|keep|retain|preserve|store|save)(?: this(?: fact| practice| rule)?)? for (future|upcoming|later|subsequent) (sessions|chats|conversations), (?:AI )?assistant(?:, that |: )/iu, 'for $1 $2, please store that ')
     .replace(/\bplease remind ((?:the |my |your )?(?:AI )?assistant) to /iu, 'please ask $1 to ')
     .replace(/\bI (ask|want|need|request) you, (?:AI )?assistant, to /iu, 'I $1 the assistant to ')
+    .replace(/^(?:AI )?assistant, (?=please (?:remember|retain|preserve|keep|store|save) (?:this|that) )/iu, '')
+    .replace(/\bI kindly ask (?=(?:my |your |the )?(?:AI )?assistant to )/iu, 'I ask ')
+    .replace(/^I request that (?=(?:my |your |the )?(?:AI )?assistant (?:keep|store|remember|retain|preserve|save) )/iu, 'request that ')
   const prefix = /^(?:(?:please )?let (?:my |the )?(?:AI )?assistant (?:store|save|keep|retain|remember) for (?:future|later|subsequent) (?:conversations|sessions|chats)|for (?:future|upcoming|later|subsequent) (?:conversations|sessions|chats), please (?:store|keep|remember|retain) (?:the fact )?)\s*that (.+)$/iu.exec(source)
   if (prefix && !/[;；]|\b(?:assistant|you|please|your|remember|retain|save|store)\b/iu.test(prefix[1]!)) return { fact: prefix[1]!, directed: true }
   const parts = source.replace(/, (?:AI )?assistant$/iu, (end, offset) =>
@@ -1077,9 +1080,15 @@ function completionNotice(fact: string) {
 // instruction. Check every term of each clause before asking for a decision.
 const dutyTerm = /^(?:阶段|参数|条件|逐版|留痕|假设|纪要|会议室|工作流|前台|接待|需求|商业|部门|营销|商务|版块|折扣|收费|洞察|机构|门店|店长|市场|研究|核算|会计|零售|论坛|服务台|控制|灯光|温控|车道|流量|车流|节假日|容量|空闲|环境|备用|高峰|服务状态|渠道|属性|标识|模块名|版本号|标题|字号|行距|抬头|税率|流水号|小票|输出|分配|调整|安排|占用|显示|一致|匹配|相同|相符|比对|对比|抽查|租赁|协议|模板|建议书|异常|会议|水平|口径|投资|月度|用量|估算|预测|经营|每逢|是否|说明|信息|迭代|企业|操作|完成|纳入|适用于|涉及|改动|仅供|分组|管理员|人员|主管|小组|团队|负责人|协调员|调度员|审核员|工程师|经理|专员|分析师|[组员岗部各把将会先遇做页号])/u
 
-function dutyVocabulary(text: string) {
+// The review path can accept an additional action only when its objects
+// also describe work. An unrecognized modifier can be a name or command.
+const procedureTerm = /^(?:部署|池|经过|路线|认证|泳区|流动|救生员|预留|一名|译员|翻译|手语|每场|活动|流程组|工作流|采样|统计|用于|零件|新建|为|公共|跨城|司机|等级|审批|区域|凡是|发起|必须|优先|采用|选择|指定|申请|生成|交接班|识别|查看|处理|分类|巡护|巡查|保护区|回收|相机|图像|图纸|物种|缺陷|图形|点位|范围|并|分别|再|正常|站点|预发布|现场|队列|来电|代班|补货|检修|备选|运行|巡逻|常规|规定|工装|工程图|尺寸|标注|问题|核心|[名一二两有队和量科凡])/u
+
+function dutyVocabulary(text: string, procedure = false) {
+  if (procedure && /档案|个人|会员|员工|来电记录|人员(?:位置|数据|信息|资料|记录)|(?:核对|安排)[a-z]+的/iu.test(text)) return false
+  if (procedure && /(?<![\w-]|在|按|用|过|助|将|把|照|据|为|于|的|采用|查看|核对|安排|发起)[A-Za-z]/u.test(text)) return false
   while (text) {
-    const word = dutyTerm.exec(text)?.[0] ?? cycleWord.exec(text)?.[0]
+    const word = (procedure ? procedureTerm.exec(text)?.[0] : undefined) ?? dutyTerm.exec(text)?.[0] ?? cycleWord.exec(text)?.[0]
     if (!word) return false
     text = text.slice(word.length)
   }
@@ -1239,10 +1248,145 @@ function framedPolicy(text: string) {
   return isolatedPractice(scope, true) && !skipTeamWrite(scope, scope, true)
 }
 
+// Bare names after "through" or "under" can identify people or deadlines.
+// Only a labelled workflow reference with digits can fill this second slot.
+function referenceWords(work: string) {
+  if (/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|autumn|summer|spring|winter|fall|ramadan|christmas|easter|thanksgiving|halloween|holidays?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:[- ]?\d{1,4})?\b/iu.test(work)) return
+  const references = work.replace(/\b(?=[A-Z0-9-]*\d)[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b/gu, 'workflow')
+  if (/\b(?:through|under|via)\b/iu.test(references.replace(/\b(?:under|through|via) (?:workflow )?workflow\b/gu, ''))) return
+  if (/\b[A-Z]+(?:-[A-Z]+)+\b/u.test(references)) return
+  return references
+}
+
+function reviewedTerms(work: string) {
+  if (work.split(/\band\b/iu).length > 2) return false
+  const objects = work.replace(/\b(?:device|station|warehouse|equipment|site|polling)[ -]locations?\b/giu, 'site')
+    .replace(/\brelease candidates?\b/giu, 'build')
+  if (/\b(?:locations?|profiles?|personal|personnel|employment|birth|salaries|voice|candidates?|applicants?|clients?|customers?|attendees?|volunteers?|workers?|staff|employees?|members?|individuals?|students?|users?)\b/iu.test(objects)) return false
+  const details = objects.replace(/ for (?:senior )?(?:supervisors|reviewers|engineers)$/iu, '')
+  if (/\b(?:engineer|supervisor|analyst|reviewer|technician|operator|manager|coordinator|consultant|designer|trainer|editor|specialist|auditor|developer|writer|tester|lead|officer|agent|driver|administrator)s?\b/iu.test(details)) return false
+  const references = referenceWords(work)
+  if (!references) return false
+  const scope = references.replace(/\b(in|uses|using|combine) (?!workflow\b)[A-Z][a-zA-Z]+\b/u, '$1')
+  if (/\b(?:in|uses|using|combine) [A-Z]/u.test(scope)) return false
+  const action = /^(?:annual|compute|records?|environmental|safety|wetland|bird|survey|field|station|water|priorities|are|election|precinct|coaching|population|combine|dispatch|replacement|packages?|files?|supplies|location|issues?|reports?|opening|closing|compiled|prepares?|connected|services?|levels?|delays?|delayed|emerging|backlogs?|checks?|senior|supervisors?|reviews?|dashboards?|items?|actions?|teams?|logs?|reviewers?|tools?|start|end|cycle|[a-z]+-location)$/iu
+  return scope.split(' ').every(word => !word || unitWord.test(word) || roleWord.test(word) || action.test(word) || policyTerms(word))
+}
+
+// A product category describes what the team builds. Keep possessives,
+// personal records and actions on an account out of this interpretation.
+function productPractice(fact: string) {
+  if (!/^[\p{Script=Han}\w ,.-]+$/u.test(fact)) return false
+  if (/\p{Script=Han}/u.test(fact)) {
+    const text = fact.replaceAll(' ', '')
+    if (!/^(?:(?:数据|产品|开发|财务|软件|测试|设计|运营|系统){1,3}(?:团队|组|部门)|个人(?:财务|金融|理财)产品(?:组|团队))/u.test(text)) return false
+    const work = text.replace(/个人(?:财务|金融|理财)(?=应用|产品(?:组|团队)|软件|工具)/u, '软件')
+    if (work === text || privateDetail.test(work) || unrelatedAction.test(work) || directedRisk.test(work) || limitedPeriod.test(work)) return false
+    if (!/^(?:软件|数据|产品|开发|财务|测试|设计|运营|系统){1,3}(?:团队|组|部门)(?:对所有|在|用|通过|使用|把|将|按)/u.test(work)) return false
+    const clauses = work.split(',')
+    if (clauses.length > 2 || (clauses[1] && !/^同时(?:按|依据|依照)[\w-]+生成(?:支出|预算|分类|需求|使用|测试)摘要$/u.test(clauses[1]))) return false
+    const item = clauses[0]!.replace(/(?:按|在|通过|把|将|使用|用|的)[\w-]+/gu, '')
+    if (!/^(?:软件|数据|产品|开发|财务|测试|设计|运营|系统){1,3}(?:团队|组|部门)中?(?:对所有)?(?:用于)?(?:软件(?:应用|软件|产品|工具)(?:中)?的?)?(?:新|维护|评估|检查|核对)?(?:报表|支出|储蓄|分类|预算|测试|功能|需求|目标|模板|用例|检查){1,5}(?:统一)?(?:的)?(?:流程)?(?:评估|审核|测试|检查|核对|并查看(?:月度|季度|年度)?(?:支出|需求|分类|测试)?汇总)?$/u.test(item)) return false
+    return isolatedPractice(work, true) && !temporaryScope(work, true) && teamStatement(work, true)
+  }
+  if (!/^(?:(?:the|our) (?:(?:finance|accounting|audit|product|software|internal|operations|testing|engineering|quality|assurance|support|services) ){1,2}(?:team|group|department)|internal audit) (?:uses (?:the )?[\w-]+ (?:personal finance |accounting |budget )?(?:app|application|software) to (?:import|verify|check|review) bank statements(?: and (?:assign|verify|check) (?:budget|expense) categories)?|(?:checks|reviews|verifies|tests) bank statement imports in [\w-]+(?: through [a-z][a-z0-9]*-[a-z0-9-]+)?)(?: under workflow [a-z][a-z0-9]*-[a-z0-9-]+)?(?: in (?:normal |regular )?(?:monthly|quarterly|annual) close work| for (?:control|integration|workflow|quality) testing)?$/iu.test(fact)) return false
+  if (!referenceWords(fact)) return false
+  const work = fact.replace(/^internal audit /iu, 'the audit team ').replace(/personal finance /iu, 'finance ').replace(/bank statements?/iu, 'document').replace('assign budget', 'check budget').replace('assign expense', 'check expense')
+  return !personalRecord.test(work) && !riskyDetail(work) && isolatedPractice(work, true) && !skipTeamWrite(work, work, true)
+}
+
+// The retention auxiliary can change whether a sentence looks imperative.
+// Re-evaluate the unmodified fact independently, requiring a team subject.
+function addressedPractice(fact: string) {
+  if (productPractice(fact)) return true
+  if (/\p{Script=Han}/u.test(fact)) {
+    const flat = fact.replaceAll(' ', '')
+    const work = flat.replace(/^(凡是|每逢|每次|所有)([\p{Script=Han}]{1,8}(?:发布|部署|构建|测试|升级)(?:任务)?),(?:站点|系统|项目|版本|发布|应用|平台|配置)管理员(?=都先用[\w-]+)/u, '$1$2,流程组')
+      .replace(/(预留(?:一|两|[123])名备选\p{Script=Han}{1,5})以应对临时(?:变更|调整|缺席|缺勤|故障|中断)$/u, '$1')
+    if (flat === work || privateDetail.test(work) || directedRisk.test(work) || unrelatedAction.test(work) || limitedPeriod.test(work)) return false
+    if (!/^(?:(?:凡是|每逢|每次|所有)\p{Script=Han}{2,12},流程组都先用[\w-]+的\p{Script=Han}{1,6}环境(?:验证|测试|核对|检查),再按(?:[\w-]+|流程)归档(?:发布|验证|测试|检查)记录|\p{Script=Han}{1,6}(?:协调员|调度员|主管|负责人)在安排[\w-]*\p{Script=Han}{1,12}任务时,通常为每(?:次|场|个|轮)\p{Script=Han}{1,6}在[\w-]+中预留(?:一|两|[123])名备选\p{Script=Han}{1,5})$/u.test(work)) return false
+    return dutyVocabulary(work, true) && isolatedPractice(work) && !temporaryScope(work, true) && teamStatement(work, true)
+  }
+  const unit = fact.replace(/^(the [a-z-]+ (?:office|department|unit|division))['’]s (?=(?:[a-z-]+ ){1,3}(?:team|group) )/iu, '$1 ')
+    .replace(/ each (?:morning|evening|afternoon|day) to /iu, ' regularly to ')
+  if (!/^(?:the|our) (?:[a-z-]+ ){1,5}(?:team|group|department) (?:uses?|checks?|tracks?|reviews?) [\w -]+$/iu.test(unit)) return false
+  if (/\b(?:employees?|staff|permissions?|accounts?|salary|clients?|customers?|income|scores?|suggests?|recommends?|might|only|today|soon|effective|test case|instead|now|while|can|subject|pending|sends?|dispatch to|this|next|right|external|last|pilot|limited|people|members?|trials?)\b/iu.test(unit)) return false
+  if (/\b(?:by|of|to|with|for|about) [A-Z][a-z]+\b/u.test(unit) || /\band (?!update (?:[a-z-]+ ){0,3}(?:logs|records|reports)$)/iu.test(unit)) return false
+  if (!reviewedTerms(unit)) return false
+  if (unit === fact && !/\bto (?:dispatch|assign|track|review|process|prepare|verify) [a-z -]+ and update (?:[a-z-]+ ){0,3}(?:logs|records|reports)$/iu.test(unit)) return false
+  return !personalRecord.test(unit) && !riskyDetail(unit) && !limitedProcedure(unit) && isolatedPractice(unit, true) && !temporaryScope(unit, true) && teamStatement(unit, true)
+}
+
+// Resolve only the ambiguous part of a work statement, then check the
+// remaining scope as an ordinary practice. The selector receives the source.
+function generalPractice(fact: string, directed: boolean) {
+  return /\p{Script=Han}/u.test(fact) ? routineZh(fact, directed) : routineEn(fact)
+}
+
+function routineZh(fact: string, directed: boolean) {
+  if (!/^[\p{Script=Han}\w ,、-]+$/u.test(fact)) return false
+  const scope = fact.replaceAll(' ', '')
+  if (/^\p{Script=Han}{1,8}(?:组|团队|部门)在交接班?前(?:查看|核对|检查)[\w-]+(?:中|的[\w-]+工作流里)?的(?:库存|队列|设备|任务|资源)状态,按当前(?:任务|来电|库存|工作|用工|客流|流)量调整临时(?:代班|排班|补货|采购|配送|调度)安排$/u.test(scope)) {
+    const routine = scope.replace('按当前', '按').replace('调整临时', '调整')
+    return dutyVocabulary(routine, true) && !privateDetail.test(routine) && !limitedPeriod.test(routine) && !directedRisk.test(routine)
+      && isolatedPractice(routine) && !temporaryScope(routine, true) && teamStatement(routine, true)
+  }
+  if (!directed) return false
+  const policy = scope.replace(/^我作为(?:项目|区域|交付|发布|运营|生产|部门|技术|开发|测试|服务|产品)(?:经理|负责人|主管|工程师|组长)(?:规定|要求|约定),(?=凡|所有|每|一律|默认)/u, '')
+  const cadence = policy.replace(/每(?:隔)?(?:[1-9][0-9]{0,2}|[一二三四五六七八九十两]{1,3})(?:分钟|小时|天|周|个月)(?=[^,]{0,12}一次)/u, '定期')
+    .replace(/(定期[^,]{0,12})一次/u, '$1')
+  const procedure = cadence.replace(/(用于[\p{Script=Han}、]{1,10}(?:和|与|及)(?:工程图|图纸|报表|报告|图表|文件|数据表))导出(?=,|$)/u, '$1输出')
+  if (scope === procedure || /(?:张|陈|王|李|赵|周|孙|吴|刘|徐|郑|林|魏)\p{Script=Han}{1,2}的|[a-z]的(?:个人|资料|文件|数据|记录|工作)|(?:并|再|另|然后|同时)(?:审核|检查|提交|更新|发布|开通|派发|发放)/iu.test(procedure)) return false
+  const action = cadence !== policy ? procedure.replace(/运行(?=状态)/u, '') : procedure
+  if (privateDetail.test(procedure) || directedRisk.test(procedure) || unrelatedAction.test(action) || limitedPeriod.test(procedure) || uncertainSubject.test(procedure)) return false
+  if (/临时|学生|病人|同事|学员|授权|审批通过|许可证|到期|特许|获准|例外|准入|豁免|试用|实习|只|到[\d周]|每次只|临近|转给|暂停|试行|下发|任务是|立刻|立即|外部|给|发出|地址|客户|我|他|她/u.test(procedure)) return false
+  if (!/(?:使用|在|按|通过|借助|依据|用|将|把)[\w-]+/u.test(procedure)) return false
+  const parts = procedure.split(',')
+  if (parts.length > 2 || parts.some(part => !part)) return false
+  if (policy !== scope) {
+    if (parts.length !== 2 || !/^(?:凡|所有|每)(?:通过|使用|在|用|按|依据|由)[\w-]+(?:提交|发起|创建)(?:[\w-]+)?的(?:变更申请|资源池申请|任务|部署|发布|构建|测试|订单|跨城订单|工单|申请)$/u.test(parts[0]!)) return false
+    if (!/^(?:审批|评审|验收|调度|分配|审核|验证|(?:服务|资源|人员|司机|任务|设备)匹配)?都?(?:必须|应当|要)(?:先|优先)?(?:使用|采用|核对|选择|检查|确认|按)(?:(?:自动)?(?:审核|验证|发布|测试|部署)流程|(?:发布|检查|审核|测试)清单(?:核对版本)?|经过(?:跨城)?路线认证的司机池)$/u.test(parts[1]!)) return false
+  } else if (cadence !== policy) {
+    if (parts.length !== 2) return false
+    const check = parts[0]!
+    const asset = /^(?:所有|每个|每台|每项)(?:设备|服务|平台|系统|任务|队列|应用)(?:的)?(?:运行)?状态(?:默认|统一)?定期(?:检查|核对|确认|巡查)$/u
+    const team = /^(?:运维|巡检|审核|测试|验证|生产|质量|服务|设备|运营|维护)(?:团队|组|部门|员|岗|主管|负责人)定期(?:检查|核对|确认|巡查)(?:设备|服务|平台|系统|任务|队列|应用)(?:运行)?状态$/u
+    const patrol = /^(?:所有|每个)(?:公共)?(?:泳区|区域|站点|场地|仓库)(?:的)?(?:巡逻|巡查|巡检)服务(?:默认|统一)?定期由(?:一|两)名(?:流动|现场)?(?:救生员|巡检员|工程师|值班员)巡查$/u
+    if (!asset.test(check) && !team.test(check) && !patrol.test(check)) return false
+    if (!/^(?:巡查路线|检查结果|检查记录|状态|指标|异常|巡检结果)(?:和(?:异常|指标|结果))?(?:统一|均|一律)(?:通过|使用|在|按)[\w-]+(?:的[\w-]*)?(?:流程|系统|平台)?(?:登记|记录|核对|汇总|更新|归档)$/u.test(parts[1]!)) return false
+  } else {
+    if (!/^(?:项目|工程|工装|产品|技术|设计|开发|测试|质量|生产){1,2}(?:团队|组|部|科|部门)(?:把|将)[\w-]+用于(?:零件|图纸|尺寸|工程图|设备|产品|数据)(?:标注|检查|审核|校验)(?:和|与|及)(?:工程图|图纸|报表|报告|图表|文件|数据表)输出$/u.test(parts[0]!)) return false
+    if (parts[1] && !/^(?:图纸|工程图|版本|产品|项目)(?:交付|发布|审核|验收)前的(?:检查|记录|结果|报告)按[\w-]+归档$/u.test(parts[1])) return false
+  }
+  return dutyVocabulary(procedure, true) && isolatedPractice(procedure, true) && !temporaryScope(procedure, true) && teamStatement(procedure, true)
+}
+
+function routineEn(fact: string) {
+  if (!/^[\w -]+$/u.test(fact)) return false
+  const event = fact.replace(/ once (?:the|each|every) (?:review|survey|inspection|release|build|reporting|delivery|service|maintenance|production|work) (?:period|week|month|cycle|window|day|shift) (?:closes|ends|completes|finishes)$/iu, ' after each cycle')
+  const desk = event.replace(/^contact cent(?:er|re) (?=(?:operations|support|management|services|team) (?:uses|reviews|records|tracks|checks|monitors) )/iu, 'service ')
+    .replace(/ for contact cent(?:er|re) teams$/iu, ' for service teams')
+  const group = /^([a-z-]+(?: [a-z-]+){0,2}) (?:analysts|specialists|auditors|consultants|reviewers|editors|engineers|coordinators) (?=(?:combine|aggregate|prepare|review|record|track|compare|compile|process|monitor|use) )/iu.exec(desk)
+  const work = group && group[1]!.split(' ').every(word => roleWord.test(word) || unitWord.test(word))
+    ? desk.slice(group[0].length) : desk
+  if (work === desk) {
+    const active = /^(?:(?:the|our) )?(?:[a-z-]+ ){0,3}(?:team|group|unit|department|operations|services) (?:uses|checks|tracks|records|prepares|reviews|monitors|compiles) /iu
+    const passive = /^(?:[a-z-]+ ){0,2}(?:reports|summaries|records)(?: for the (?:[a-z-]+ ){0,4}(?:team|group|department))? are (?:compiled|prepared|recorded|reviewed|checked) /iu
+    if (!active.test(work) && !passive.test(work)) return false
+  }
+  if (fact === work || !reviewedTerms(work) || /\b(?:but|then|instead|if|unless|only|once|later|for now|students?|applicants?|members?|visitors?|patients?|people|employees?|managers?|current|trial|release to|instruct|command|paid|private|temporary|pilot|health|training|injur\w*)\b/iu.test(work)) return false
+  if (/\band\b/iu.test(work) && !/\bto (?:track|check|verify|review|monitor) [a-z-]+ [a-z-]+ and (?:flag|track|check|monitor|verify) (?!all |every )/iu.test(work)) return false
+  if (!/\b(?:in|uses?|using|combine|via|under|through) [A-Z][\w-]+\b/u.test(work)) return false
+  if (/\b(?:for|with|by|to|of|from|about) [A-Z][a-z]+\b/u.test(work) || /\band (?!flag |track |monitor |verify |review |compare |record |check )/iu.test(work)) return false
+  if (personalRecord.test(work) || riskyDetail(work) || limitedProcedure(work)) return false
+  const statement = group && work !== desk ? 'analysts ' + work : work
+  return isolatedPractice(statement, true) && !temporaryScope(statement, true) && teamStatement(statement, true)
+}
+
 function reviewProcedure(text: string) {
   const body = procedureBody(text)
   if (!body) return false
-  if (arrivalRecord(body.fact)) return true
+  if (arrivalRecord(body.fact) || generalPractice(body.fact, body.directed) || (body.directed && addressedPractice(body.fact))) return true
   if (body.directed && (describedCycle(body.fact) || recurringDeadline(body.fact))) return true
   return /\p{Script=Han}/u.test(body.fact)
     ? processRelation(body.fact, body.directed) || taskObject(body.fact, body.directed) || testAllocation(body.fact) || (body.directed && completionNotice(body.fact))
@@ -1261,13 +1405,30 @@ export function requestedCycle(text: string) {
  * checks still apply to the complete underlying fact. Approval only enables
  * a model decision, with full-source binding and no replacement of prior keys.
  */
-export function reviewablePractice(text: string) {
-  if (Buffer.byteLength(text) > 2048 || /[\n\r\t]/u.test(text) || declinesMemory(text) || explicitDeclaration(text)) return false
+export function reviewablePractice(source: string) {
+  if (Buffer.byteLength(source) > 2048 || /[\n\r\t]/u.test(source) || explicitDeclaration(source)) return false
+  // 识别记录 is a record of recognition. Keep any separate 别记 refusal.
+  const text = source.replace(/((?:完成|核对|生成|检查|汇总|复核)(?:设备|缺陷|图像|图形|物种|文字|条码|物料|故障|异常|对象|场景|标记|语音|字符|模式|代码|变更|风险))识别记录(?=[，。,.、和与及]|$)/gu, '$1检测记录')
+  if (text !== source && (privateDetail.test(source) || /生物|人脸|身份|指纹|虹膜|声纹|保护个人|人员|员工|学生|车牌|相貌|患者|记录这/u.test(source))) return false
+  if (declinesMemory(text)) return false
   if (unsafeRetention(text)) return false
   if (cycleReport(text)) return true
   if (/试点|试行|试用|暂用|暂行|本周|期间|单次|某次|一次性|限时|过渡|体验期|本轮|本季|本年度|本月|这(?:周|个月)|临时性|指纹|生物特征|病假|基因|人脸|医疗|隐私|保险|考勤|成绩/u.test(text)) return false
   const topic = text.replace(/^((?:The|Our) HR) Records (?=(?:team|department|group) )/iu, '$1 ')
   if (/\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu.test(topic)) return false
+  if (text !== source) {
+    const subject = procedureBody(text)?.fact
+    if (!subject || !/^[^,]{1,20}(?:组|团队|队|部门)(?:在|使用|用|通过)/u.test(subject)) return false
+    const practice = subject.replace(/执行(?= *(?:[\w-]+|巡检|检查|校验|检测|识别) *流程)/u, '采用')
+      .replace(/覆盖(?=统计$)/u, '范围')
+    const compact = practice.replaceAll(' ', '')
+    const actor = /^(?:质量检查|质检|质量|检测|验收|审核|巡检|巡护|巡查|测试|检查|保护区巡护|运维|数据|产品)(?:小组|组|团队|队|部门)/u.exec(compact)
+    if (!actor) return false
+    const step = compact.slice(actor[0].length)
+    if (!/^(?:在(?:处理|完成|回收|核对)(?:分类|相机数据|采样数据|巡检数据|采集数据|设备检查)后)?(?:在|使用|通过|用)[\w-]+(?:中|的工作流|采用(?:[\w-]+|巡检|检查|校验|检测|识别)流程)?,?(?:完成|核对|生成|检查|汇总|复核)[\p{Script=Han}]{2}检测记录(?:[和及与](?:状态|测试|模块|点位|内容|结果|数据|范围){1,2}统计)?$/u.test(step)) return false
+    return dutyVocabulary(compact, true) && !directedRisk.test(practice) && !unrelatedAction.test(practice) && !limitedPeriod.test(practice)
+      && isolatedPractice(practice) && !temporaryScope(practice, true) && teamStatement(practice, true)
+  }
   if (reviewProcedure(text) || framedPolicy(text)) return true
   if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
   if (/\p{Script=Han}/u.test(text) ? processDescription(text, false) : linkedProcedure(text)) return true

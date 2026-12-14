@@ -21,13 +21,14 @@ import { v26 } from '../v26/requests.ts'
 import { v27 } from '../v27/requests.ts'
 import { v28 } from '../v28/requests.ts'
 import { v29 } from '../v29/requests.ts'
+import { v30 } from '../v30/requests.ts'
 import { assertStudySeeds } from './io.ts'
 import { requests, panel, shardCount } from './auto.ts'
 
 const [root, seed, study = 'v9', mode] = process.argv.slice(2)
 const pairedDomains = new Map([
   ['intent', { ordinary: confirmation, direct: followup }],
-  ['semantic', semantic], ['v14', v14], ['v15', v15], ['v16', v16], ['v17', v17], ['v18', v18], ['v19', v19], ['v20', v20], ['v21', v21], ['v22', v22], ['v23', v23], ['v24', v24], ['v25', v25], ['v26', v26], ['v27', v27], ['v28', v28], ['v29', v29],
+  ['semantic', semantic], ['v14', v14], ['v15', v15], ['v16', v16], ['v17', v17], ['v18', v18], ['v19', v19], ['v20', v20], ['v21', v21], ['v22', v22], ['v23', v23], ['v24', v24], ['v25', v25], ['v26', v26], ['v27', v27], ['v28', v28], ['v29', v29], ['v30', v30],
 ]).get(study)
 const paired = pairedDomains !== undefined
 const sectors = study === 'v10' ? [
