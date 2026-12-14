@@ -51,4 +51,4 @@ node research/multihop.ts "$LOCO" eval
 node research/scale.ts
 ```
 
-[评测方法](../research/README.zh-CN.md)列出 V3 至 V7 的脚本和数据来源，最新对照见 [V8](../research/v8/README.md)。计分脚本读取本地实测记录，在线重跑会消耗模型额度。输入文件、凭据和逐题记录均保存在仓库外。
+[评测方法](../research/README.zh-CN.md)列出 V3 至 V8 的脚本和数据来源，最新对照见 [V9](../research/v9/README.md)。计分脚本读取本地实测记录，在线重跑会消耗模型额度。输入文件、凭据和逐题记录均保存在仓库外。

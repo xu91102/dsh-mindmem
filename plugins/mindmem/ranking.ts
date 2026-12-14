@@ -29,20 +29,24 @@ function scores<T extends RecordText>(entries: T[], tokens: Set<string>[]) {
       else postings.set(word, [i])
     }
   }
-  function direct(query: Set<string>, vector: number[] | undefined) {
-    const hits = new Float64Array(entries.length)
+  function direct(query: Set<string>, vector: number[] | undefined, limit: number) {
+    const hits = new Map<number, number>()
     let total = 0
     for (const word of query) {
       const rows = postings.get(word) ?? []
       const weight = Math.log((entries.length + 1) / (rows.length + 0.5))
       total += weight
-      for (const i of rows) hits[i] = hits[i]! + weight
+      for (const i of rows) hits.set(i, (hits.get(i) ?? 0) + weight)
     }
-    return entries.map((item, i) => {
-      const overlap = total ? hits[i]! / total : 0
+    const score = (item: T, i: number) => {
+      const overlap = total ? (hits.get(i) ?? 0) / total : 0
       const cosine = vector && item.vector ? item.vector.reduce((sum, n, j) => sum + n * vector[j]!, 0) : 0
       return { item, i, overlap, score: cosine + (1 - cosine) * overlap }
-    }).sort((a, b) => b.score - a.score)
+    }
+    // Every vector can score. Lexical misses tie at zero, so only the first limit can fill a shortlist.
+    if (vector || entries.length <= limit) return entries.map(score).sort((a, b) => b.score - a.score)
+    for (let i = 0; i < limit; ++i) if (!hits.has(i)) hits.set(i, 0)
+    return Array.from(hits.keys(), i => score(entries[i]!, i)).sort((a, b) => b.score - a.score || a.i - b.i)
   }
   return { direct, postings }
 }
@@ -55,7 +59,7 @@ function scores<T extends RecordText>(entries: T[], tokens: Set<string>[]) {
 export function prepareSearch<T extends RecordText>(entries: T[]) {
   const { direct } = scores(entries, entries.map(item => words(item.key + ' ' + item.cue)))
   return (task: string, vector: number[] | undefined, limit: number) =>
-    direct(words(task), vector).slice(0, limit).map(row => row.item)
+    direct(words(task), vector, limit).slice(0, limit).map(row => row.item)
 }
 
 /**
@@ -87,27 +91,33 @@ export function prepareLinked<T extends Episode>(
     const query = terms(task, stemmer)
     const content = new Set([...query].filter(term => !functionWords.has(term)))
     if (!content.size && selection === 'matches') return []
-    const ranked = direct(content.size ? content : query, vector)
+    const ranked = direct(content.size ? content : query, vector, limit)
     const take = () => ranked.filter(row => selection === 'pool' || row.score > 0).slice(0, limit).map(row => row.item)
     if (stage === 'direct') return take()
-    const support = new Float64Array(entries.length)
+    const support = new Map<number, number>()
+    const promote = (i: number, amount: number) => support.set(i, Math.max(support.get(i) ?? 0, amount))
     for (const { i, overlap, score } of ranked.slice(0, limit)) {
       const strength = Math.min(overlap, score)
       if (strength <= 0) continue
-      for (const j of neighbors[i]!) support[j] = Math.max(support[j]!, strength)
+      for (const j of neighbors[i]!) promote(j, strength)
       for (const term of tokens[i]!) {
         if (query.has(term) || functionWords.has(term) || term.length < 2 || !/\p{L}/u.test(term)) continue
         const linked = postings.get(term)!
         // A pair receives full support. Discount larger groups and ignore common terms.
         if (linked.length < 2 || linked.length > Math.max(2, Math.sqrt(entries.length))) continue
         for (const j of linked) {
-          if (j !== i) support[j] = Math.max(support[j]!, strength * 2 / linked.length)
+          if (j !== i) promote(j, strength * 2 / linked.length)
         }
       }
     }
     for (const row of ranked) {
-      const linked = support[row.i]!
+      const linked = support.get(row.i) ?? 0
+      support.delete(row.i)
       if (linked > 0 && linked > row.score) row.score = (row.score + linked) / 2
+    }
+    // Linked lexical misses outside the initial prefix follow all direct hits in original order.
+    for (const i of [...support.keys()].sort((a, b) => a - b)) {
+      ranked.push({ item: entries[i]!, i, overlap: 0, score: support.get(i)! / 2 })
     }
     ranked.sort((a, b) => b.score - a.score)
     return take()

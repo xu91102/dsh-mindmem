@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadPanel } from './v7/panel.ts'
+import { loadAuto } from './v9/auto.ts'
 import { scopedPanel } from './v8/panel.ts'
 import { openGateway, type Cost } from './live-gateway.ts'
 
@@ -34,14 +35,14 @@ export function start(arm: 'mindmem' | 'mem0' | 'statements' | 'team') {
   assert(process.env.MINDMEM_AUTO_LIVE === 'yes' && process.env.MINDMEM_RUN_DIR)
   const dir = resolve(process.env.MINDMEM_RUN_DIR)
   const panel = process.env.MINDMEM_AUTO_PANEL
-  assert(panel === 'fresh' || panel === 'v7' || panel === 'v8', 'Choose MINDMEM_AUTO_PANEL=fresh, v7 or v8')
+  assert(panel === 'fresh' || panel === 'v7' || panel === 'v8' || panel === 'v9', 'Choose MINDMEM_AUTO_PANEL=fresh, v7, v8 or v9')
   const turns: readonly (readonly [string, string, string, string?])[] =
-    panel === 'v8' ? scopedPanel : panel === 'v7' ? loadPanel(dir) : fresh
+    panel === 'v9' ? loadAuto(dir) : panel === 'v8' ? scopedPanel : panel === 'v7' ? loadPanel(dir) : fresh
   const base = join(dir, 'auto-' + arm)
   assert(!existsSync(base + '.jsonl'))
   const gateway = openGateway(base + '.sqlite', 115)
   function record([group, id, text, code]: typeof turns[number], stored: string[], costs: Cost[]) {
-    const inputSHA256 = panel === 'v7' ? createHash('sha256').update(text).digest('hex') : undefined
+    const inputSHA256 = panel === 'v7' || panel === 'v9' ? createHash('sha256').update(text).digest('hex') : undefined
     const matched = stored.some(text => text.toLowerCase().includes(id))
     const scoped = code && stored.some(text => text.toLowerCase().includes(id) && text.toUpperCase().includes(code))
     appendFileSync(base + '.jsonl', JSON.stringify({ arm, id, group, inputSHA256, records: stored.length, matched, scoped, costs }) + '\n',

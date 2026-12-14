@@ -44,6 +44,8 @@ export interface Config {
   evidenceCandidates?: number
   /** Answer standalone questions about verbatim project notes without model preselection. */
   localEvidence?: boolean
+  /** Follow named handoffs and adjust the number of whole records for a standalone question. */
+  adaptiveEvidence?: boolean
   /** Optional local Qwen3 cross-encoder for a shortlist of up to three times the candidate limit. */
   rerankPort?: number
   /** New same-scope observations needed to trigger consolidation. */
@@ -86,6 +88,7 @@ export const Config: z<Config> = z.object({
   teamStatements: z.boolean(),
   evidenceCandidates: z.number(),
   localEvidence: z.boolean(),
+  adaptiveEvidence: z.boolean(),
   rerankPort: z.number(),
   consolidateEvery: z.number().required(),
   consolidationWindow: z.number().required(),
@@ -265,7 +268,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (!config.role.trim()) throw new HarnessError('mindmem: invalid role', 'MINDMEM_INVALID_CONFIG')
   for (const [key, value] of Object.entries(config)) {
     if (key === 'modelDirectory' || key === 'role') continue
-    if (key === 'compactSemantic' || key === 'projectStatements' || key === 'teamStatements' || key === 'localEvidence') {
+    if (key === 'compactSemantic' || key === 'projectStatements' || key === 'teamStatements' || key === 'localEvidence' || key === 'adaptiveEvidence') {
       if (typeof value !== 'boolean') throw new HarnessError('mindmem: invalid ' + key, 'MINDMEM_INVALID_CONFIG')
       continue
     }
@@ -276,6 +279,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }
   if (config.teamStatements && !config.projectStatements) {
     throw new HarnessError('mindmem: teamStatements requires projectStatements', 'MINDMEM_INVALID_CONFIG')
+  }
+  if (config.adaptiveEvidence && !config.localEvidence) {
+    throw new HarnessError('mindmem: adaptiveEvidence requires localEvidence', 'MINDMEM_INVALID_CONFIG')
   }
   if (config.localEvidence && (!config.semanticPort || config.compactSemantic || config.evidenceCandidates || config.rerankPort)) {
     throw new HarnessError('mindmem: localEvidence requires semanticPort alone', 'MINDMEM_INVALID_CONFIG')
@@ -432,7 +438,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const query = [task, ...context].join('\n')
       const semantic = config.semanticPort && verifiedEntries.length
         ? await (localQuestion
-          ? localEvidencePool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes, timer.signal)
+          ? localEvidencePool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes, timer.signal, config.adaptiveEvidence)
           : semanticPool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes,
             timer.signal, config.rerankPort, config.compactSemantic, reviewWidth)).catch(() => {
           ctx.logger.warn('mindmem: local embedding failed, using built-in retrieval')

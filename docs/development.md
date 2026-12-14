@@ -47,4 +47,4 @@ node research/multihop.ts "$LOCO" eval
 node research/scale.ts
 ```
 
-[Evaluation methods](../research/README.md) cover the V3–V7 experiments and [V8](../research/v8/README.md) covers the latest comparison. Each scorecard reads your local results. Live reruns consume quota. Keep inputs, credentials and per-question logs outside the repository.
+[Evaluation methods](../research/README.md) cover the V3–V8 experiments and [V9](../research/v9/README.md) covers the latest comparison. Each scorecard reads your local results. Live reruns consume quota. Keep inputs, credentials and per-question logs outside the repository.

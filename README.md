@@ -6,7 +6,7 @@
 
 MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Save a build command, a review convention or a lesson from a previous incident. In a fresh session, DSH can look up the original message, apply the rule to the current task and show you where it came from.
 
-[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Results and reproduction](research/v8/README.md) · [MIT](LICENSE)
+[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Results and reproduction](research/v9/README.md) · [MIT](LICENSE)
 
 | Client | How recall works | Get started |
 |---|---|---|
@@ -16,6 +16,8 @@ MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/
 | Cursor | Load recent notes at session start and search older notes on demand. | [Install the local plugin](plugins/mindmem/README.md) |
 
 The three additional clients share ranking code and use separate local databases. They never read DSH sessions. The examples, benchmarks and settings below cover DSH and its research tools.
+
+**V9 holdout** · On 500 questions, MindMem and Mem0 OSS reached 98.45% and 97.94% mean source recall, with 434 and 399 correct answers. MindMem used 16.38% fewer WorkBuddy DS V4.1 tokens for selection and answering. [Panel results, 300 extractions, a simulated year and a million records](research/v9/README.md).
 
 **V8 holdout** · On all 70 eligible knowledge updates, both engines retrieved every labeled turn. MindMem answered 55 correctly against 51 for Mem0 OSS and used 9.46% fewer WorkBuddy DS V4.1 tokens for selection and answering. The [separate synthetic reference chains](research/v8/README.md) cost MindMem 0.54 more tokens per question.
 
@@ -192,7 +194,8 @@ See the [example patch](src/mindmem.patch.yml).
 | `semanticPort` / `rerankPort` | Omitted by default. Enable [local Qwen3 services](research/v3/README.md) explicitly. Reranking requires embeddings. Only configure trusted loopback listeners. They receive tasks, recent context and verified candidate quotes. |
 | `compactSemantic` | Off by default. Set to `true` with `semanticPort`. Embed each distinct quote once and use neighboring scores within a session. Protect the strongest quarter of the shortlist, then apply a bounded length penalty. Returned quotes stay intact. Long evidence can fall outside the shortlist. See [holdout results and trade-offs](research/v5/README.md). |
 | `localEvidence` | Optional. Requires `semanticPort` with `compactSemantic`, `evidenceCandidates` and `rerankPort` off. Locally select verbatim project quotes for standalone read-only questions ending in a question mark. Rare alphanumeric references can connect up to three levels of records in at most half the shortlist. Extra unrelated quotes may reach the answer model. Embedding errors and oversized input fall back to the usual selection path. |
-| `teamStatements` | Optional. Requires `projectStatements`. Consider English and Chinese team practices, department workflows and recurring requirements and filter additional short-term exceptions. More messages may reach the model and log. False writes remain possible. Without a durability marker, this path cannot overwrite a key. |
+| `adaptiveEvidence` | Optional, off by default. Requires `localEvidence`. Follow named references in `Subject: text` notes. Keep up to 6 ordinary, 10 temporal or 18 named or revision-related records, within the existing candidate and context caps. Names may be inferred from the leading notes. Shared names can produce unrelated matches and shorter lists can omit evidence. |
+| `teamStatements` | Optional. Requires `projectStatements`. Consider English and Chinese team practices, occupational roles, coordinated workflows and recurring requirements and filter additional short-term exceptions. More messages may reach the model and log. False writes remain possible. Without a durability marker, this path cannot overwrite a key. |
 | `evidenceCandidates` | Optional. Add one logged call to the same model for read-only turns within the existing timeout. Requires `compactSemantic`, a value above `maxCandidates` and no `rerankPort`. V6 tested 112 to select 20. Visible rows and byte limits apply. More verified quotes can reach the provider and session log. |
 | `projectStatements` | Optional. Set to `true` to consider standalone English or Chinese first-person project facts. This additional path cannot replace existing keys without a durability marker. With no available memory and no prior context, eligible writes use a shorter extraction prompt. Successful completion and exact quote checks still apply. |
 | `directReadLimit` | The bundled patch enables local selection for up to six verified project quotes. Omit this field to use the selector on eligible reads. |

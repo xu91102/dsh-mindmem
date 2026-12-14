@@ -208,3 +208,33 @@ it('caps traversals, ignores hubs and keeps the leading semantic records when th
   expect(linkedEvidence('ABC-25', rows, 6)).toEqual([...rows.slice(6, 9), ...rows.slice(0, 3)])
   expect(linkedEvidence('ABC-25', rows, 1)).toEqual(rows.slice(0, 1))
 })
+
+it('keeps named handoffs in a compact local read, without following partial names or changing ordinary reads', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const rows = [...Array.from({ length: 22 }, (_, i) => 'Briar Creek: shipment ' + i),
+    'Briar: routing is handled by Meadow Hall.', 'Meadow Hall: handoffs go to the south office.']
+    .map((quote, i) => ({ quote, session: String(i) }))
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({ data: input.map((s, index) => ({ index, embedding: s.startsWith('Meadow') ? [0, 1] : [1, 0] })) })
+  })
+  try {
+    const ask = (adaptive: boolean) => localEvidencePool(48626, rows, 'Which office handles Briar?', 20, 8192, AbortSignal.timeout(2000), adaptive)
+    const selected = await ask(true)
+    expect(selected).toContain(rows.at(-1))
+    expect(selected).toContain(rows.at(-2))
+    expect(selected!.length).toBeLessThan(20)
+    expect((await ask(false))!.length).toBe(20)
+  } finally { post.mockRestore() }
+})
+
+it('keeps evidence for a historical change and the first description of linked subjects', async () => {
+  const { adaptiveRead } = await import('../src/adaptive.ts')
+  const rows = Array.from({ length: 22 }, (_, i) => ({ quote: 'Memo ' + i }))
+  expect(adaptiveRead('Where was the lab originally and where is it now?', rows, 20)).toContain(rows[16])
+  expect(adaptiveRead('最初和现在的实验室在哪里？', rows, 10)).toHaveLength(10)
+  const intro = { quote: 'Stone Orchard: An inspection service in Bristol.' }
+  const notes = [{ quote: 'Parcels: inspected by Stone Orchard.' },
+    ...rows.map(r => ({ quote: 'Stone Orchard: ' + r.quote })), intro]
+  expect(adaptiveRead('Where does Parcels get inspected?', notes, 6, [intro, ...notes.slice(0, -1)])).toContain(intro)
+})
