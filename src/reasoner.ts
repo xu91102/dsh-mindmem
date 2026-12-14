@@ -5,6 +5,7 @@ import { BlockAssembler, createUserMessage, HarnessError, type ContextFormed, ty
 import type { Session } from '@deepseek-ai/dsh-session'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { z } from 'zod'
+import { requestsRetention } from './declaration.ts'
 import type { Config } from './index.ts'
 import { dimension, group, project, type Slot } from './slots.ts'
 import { directText, sensitive, factSchema, keySchema, type MindMemEntry } from './state.ts'
@@ -162,7 +163,9 @@ export async function reason(
   const { mayWrite, whole } = writing
   if (config.projectStatements && mayWrite && !slots.length && !pool.length && !context.length) {
     const prompt = whole ? (config.workflowStatements ? workflowExtract : teamExtract) : extract
-    const result = await request(ctx, session, route, prompt, JSON.stringify({ task }), config, signal)
+    const directed = whole && config.workflowStatements && requestsRetention(task)
+    const policy = directed ? prompt + '\nClassify the underlying practice even when stated as a reason for remembering.' : prompt
+    const result = await request(ctx, session, route, policy, JSON.stringify({ task }), config, signal)
     if (result === undefined) return
     if (whole) {
       const { remember } = z.strictObject({ remember: teamDecision.optional() }).parse(result)

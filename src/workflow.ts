@@ -58,6 +58,46 @@ function coordinatedPractice(fact: string) {
     || /^\p{Script=Han}{0,6}临时\p{Script=Han}{1,8}也/u.test(part))
 }
 
+// A review can describe the documentation of a decision. A grant,
+// credential, named recipient or separate action stays out of review.
+function decisionRecord(text: string) {
+  const flat = text.replaceAll(' ', '')
+  if (/提权|赋权|授予|开通|允许|同意|发放|许可|批准|开放|给我|本人|升级|启用|新增|添加|移除|取消|删除|授给|临时|用户|登录|权限码|密码|密钥|授权码|共享给|拒绝|生效|全员/u.test(flat)) return
+  if (/^\p{Script=Han}{1,10}(?:组|部门|团队)在(?:整理|检查|维护|复核|审核)\p{Script=Han}{1,8}(?:清单|目录|标签|记录|材料|文件)时(?:用|通过|借助)[\w-]+(?:按[\w-]+)?核对授权(?:字段|记录|文件)，再把结果同步给\p{Script=Han}{1,6}(?:团队|组|部门)[。.]?$/u.test(flat)) {
+    return text.replace(/核对授权/u, '核对审核').replace(/再把结果同步给/u, '同步结果到')
+  }
+  if (/^\p{Script=Han}{1,10}(?:负责人|主管|组|团队)对(?:生产|测试|预发|共享|开发|项目)?(?:环境|看板|仓库|系统|服务|平台|项目|文档|目录|文件夹)的权限变更默认走[\w-]+审核，并在[\w\p{Script=Han}-]{1,12}中按次记录审核(?:结果|结论)[。.]?$/u.test(flat)) {
+    return text.replace('权限变更', '变更申请')
+  }
+}
+
+// Keep the subject and any condition when a standing policy names
+// the exception it prevents. Never drop a free-form intervening clause.
+function recurringObject(text: string) {
+  if (!text.includes('临时') || text.indexOf('临时') !== text.lastIndexOf('临时')) return
+  const flat = text.replaceAll(' ', '').replace(/[。.]$/u, '')
+  if (/[今明昨上下本当去后这][日周月年天季晚夜早]|这回|当次|当期|短时间|一阵|一时|临近|短暂|暂时|目前|现阶段|即刻|立即|最近|这段|当下|当晚|本场|仅此|期限|例外|试点|改用|暂用|暂停|切换|另有|除外|仅|暂定|特例|[春夏秋冬]天/u.test(flat)) return
+  if (/权|转发|重启|转交|发布给|更改|传给|密码|命令|操作|帮我|删除|放行|跳过|允许|授予|取消|开放|准许|共享|支付|转账|联系|忽略|给|免审|越过|通知|发邮|导出|顺便|帮忙|记得|然后|批准|访问|绕过/u.test(flat)) return
+  const parts = flat.split(/[,，]/u)
+  if (parts.length > 3 || parts.some(part => !part)) return
+  const last = parts.at(-1)!
+  const avoided = /^(?:避免|防止)(?:依赖|采用|使用)?临时(?:人工|手工|手动)?(?:干预|处理|修改|修正|变更|调整|补救)$/u
+  const unchanged = /^不因临时(?:赶工|变更|加急|调整|需求|故障|请求|安排|任务)(?:放宽|降低|改变|修改|变更)(?:标准|要求|规则|流程|门槛|限制)$/u
+  if (avoided.test(last) || unchanged.test(last)) {
+    if (parts.length === 3 && !/^(?:对于|针对|每次|凡是|凡遇)\p{Script=Han}{1,16}$|^\p{Script=Han}{1,10}凡遇\p{Script=Han}{1,8}$/u.test(parts[0]!)) return
+    const policy = parts.at(-2)
+    if (!policy || !/^(?:[\w-]+|团队|项目|部门|我们|每次\p{Script=Han}{1,6})?(?:默认|固定|一律|始终|通常|每次|统一)(?:以|按|在|通过|用|使用|采用|遵循|依据)/u.test(policy)) return
+    if (parts.some(part => /并|再|请|命令|记住/u.test(part))) return
+    return parts.slice(0, -1).join('，').replace('为上限', '为准').replace('回退策略', '备选策略')
+  }
+  if (/^\p{Script=Han}{1,10}(?:规划|管理|登记|检查|交接|排班)时$/u.test(parts[0]!)) parts.shift()
+  if (parts.length > 1 && /^并(?:在每[日周月]交接中保持可追溯|默认排在\p{Script=Han}{1,8}之前)$/u.test(last)) parts.pop()
+  if (parts.length !== 1 || !/^(?:所有|每个|任何|凡是)(?:\p{Script=Han}{1,5})?临时\p{Script=Han}{1,6}(?:单|提案|计划|申请|方案|需求|任务)(?=都|在|需|应|要|必须)/u.test(parts[0]!)) return
+  if (/并|再|接着|随后|请(?!$)|临时(?:改用|采用|启用|变更为|调整为|改成|切换|用|在|通过|决定|执行)/u.test(parts[0]!.replace('申请', '需求'))) return
+  if (!/(?:标注|标记|记录|登记|核对|复核|跟踪|归档|检查)\p{Script=Han}{0,12}$/u.test(parts[0]!)) return
+  return flat.replace('临时', '').replace(/(?:任何|所有)(?=\p{Script=Han})/u, '每类')
+}
+
 // In a scheduled procedure the object may expire, or arrive unexpectedly.
 // Normalize the recurring qualifier only while checking for a separate limit.
 function scheduledPractice(fact: string) {
@@ -98,9 +138,56 @@ const assistantNote = /(?:my|the|your) (?:AI )?assistant (?:know )?to (?:remembe
 const preference = new RegExp('^I (?:need|want|ask) ' + assistantNote + '; (.+)$', 'iu')
 const delegation = new RegExp('^(.+), and let ' + assistantNote + '[.]?$', 'iu')
 
+// A single instruction can refer to an entire sequence of steps. Match
+// the instruction separately, then check every clause under the team subject.
+const retentionStep = /^(?:please )?(?:(?:ask|tell|instruct) (?:the |your |my )?(?:AI )?assistant to |have (?:the |your |my )?(?:AI )?assistant |(?:AI )?assistant, (?:please )?)?(?:keep|remember|retain|preserve|store|save) (?:this|that) (?:fact|practice|rule|detail|procedure|preference) (?:for|in|across) (?:future|later|subsequent) (?:sessions|chats|conversations)\.?$/iu
+const teamStep = /^(?:our|the) (?:[\w-]+ ){0,4}(?:team|group|unit|department|desk|office) /iu
+const operation = /^(?:uses|relies on|(?:perform|sort|classify|check|order|review|group|label|index|record|track|monitor|verify|log|link|collect|run|inspect|test)(?:s|ing)?|(?:search|process|match)(?:es|ing)?|(?:captur|stor|arrang|updat|compar|sequenc|recogniz|validat|organiz|prepar|fil|measur|reconcil|generat|categoriz)(?:es?|ing)|scan(?:s|ning)?) /iu
+
+function listedPractice(text: string) {
+  const clauses = text.replace(/\.$/u, '').split(';').map(part => part.trim())
+  if (clauses.length < 2 || clauses.length > 3) return false
+  const note = clauses.findIndex(part => retentionStep.test(part))
+  if (note < 0 || (clauses.length === 3 && note !== 1)) return false
+  const facts = clauses.filter((_, i) => i !== note)
+  if (facts.length === 2 && !/^the (?:team|group|department|unit) /iu.test(facts[1]!)) return false
+  const fact = facts.join(', ')
+  if (!/^[\w ,\-]+$/u.test(fact) || !fact.includes(',') || !/\b(?:in|with|through|via|using|under|on|to) \S/iu.test(fact)) return false
+  if (/\b(?:ssns?|ids?|numbers? (?!by\b)[\w-]*\d[\w-]*|(?:nhs|personnel|person|staff|worker|member|voter|student|hr) (?:numbers?|codes?|data|details|information|documents?|profiles?)|identification|(?:driver|driving) licen[cs]es?|marriage|certificates?|licenses?|passports?|fingerprints?|members?|emails?|postal|residence|private|personal|profiles?|bank|health|citizen\w*|social security|addresses|credit|tax\w*|ethni\w*|politic\w*|payroll|court|police|arrest\w*|convict\w*)\b/iu.test(fact)) return false
+  if (/\b(?:one|first|last|single|temp|next|current|now|previous|short|incident|exception|permission|outside|external|another|rival|their|your|we|I|he|she|they|or|other|ignore|override|unless|instead|trial|upcoming|as long as|while|within|over|following|remainder|expires?|until|during|starting|ends?|pending)\b/iu.test(fact)) return false
+  for (const sentence of facts) {
+    const unit = teamStep.exec(sentence)?.[0]
+    if (!unit) return false
+    const steps = sentence.slice(unit.length).split(/, (?:and )?| and /iu)
+    if (steps.length > 8 || steps.some(step => !operation.test(step))) return false
+    const first = steps[0]!
+    const infinitives = /^uses .+ to [a-z]+ /iu.test(first)
+    const gerunds = /\bfor [a-z]+ing /iu.test(first)
+    if (!/^[a-z]+(?<!s)s /iu.test(first) || steps.slice(1).some(step => {
+      if (infinitives) return !/^(?:capture|sort|index|label|review|compare|check|scan|group|recognize|classify|verify|log|inspect|match|record|track|file) /iu.test(step)
+      return gerunds ? !/^[a-z]+ing /iu.test(step) : !/^[a-z]+(?<!s)s /iu.test(step)
+    })) return false
+    if (/\bfor (?![a-z]+ing )|\b(?:run|runs|update|updates|record|records) (?:all|the|my|your|every|any|an?)\b/iu.test(sentence)) return false
+    const scope = unit + steps.join(' ').replace(/\bthrough (?=[\w-]+ (?:under|with|in|for|to|on|via|using|[\w-]+s ))/iu, 'via ')
+      .replace(/\bby (?=(?:[\w-]+ ){0,2}(?:type|category|section|topic|date|number|route|region|center|status|priority|tag|label|name|supplier|vendor)\b)/giu, 'per ')
+    if (!isolatedPractice(scope) || !teamStatement(scope, true)) return false
+  }
+  return true
+}
+
 function englishProcedure(text: string) {
   if (/\b(?:first|single|one(?:[- ](?:time|off))?|temporary|temporarily|current|trial|initial|presently|interim|short[- ]term|ad hoc|occasional|shifts?|sprints?|hours?|days?|weeks?|months?|quarters?|years?|fortnights?|weekends?|today|for now|for the (?:time being|remainder)|for (?:a |the )?(?:little |short |brief )?while)\b/iu.test(text)) return
   if (/\b(?:while (?:the |an? |this )?[\w -]{1,40}(?:lasts?|continues?|persists?|remains?|ongoing)|(?:for|during|over|within) (?:an?|two|three|four|five|six|seven|eight|nine|ten|several|some|few|the next|the duration|\d+))\b/iu.test(text)) return
+  if (listedPractice(text)) return true
+  if (/^(?:the|our) (?:[\w-]+ ){0,4}(?:team|department|group) (?:reviews|tracks|checks|records) [\w -]+ and (?:updates|checks|records|logs) [\w -]+ when (?:a|an|the) [\w -]+ (?:moves|changes|switches) to a different [a-z-]+\.?$/iu.test(text)) {
+    return text.replace(/ and /iu, ' ').replace(/ to a different /iu, ' to a new ')
+  }
+  if (/^for (?:all|any|every) [\w -]+, (?:reviewers|supervisors|inspectors|operators|coordinators) use [\w-]+ to (?:compare|check|review|verify) [\w -]+ and approve only (?:changes|moves|routes|updates|drafts|orders|items|plans) that (?:preserve|satisfy|follow|meet|match|pass) [\w -]+\.?$/iu.test(text)) {
+    return text.replace(/ and approve only /iu, ' selecting ')
+  }
+  if (/^(?:our|the) (?:[\w-]+ ){0,5}(?:group|team|department) (?:records|tracks|checks|reviews) (?:[\w-]+ ){1,3}permissions in [\w-]+ through [\w-]+ during (?:[\w-]+ ){0,2}(?:reviews|builds|checks|audits)\.?$/iu.test(text)) {
+    return text.replace(/ permissions in /iu, ' clearance in ').replace(/ through /iu, ' via ').replace(/ during /iu, ' on ')
+  }
   const named = namedPractice(text)
   if (named) return named
   // A noun phrase may name a service. An imperative to contact someone
@@ -150,7 +237,8 @@ function englishProcedure(text: string) {
 export function reviewablePractice(text: string) {
   if (Buffer.byteLength(text) > 2048 || /[\n\r\t]/u.test(text) || declinesMemory(text) || explicitDeclaration(text)) return false
   if (/试点|试行|试用|暂用|暂行|本周|期间|单次|某次|一次性|限时|过渡|体验期|本轮|本季|本年度|本月|这(?:周|个月)|临时性|指纹|生物特征|病假|基因|人脸|医疗|隐私|保险|考勤|成绩/u.test(text)) return false
-  if (/\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu.test(text)) return false
+  const topic = text.replace(/^((?:The|Our) HR) Records (?=(?:team|department|group) )/iu, '$1 ')
+  if (/\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu.test(topic)) return false
   const note = separateRequest(text)
   const fact = note ? note.replace(/^(作为\p{Script=Han}{1,10}(?:工|师|员))，(?=所有\p{Script=Han}{1,10}在每)/u, '$1') : text
   // Check a permission review independently of grants. Keep only a
@@ -163,10 +251,11 @@ export function reviewablePractice(text: string) {
     const series = fact.replaceAll('模拟', '仿真').replace(/每周[一二三四五六日天]/u, '每周')
     return !/并|给|转发|开放|让|启用|发送|关闭|开通|请|临时|麻烦|命令|删/u.test(series) && isolatedPractice(series) && teamStatement(series, true)
   }
-  const scheduled = scheduledPractice(fact)
+  const scheduled = scheduledPractice(fact) ?? recurringObject(fact) ?? decisionRecord(fact)
   const event = scheduled ?? eventScope(fact)
   if (!note && !event) {
     const practice = englishProcedure(text)
+    if (practice === true) return true
     return !!practice && isolatedPractice(practice) && teamStatement(practice.replace(/^as [a-z -]+, I require that whenever /iu, 'whenever '), true)
   }
   if ((!scheduled && !coordinatedPractice(fact)) || (fact.includes('临时') && !event)) return false

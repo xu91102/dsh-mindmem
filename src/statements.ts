@@ -443,6 +443,15 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
         || (/^(?:send|share|transfer|export|grant)$/iu.test(command[2]!) && /\b(?:to|with|into) \S+/iu.test(object))) return true
     }
   }
+  if (inferActor && !explicit && requestsRetention(original)) {
+    const fields = original.replace(/\b(?:mask|redact|scrub|anonymize) (?:national ids|tax ids|ssns|driver licen[cs]es|member ids)(?=[;,.]| (?:in|from) |$)/giu, '')
+    if (/\b(?:tax ids?|tax identification numbers?|fingerprint scans?|biometric identifiers?|employee profiles?|witness names?|member ids?|ssns?|national ids?|driver licen[cs]es?)\b/iu.test(fields)) return true
+    if (/, (?:and )?(?:run (?:a |the )?(?:cleanup script|script|command)|update all settings|uploading them to)\b/iu.test(original)) return true
+  }
+  // A comma can introduce a separate task. Conjoined infinitives may
+  // share the same subject and purpose.
+  if (inferActor && /\b(?:team|department|group|office|desk)\b/iu.test(original)
+    && /, (?:and )?(?:send|upload|email|forward|publish|export|delete|purge) (?:this|that|them|it|me|us|all|originals|the results)\b/iu.test(original)) return true
   // Do not treat financial data or a second action as part of a work list.
   if (inferActor && !explicit && (/\b(?:checks?|includes?|records?|tracks?|logs?|reviews?) (?:[\w-]+ ){0,2}(?:salaries|salary|wages|paychecks)\b/iu.test(original)
     || /\b(?:desk|team|group) enters .+\b(?:and deletes?|before (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/iu.test(original))) return true
