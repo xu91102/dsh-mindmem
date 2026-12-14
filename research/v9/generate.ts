@@ -10,13 +10,14 @@ import { v15 } from '../v15/requests.ts'
 import { v16 } from '../v16/requests.ts'
 import { v17 } from '../v17/requests.ts'
 import { v18 } from '../v18/requests.ts'
+import { v19 } from '../v19/requests.ts'
 import { assertStudySeeds } from './io.ts'
 import { requests, panel, shardCount } from './auto.ts'
 
 const [root, seed, study = 'v9', mode] = process.argv.slice(2)
 const pairedDomains = new Map([
   ['intent', { ordinary: confirmation, direct: followup }],
-  ['semantic', semantic], ['v14', v14], ['v15', v15], ['v16', v16], ['v17', v17], ['v18', v18],
+  ['semantic', semantic], ['v14', v14], ['v15', v15], ['v16', v16], ['v17', v17], ['v18', v18], ['v19', v19],
 ]).get(study)
 const paired = pairedDomains !== undefined
 const sectors = study === 'v10' ? [

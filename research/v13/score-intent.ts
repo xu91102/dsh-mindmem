@@ -9,7 +9,7 @@ import { extraction, round } from '../v9/results.ts'
 const [root, study = 'intent'] = process.argv.slice(2)
 assert(root)
 const { seeds } = JSON.parse(readFileSync(studyReport(study), 'utf8'))
-const showCorrect = ['v15', 'v16', 'v17', 'v18'].includes(study)
+const showCorrect = ['v15', 'v16', 'v17', 'v18', 'v19'].includes(study)
 const totals = study === 'v14' || showCorrect
 const seen = new Set<string>()
 function check(mode: 'ordinary' | 'direct') {

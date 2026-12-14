@@ -5,8 +5,6 @@ import { BlockAssembler, createUserMessage, HarnessError, type ContextFormed, ty
 import type { Session } from '@deepseek-ai/dsh-session'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { z } from 'zod'
-import { explicitDeclaration } from './declaration.ts'
-import { teamStatement } from './statements.ts'
 import type { Config } from './index.ts'
 import { dimension, group, project, type Slot } from './slots.ts'
 import { directText, sensitive, factSchema, keySchema, type MindMemEntry } from './state.ts'
@@ -150,7 +148,7 @@ export async function recent(session: Session, limit: number): Promise<string[]>
  * @param context - Earlier visible user turns.
  * @param slots - All active states across the 40 dimensions.
  * @param pool - Verified initial episodic candidates.
- * @param mayWrite - Include the write schema and all possible destination dimensions.
+ * @param writing - Enable proposals and require a complete source for a standalone team statement.
  * @param config - Request limits.
  * @param signal - Caller cancellation and plugin deadline.
  * @param needs - Predicted task types, used only as relevance hints.
@@ -158,12 +156,11 @@ export async function recent(session: Session, limit: number): Promise<string[]>
  */
 export async function reason(
   ctx: Context, session: Session, route: ModelSelection, task: string, context: string[],
-  slots: Slot[], pool: Evidence[], mayWrite: boolean, config: Config, signal: AbortSignal,
+  slots: Slot[], pool: Evidence[], writing: { mayWrite: boolean; whole: boolean }, config: Config, signal: AbortSignal,
   needs: string[] = [],
 ): Promise<Choice | undefined> {
+  const { mayWrite, whole } = writing
   if (config.projectStatements && mayWrite && !slots.length && !pool.length && !context.length) {
-    const whole = config.teamStatements && (teamStatement(task, config.workflowStatements)
-      || (config.workflowStatements && explicitDeclaration(task)?.needsDecision))
     const prompt = whole ? (config.workflowStatements ? workflowExtract : teamExtract) : extract
     const result = await request(ctx, session, route, prompt, JSON.stringify({ task }), config, signal)
     if (result === undefined) return

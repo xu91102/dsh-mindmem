@@ -190,6 +190,7 @@ function recurringObject(scope: string) {
 // Only change the scope check for coordinated objects. The selector sees the complete sentence.
 function temporaryItem(scope: string) {
   if (!scope.includes('临时') || scope.indexOf('临时') !== scope.lastIndexOf('临时')) return scope
+  if (/临时(?:执行|调整为|变更为)/u.test(scope)) return scope
   if (/[和与及、]临时(?:删除|重启|开启|关闭|暂停|终止|停止|执行|跳过|撤销)/u.test(scope)) return scope
   if (workObject(scope) || recurringObject(scope)) return scope.replace('临时', '')
   const limits = scope.replace(/每(?:场|次)\p{Script=Han}{1,6}结束后|恢复工作/gu, '')
@@ -322,10 +323,16 @@ const department = /^(?!please |an? |this |that )(?:[a-z-]+ ){0,4}(?:desk|operat
 function operationalClause(text: string) {
   if (!/^[\w-]+(?: [\w-]+)*\.?$/u.test(text) || independentLimit(text)) return false
   const clause = text.replace(/\band (?:logs|records|tracks|documents) (?:the )?(?:approval |review |audit )?(?:trail|status|results|steps|checks) (?:in|with|under|using) /iu, ' ')
-  if (restrictedAssignment(clause) || /\b(?:and|or|then|but|please|except|never|this|next|now|just|instead|today|tonight|tomorrow|once|afterwards|currently|through|until|expires?|before|after|by|duration|limited|during|only|deadline|temporary|permission|schedule|immediately)\b/iu.test(clause)) return false
   // Qualify the work object separately from the verb. A tool name, a
   // hyphenated ID or a named individual alone cannot establish a process.
   if (!/\b(?:tasks?|orders?|requests?|issues?|builds?|changes?|checks?|inspections?|submissions?|jobs?|reports?|workflows?|outages?|incidents?|delays?|releases?|repairs?|calibrations?|deliveries|tickets?|tests?|procedures?|templates?|deployments?|shipments?|reviews?)\b/iu.test(clause)) return false
+  return ordinaryWork(clause)
+}
+
+// Apply the same exclusion rules to a work clause even when the subject
+// or the object needs separate interpretation.
+function ordinaryWork(clause: string) {
+  if (restrictedAssignment(clause) || /\b(?:and|or|then|but|please|except|never|this|next|now|just|instead|today|tonight|tomorrow|once|afterwards|currently|through|until|expires?|before|after|by|duration|limited|during|only|deadline|temporary|permission|schedule|immediately)\b/iu.test(clause)) return false
   if (/\b(?:of|about|concerning|regarding|belonging to|on behalf of)\b/iu.test(clause)
     || /\b(?:for|from|to|by) [A-Z]|\b[A-Z][a-z]+ [A-Z][a-z]+\b/u.test(clause.replace(/^(?:The |Our )?(?:[\w-]+ ){1,6}?(?=[a-z]+s )/u, ''))) return false
   if (/\b(?:birth\w*|born|dob|hiv|diagnos\w*|health|patients?|medical|medications?|allerg\w*|personal|private|compensation|pay\w*|income|hourly|rates?|benefits?|bonus\w*|pensions?|tax\w*|credit|debit|cards?|accounts?|passport\w*|identit\w*|contacts?|phone\w*|e-?mail\w*|addresses|people|clients?|customers?|persons?|partners?|employees?|users?|residen\w*|individuals?|names?|secrets?|credentials?|passwords?)\b/iu.test(clause)) return false
@@ -424,6 +431,21 @@ function procedureSubject(text: string) {
 
 /** These exclusions also apply to explicit declarations and messages containing "always". */
 function excludedWorkflow(original: string, inferActor: boolean, explicit: boolean) {
+  // Check a command after the fact, without treating attributes of a
+  // process (such as its start time) as a separate instruction.
+  if (inferActor && explicit && /(?:sessions|chats|conversations); /iu.test(original)) {
+    for (const clause of original.split(', ').slice(1)) {
+      const command = /^(please )?(export|purge|run|clear|clean up|open|delete|remove|start|stop|restart|print|share|send|grant|transfer) (.+)$/iu.exec(clause)
+      if (!command) continue
+      const object = command[3]!
+      if (command[1] || /^(?:all|the|this|that|those|these|my|your|our|every|any|a|an)\b/iu.test(object)
+        || /\band (?:then )?(?:send|delete|purge|clear|restart|close|remove) (?:all|the|this|that|those|these|my|your|our|every|any|a|an|backups|files|messages|logs)\b/iu.test(object)
+        || (/^(?:send|share|transfer|export|grant)$/iu.test(command[2]!) && /\b(?:to|with|into) \S+/iu.test(object))) return true
+    }
+  }
+  // Do not treat financial data or a second action as part of a work list.
+  if (inferActor && !explicit && (/\b(?:checks?|includes?|records?|tracks?|logs?|reviews?) (?:[\w-]+ ){0,2}(?:salaries|salary|wages|paychecks)\b/iu.test(original)
+    || /\b(?:desk|team|group) enters .+\b(?:and deletes?|before (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/iu.test(original))) return true
   // Apply privacy and authority checks before considering any grammatical shortcuts.
   const contact = explicit && !/\d/u.test(original) ? original
     .replace(/(?:手机号(?:码)?|电话号码|身份证号)(?:脱敏|打码|掩码)(?:规则|要求|策略)/gu, '')
@@ -441,6 +463,18 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
     if (parts.length > 3 || parts.slice(1).some(part => !scheduledStep.test(part))) return true
     if (/(?:助手|助理|请(?![，,：:。.]|$)|麻烦(?![，,：:。.]|$)|帮我|替我|代我|无须|拒绝|禁止)/u.test(compact)
       || independentLimit(original) || limitedWindow.test(compact) || restrictedAssignment(fact) || restrictedProcedure(compact)) return true
+  }
+  // An expiry can qualify a record in a weekly process. Check for a
+  // separate limit or grant, and for actions appended to the request.
+  const futureNote = /(?:助手|助理).{0,22}记入(?:将来|以后|今后|未来|后续)的?(?:对话|会话|聊天)(?:[里中]|上下文|记忆中?)?/u.exec(compact)
+  if (inferActor && futureNote) {
+    const tail = compact.slice(futureNote.index + futureNote[0].length).replace(/[。.]$/u, '')
+    if (tail && !/^[，,：:。]/u.test(tail)) return true
+    // Match an imperative at a clause boundary. A fact after a leading
+    // request can describe a team checking restarts or upload records.
+    if (/(?:[，,：:。]|同时|然后|接着|顺便|还|并且?|再|麻烦|帮我|(?<!申)请)(?:你|您|助手)?(?:再|先|立刻)?(?:把[^，,。]{1,18}?)?(?:删|清空|转发|发给|上传|下载|执行|调用|运行|重启|重置|授权|授予|写入|打印|开启|关闭|共享|发送|转交|转账|赋权|分享|发邮件)/u.test(tail)) return true
+    if (/默认设置为每周.{1,40}过期/u.test(compact)
+      && /临时|本周|本月|本次|限时|试行|试用|试点|单次|期间|给|转账|编辑权|读取权|赋权|分享|授权|授予|(?:作为|并|再|帮我)删除/u.test(compact)) return true
   }
   const stated = compact.replace(delegatedStatement, '')
   if (stated !== compact) {
@@ -940,4 +974,19 @@ function describesWork(task: string) {
   const verb = /^[a-z]+/iu.exec(clause)?.[0]?.toLowerCase()
   if (!verb || (subject === role && verb.endsWith('s') && !verb.endsWith('ss'))) return false
   return workAction.test(verb) && /\b(?:in|into|with|to|through|via|using|under|on|against|for)\s+\S/iu.test(clause)
+}
+
+/** Require an independent workflow without an expiry, separate command, grant or personal observation. */
+export function isolatedPractice(text: string) {
+  const flat = text.replace(/\s+/gu, '')
+  if (!/\p{Script=Han}/u.test(text)) {
+    const single = text.replace(/, and (?=(?:record|document|reference|log|track) )/iu, ', ')
+      .replace(/\band (?=resource (?:dashboards?|metrics?|usage)\b)/iu, '')
+    return !independentLimit(text) && ordinaryWork(single)
+      && !/\b(?:till|ending|minutes?|moments?|occasions?|today|limited|period|duration|trials?|testing only|pilot|interim|short|brief|intervals?|administrator|rights?|privileges?|allow|revoke|email|print|grant|execute|command|copy|(?:read|write) access)\b/iu.test(text)
+  }
+  const routed = text.replace(/((?:系统|平台)默认把\p{Script=Han}{1,12}(?:申请|工单|任务))交给(?= *[\w-]+ *并按)/u, '$1转入')
+  return !limitedWindow.test(flat) && !independentLimit(text) && !restrictedAssignment(routed)
+    && !/现在|当天|昨日|当日|本日|这周|本月|本季|本班|[昨今明][天早晚]|下周|早上|上午|中午|下午|晚上|今晚|暂用|暂时|当次|过渡|替换|限时|改为|切换|例外|豁免|跳过|撤回|还原|切回|改回|生效|[周月季年]末|星期|礼拜|周[一二三四五六日天]|[0-9一二三四五六七八九十两]+[点号班日时月]|本[季度年]|下[月季年]|这[周班月天轮批项]|短期|当晚/u.test(flat)
+    && !/私人|私密|个人|账户|账号|身份|护照|出生|生日|地址|邮箱|卡号|税号|证件|健康|医|诊断|员工|用户|客户|银行|密钥|凭证|指令|拒绝|记忆|忘记|留存这|外部|第三方|管理员|授予|予以|许可|准许|登录|放行|发放|读写|可读|可写|访客|所有人|当班|当周|该班|批次内|周期内|时段内/u.test(flat)
 }

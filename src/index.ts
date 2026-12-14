@@ -14,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { project, revision } from './slots.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
+import { reviewablePractice } from './workflow.ts'
 import { explicitDeclaration } from './declaration.ts'
 import { calendarLayout } from './calendar.ts'
 import { refine } from './evidence.ts'
@@ -440,8 +441,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const temporary = temporaryScope(scope, config.workflowStatements, !!statement)
       const durable = (statement && !statement.needsDecision) || /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
         || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
-      const mayWrite = !skipWrite && !temporary && (!!statement || durable || (config.projectStatements === true
-        && (config.teamStatements ? teamStatement(task, config.workflowStatements) : projectStatement(task))))
+      const team = !!(config.teamStatements && !skipWrite && !temporary && teamStatement(task, config.workflowStatements))
+      const admitted = !skipWrite && !temporary && (!!statement || durable || (config.projectStatements === true
+        && (config.teamStatements ? team : projectStatement(task))))
+      const review = !admitted && !!config.workflowStatements && !statement && reviewablePractice(task)
+      const mayWrite = admitted || review
+      const whole = review || team || !!(config.workflowStatements && statement?.needsDecision)
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries: Evidence[] = []
       for (const entry of entries) {
@@ -491,7 +496,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const episodes = localQuestion && semantic ? pool.map(entry => entry.key) : local ? directRead(task, pool) : undefined
       const choice: Choice | undefined = episodes
         ? { slots: [], episodes }
-        : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, mayWrite, limits, timer.signal, plan.needs).catch(() => {
+        : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, { mayWrite, whole }, limits, timer.signal, plan.needs).catch(() => {
           ctx.logger.warn('mindmem: selector unavailable, discarding model proposals')
           return undefined
         })
@@ -500,7 +505,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       if (fact?.kind === 'lesson' && !fact.key.includes(':')) fact.key = 'lesson:' + fact.key
       let status = ''
       const previous = entries.find(item => item.key === fact?.key)
-      if (mayWrite && fact && (durable || !previous) && !fact.key.startsWith('global:') && task.includes(fact.quote)
+      if (mayWrite && fact && (!review || (!previous && fact.quote === task)) && (durable || !previous) && !fact.key.startsWith('global:') && task.includes(fact.quote)
         && !sensitive(JSON.stringify(fact))
         && Buffer.byteLength(JSON.stringify(fact)) <= config.maxContextBytes) {
         pending.set(session, { cwd, message, manual: false, route: modelSelection, fact, previous })
