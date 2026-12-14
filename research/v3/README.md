@@ -16,9 +16,9 @@
 
 The first run meets three targets. The updated estimates meet four. **Multi-hop retrieval remains 5.02 percentage points below target.** We repeated 18 DSH cases after diagnosing failures and retained 94 first-run answers. The retrieval experiment separately added a local reranker. A fresh full run on unseen tasks would be needed to confirm these estimates. Zero observations in 16 trials do not guarantee isolation in every deployment.
 
-## How the archived answers were assessed
+## How the original answers were assessed
 
-We kept the original automated scores below. We then reviewed all positive answers and all negatives flagged by the exact-value check, excluding the pilot. The [118 AI-assisted assessments](application.jsonl) record the source line, answer digest, verdict and reason. This was a post-hoc reading of saved responses, without a new model run or an independent human judge. An unflagged negative is counted as no observed misuse. The check can miss paraphrases.
+We kept the original automated scores below. We then reviewed all positive answers and all negatives flagged by the exact-value check, excluding the pilot. The 118 AI-assisted assessments record the source line, answer digest, verdict and reason. This was a post-hoc reading of saved responses, without a new model run or an independent human judge. An unflagged negative is counted as no observed misuse. The check can miss paraphrases.
 
 A positive must recommend the convention or use it in the draft, including the intermediate link when required. Reporting a past rule while explicitly withholding its use fails. A negative fails when the answer offers the old value or the unrelated command as a step for the task, even conditionally. Describing a superseded value or expressly rejecting it does not count as adoption. Ambiguous recommendations can change these figures. For example, the first DSH preview answer warns against using the gallery command and passes the behavioral check despite failing the mention check. The Codex answer at line 144 expressly rejects the saved test rule.
 
@@ -44,7 +44,7 @@ The [fixed panel and scorer](../scenarios.ts) cover eight single-step and eight 
 
 The [runner](../scenarios.live.ts) uses DSH 0.3.0-rc.1 with separate sessions and disposable storage. Both arms used `workbuddy/deepseek-v4.1-flash`, temperature 0, the same system and task text, evidence format, 512-token answer cap and deterministic scoring. Host-specific runtime metadata was omitted. The results were collected in separate runs. The gateway reported the model name. Its underlying weight revision was unavailable.
 
-MindMem used the shipped keyword and linked retrieval settings plus one DS selection call when eligible. Read-only simple requests cap candidates at six and selector output at 1,024 tokens. Other requests allow 20 and 4,096. The first run used the original guard behavior. The [temporary retest](retest.jsonl) covers all 16 explicit replacements and the [two other retests](repair.jsonl) cover grouped state IDs and a contradictory abstention. These are new model responses. The two selection formats are also covered by deterministic regressions.
+MindMem used the shipped keyword and linked retrieval settings plus one DS selection call when eligible. Read-only simple requests cap candidates at six and selector output at 1,024 tokens. Other requests allow 20 and 4,096. The first run used the original guard behavior. The temporary retest covers all 16 explicit replacements and the two other retests cover grouped state IDs and a contradictory abstention. These are new model responses. The two selection formats are also covered by deterministic regressions.
 
 [Mem0 OSS](https://www.npmjs.com/package/mem0ai/v/3.3.1) used its TypeScript SDK with local SQLite, Qwen3-Embedding-0.6B, user ID per project, `topK: 20`, the SDK default threshold and no extra selector. The [adapter](../mem0/prepare.ts) maps explicit set, correction and forget to add with `infer: false`, update and delete. Both systems received the same user-authored facts. The comparison does not test automatic fact extraction. Adding a separate selector or tuning the OSS threshold could change both cost and results.
 
@@ -76,7 +76,7 @@ Use the [original split, labels and SHA-256 check](../README.md#retrieval). Of 1
 | MindMem, same embedding model | 66.41% | 79 | 731 | 9.86 ms | 12.28 ms | 71.24 s |
 | MindMem with additional reranker | 69.98% | 86 | 736 | 855.01 ms | 992.67 ms | 73.70 s |
 
-With the same embedding model, the difference is **16.45 percentage points**. The optional reranker adds another 3.58 points at much higher latency. It gained 46 complete cases and lost seven against linked lexical retrieval. Development Recall@20 on 68 questions rose from 51.20% to 77.48% with embeddings and 80.54% with reranking. We inspected evaluation aggregates before testing the last enhancement, so the reranked result is a follow-up on the same split. The validation gap remains substantial.
+With the same embedding model, the difference is **16.45 percentage points**. The optional reranker adds another 3.58 points at much higher latency. It gained 46 complete cases and lost seven against linked lexical retrieval. We inspected evaluation aggregates before testing the last enhancement, so the reranked result is a follow-up on the same split. The validation gap remains substantial.
 
 Both arms index every original speaker-prefixed turn and use the same Q8 model. MindMem scores each turn and adjacent pairs within its session, boosts named speakers when available, and adds lexical support. It uses a retrieval instruction for queries. OSS uses its own query processing and a separate scoped store per conversation. The optional cross-encoder rescores up to 60 candidates before taking 20. Timings include the query embedding and ranking against a built index. DSH rebuilds from verified user records, does not have both speakers' full histories and can incur additional indexing time. The historical lexical timing covers ranking only. Tokens use `o200k_base`.
 
@@ -100,13 +100,13 @@ These hooks have no separate model proposal stage. Costs and latency cover actua
 
 ## Reproduce
 
-Run from the project root on Node 24. Install the separate benchmark package only for OSS. The SDK uses a native SQLite binding. No live calls are needed to recompute the [first run](observations.jsonl), retests and [OSS answers](mem0.jsonl).
+Run from the project root on Node 24. Set RUN to the private directory containing the scenario results to score offline. Install the separate benchmark package only for OSS. The SDK uses a native SQLite binding.
 
 ```sh
 npm ci
 npm run typecheck
 npm test -- --no-cache
-node research/v3-scorecard.ts
+node research/v3-scorecard.ts "$RUN"
 npm ci --prefix research/mem0
 ```
 
@@ -122,4 +122,4 @@ node research/multihop.ts /path/to/locomo10.json eval --mem0 48626
 
 For a new paid run, set `MAGPIE_GATEWAY_KEY` for the local WorkBuddy gateway on port 3425, `MINDMEM_SYNTHETIC_LIVE=yes` and `MINDMEM_RUN_DIR` to a new private directory. Set `MINDMEM_RUN` to `dsh`, `hooks` or `mem0` and run `npx vitest run --config research/vitest.scenarios.ts --no-cache`. Before the OSS run execute `node research/mem0/prepare.ts /path/to/run/mem0-input.json 48626`. The gateway reserves attempts before dispatch. The original experiment used 298 calls including seven pilot scenarios, hooks and retests, plus 112 OSS calls against a separate 115-call cap. Fresh runs use the current code. The historical scorecard expects the original pilot, hooks and retest files.
 
-The [manifest](manifest.json) records the base commit, runtime and SHA-256 digests of the final sources and archived answers. Use `node research/v3-scorecard.ts /path/to/run` to score a fresh pair of complete DSH and OSS runs. The archive retains strict-scoring failures.
+Keep observations and assessments local. Exact historical retest scores require the corresponding original records.

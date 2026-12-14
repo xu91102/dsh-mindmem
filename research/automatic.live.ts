@@ -17,13 +17,13 @@ import * as domains from '@deepseek-ai/dsh-storage-domain'
 import * as memory from '../src/index.ts'
 import { MockAdapter, textResponse } from '../tests/fixtures/mock-adapter.ts'
 import { model, type Cost } from './live-gateway.ts'
-import { start, turns } from './automatic.ts'
+import { start } from './automatic.ts'
 
 it('observes verified project quotes across sessions', async () => {
   const projectStatements = process.env.MINDMEM_PROJECT_STATEMENTS === 'yes'
   const teamStatements = process.env.MINDMEM_TEAM_STATEMENTS === 'yes'
   assert(!teamStatements || projectStatements)
-  const { gateway, record } = start(teamStatements ? 'team' : projectStatements ? 'statements' : 'mindmem')
+  const { gateway, record, turns } = start(teamStatements ? 'team' : projectStatements ? 'statements' : 'mindmem')
   const home = mkdtempSync(join(tmpdir(), 'mindmem-auto-'))
   try {
     for (const row of turns) {

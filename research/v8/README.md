@@ -44,17 +44,9 @@ Durable recall tied. Correct decisions sum scoped hits and temporary requests th
 
 [WorkBuddy topics and fixed templates](panel.ts) produce 108 messages from 36 types of work requests with new tools and codes. MindMem used both statement options, a scripted acknowledgement and a fresh session to list records. Mem0 used infer: true with SDK readback. Each case starts empty. Durable hits require the tool name. Scoped hits require both tool and workflow code in one memory. Any temporary write counts as a false positive. Post-run fixes narrowed exclusion rules and added explicit refusal handling. All 108 classification decisions to call or skip and all classifier inputs were unchanged. The report retains the first run. Full semantics and multi-turn corrections remain unmeasured.
 
-### 开发阶段 / Earlier extraction runs
+早期出题曾混淆一次性操作与长期事实。明确时效后，改动提示的重放仍有退步。开发题均未计入最终盲测。
 
-| 输入 / Inputs | MindMem 长期 / Durable | Mem0 长期 / Durable | MindMem 误存 / False writes | Mem0 误存 / False writes |
-|---|---:|---:|---:|---:|
-| 初始生成 / Initial generation | 26/72 | 66/72 | 0/36 | 36/36 |
-| 固定时效 / Controlled duration | 63/64 | 63/64 | 0/32 | 30/32 |
-| 调整提示后重放 / Prompt replay | 62/64 | 63/64 | 0/32 | 30/32 |
-
-首批按生成任务原标签统计，部分单次指令被标成了长期事实。未按结果改标签或剔除题目。第二批固定时效，发现漏记后调整了提示，复跑 MindMem 反而少命中一条。重放沿用第二批 Mem0 结果。上述数据均参与开发，和最后的新题分开。
-
-The first batch kept all requested labels even though the generator wrote some single actions as enduring facts. Explicit time scopes addressed that ambiguity in the second batch. A prompt change lost one durable hit on replay against the same Mem0 results. These panels informed development and are separate from the final unseen set.
+Early generated prompts blurred temporary and lasting scope. A replay after clarifying scope still regressed after a prompt change. The final holdout excludes these development panels.
 
 ## 复现 / Reproduction
 

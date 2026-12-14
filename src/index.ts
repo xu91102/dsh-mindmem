@@ -17,7 +17,7 @@ import { intent, optedOut } from '../plugins/mindmem/intent.ts'
 import { refine } from './evidence.ts'
 import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
-import { skipTeamWrite, teamStatement } from './statements.ts'
+import { declinesMemory, skipTeamWrite, teamStatement } from './statements.ts'
 import { localEvidencePool, semanticPool } from './semantic.ts'
 import { directText, fingerprint, keySchema, Projects, sensitive, spec, type MindMemEntry } from './state.ts'
 
@@ -186,32 +186,6 @@ function projectStatement(task: string) {
   if (/\b(?:and|but|please|not|no|forget|memory|save|store|retain|today|currently|temporarily|maybe|might|if|could|would)\b/iu.test(task)) return false
   return /^(?:our|my team)\s+(?:[\p{L}\p{N}_-]+\s+){0,5}(?:is|uses?|runs?|tracks?|maintains?|owns?|relies on)\s+\S/iu.test(task)
     || /^(?:我们?负责(?:维护|开发|管理)|我们(?:的)?[\p{L}\p{N}_-]{1,16}(?:叫|是|使用|采用|基于|由|部署在))\S/u.test(task.replaceAll(' ', ''))
-}
-
-/** Match the object and destination of a refusal. A project rule about storing files can itself be durable. */
-function declinesMemory(task: string) {
-  if (/不要记|别记|\b(?:do not|don't|don’t|never)\s+remember\b/iu.test(task)) return true
-  const reference = /^(?:(?:这|那|本|该|此|上述)(?:条|句|段|次|个)?(?:话|信息|内容|消息|对话|记忆|要求|偏好|事实|规则|指令)?|它)$/u
-  return task.split(/[，,。！？!?;；()（）\n]|\.(?=\s|$)/u).some(part => {
-    const clause = part.trim()
-    const en = /\b(?:do not|don't|don’t|never)\s+(?:save|store|retain|record|add|put|write|keep)\b(.*)$/iu.exec(clause)
-    if (en) {
-      const rawTarget = en[1]!
-      const directive = /^(?:please\s+)?$/iu.test(clause.slice(0, en.index).trimStart())
-      if (directive && /\b(?:in|into|to|as) (?:your |my |our |the )?(?:long[- ]term )?memor(?:y|ies)\b/iu.test(rawTarget)) return true
-      const target = rawTarget.replace(/\s+(?:in|into|to|as) (?:your |my |our |the )?(?:long[- ]term )?memor(?:y|ies)$/iu, '').trim()
-      return !target || /^(?:it|(?:this|that|these)(?: (?:one|information|message|conversation|request|fact|preference|sentence|statement|detail|instruction)s?)?)$/iu.test(target)
-    }
-    const zh = /(?:不要|请勿|禁止|别|无需)(?:再)?(.*)$/u.exec(clause.replaceAll(' ', ''))
-    if (!zh) return false
-    const rawTarget = zh[1]!
-    if (/(?:保存|存储|保留|记录|写入|存入|加入|存)(?:到|至|在|进)?(?:你的|我的|项目)?(?:长期|永久)?记忆/u.test(rawTarget)) return true
-    const target = rawTarget.replace(/(?:到|至|在|进)?(?:你的|我的|项目)?(?:长期|永久)?记忆(?:里|中)?$/u, '')
-    const verb = /^(?:记住|记录|存储|存入|写入|加入|存|保存|保留|记下)(.*)$/u.exec(target)
-    if (verb) return !verb[1] || reference.test(verb[1])
-    const object = /^(?:把|将)(.+?)(?:保存|保留|记录|记住|存储|写入|存入|加入|存)$/u.exec(target)
-    return !!object && reference.test(object[1]!)
-  })
 }
 
 const explicitDeclaration = /^(?:(?:请)?(?:长期|永久)?记住[，,:：\s]*|(?:please )?remember(?: that)?\s+)([^。！？\n]+?)(?:[。！？\n]|[.!?](?:\s|$)|$)/iu
@@ -431,12 +405,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         .replace(/^(?:(?:仅|只限)?(?:这次|本次)[，,\s]*|(?:this time(?: only)?|just this once|for this (?:request|turn) only)[,\s]+)/iu, '')
       const confirmOnly = tail && acknowledgements.some(pattern => pattern.test(tail))
       const scope = confirmOnly ? statement?.[1] ?? task : task
-      const transient = declinesMemory(task)
-        || (config.teamStatements === true && skipTeamWrite(scope))
-        || /仅这次|只限本次|只这一次|临时|(?:这次|本次)(?!开始|起)|\b(?:just this once|this time(?! (?:on|forward)\b)|for now|only today|just for this|for this (?:request|turn) only|only for this (?:request|turn))\b/iu.test(scope)
+      const skipWrite = config.teamStatements ? skipTeamWrite(task, scope) : declinesMemory(task)
+      const temporary = /仅这次|只限本次|只这一次|临时|(?:这次|本次)(?!开始|起)|\b(?:just this once|this time(?! (?:on|forward)\b)|for now|only today|just for this|for this (?:request|turn) only|only for this (?:request|turn))\b/iu.test(scope)
       const durable = /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
         || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
-      const mayWrite = !transient && (durable || (config.projectStatements === true
+      const mayWrite = !skipWrite && !temporary && (durable || (config.projectStatements === true
         && (config.teamStatements ? teamStatement(task) : projectStatement(task))))
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries: Evidence[] = []

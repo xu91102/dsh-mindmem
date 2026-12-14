@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { z } from 'zod'
-import { start, turns } from '../automatic.ts'
+import { start } from '../automatic.ts'
 import { model, type Cost } from '../live-gateway.ts'
 
 const port = Number(process.argv[2])
-const { gateway, record } = start('mem0')
+const { gateway, record, turns } = start('mem0')
 // OpenAI v4 captures fetch when the web shim is loaded. Restrict the override to that import.
 const transport = globalThis.fetch
 let generate: typeof fetch | undefined

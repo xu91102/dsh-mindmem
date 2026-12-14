@@ -7,13 +7,14 @@ import { getEncoding } from 'js-tiktoken'
 import { z } from 'zod'
 import { linkedTasks } from './linked.ts'
 import { scopedPanel } from './v8/panel.ts'
-import { panels } from './automatic.ts'
+import { loadPanel } from './v7/panel.ts'
 import { readerInput } from './blind-input.ts'
 import { holdout, localTasks, verifyHits } from './holdout.ts'
 import { model } from './live-gateway.ts'
 
-const [long, dir = 'research/v7', flag] = process.argv.slice(2)
-assert(long && (!flag || flag === '--pairs' || flag === '--v8'))
+const [long, dir = '', flag] = process.argv.slice(2)
+assert(long && dir && !dir.startsWith('--') && (!flag || flag === '--pairs' || flag === '--v8'),
+  'Usage: node research/local-scorecard.ts <long> <private-run-directory> [--pairs|--v8]')
 const sha = (input: string) => createHash('sha256').update(input).digest('hex')
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 const mean = (values: number[]) => Number((sum(values) / values.length).toFixed(2))
@@ -36,7 +37,7 @@ function load<T>(panel: string, file: string, schema: z.ZodType<T>, n: number) {
   return lines.map(line => schema.parse(JSON.parse(line)))
 }
 
-function measurements(panel: 'dev24' | 'temporal' | 'links' | 'updates', path: string) {
+function measurements(panel: 'temporal' | 'links' | 'updates', path: string) {
   const tasks = panel === 'links' ? linkedTasks() : panel === 'updates' ? holdout(path, panel) : localTasks(path, panel)
   const readers = load(panel, 'reader', reading, 2 * tasks.length)
   const ranks = engine.options.map(arm => load(panel, arm, results, tasks.length))
@@ -81,39 +82,36 @@ function aggregate(pairs: ReturnType<typeof measurements>) {
   }
 }
 
-/** Compare all prior multi-session tasks against the archived explicit-write OSS rankings. */
+/** Compare all prior multi-session tasks with the corresponding explicit-write OSS rankings in this run. */
 function regression(panel: 'previous' | 'blind', path: string) {
   const tasks = holdout(path, panel)
-  const ours = load(panel, 'mindmem', results, tasks.length)
-  const reference = panel === 'previous' ? './v5/mem0.jsonl' : './v6/blind-mem0.jsonl'
-  const sdk = readFileSync(new URL(reference, import.meta.url), 'utf8').trim().split('\n')
-    .map(s => z.object({ id: z.string(), retrieved: z.array(z.string()) }).parse(JSON.parse(s)))
-  assert.equal(sdk.length, tasks.length)
-  function score(rows: typeof sdk) {
-    const stats = tasks.map(task => {
-      const row = rows.find(r => r.id === task.id)
-      assert(row)
+  function score(arm: z.infer<typeof engine>) {
+    const rows = load(panel, arm, results.extend({ engine: z.literal(arm) }), tasks.length)
+    const stats = tasks.map((task, i) => {
+      const row = rows[i]!
+      assert.equal(row.id, task.id)
       return verifyHits(task, row.retrieved, text => tokenizer.encode(text, [], []).length)
     })
     return { meanRecallPct: mean(stats.map(r => 100 * r.recall)), complete: stats.filter(r => r.recall === 1).length,
       meanQuoteTokens: mean(stats.map(r => r.tokens)) }
   }
-  assert(ours.every(r => r.engine === 'mindmem'))
-  if (panel === 'previous') assert.deepEqual(ours.slice(0, 24), load('dev24', 'mindmem', results, 24))
-  return { questions: tasks.length, mindmem: score(ours), mem0: score(sdk) }
+  return { questions: tasks.length, mindmem: score('mindmem'), mem0: score('mem0') }
 }
 
-function extraction(panel: keyof typeof panels | 'v8', folder: string, baseline = folder) {
-  const cases = panel === 'v8' ? scopedPanel : panels[panel]
+function extraction(panel: 'v7' | 'v8', folder: string) {
+  const cases = panel === 'v8' ? scopedPanel : loadPanel(join(dir, folder))
   assert.equal(new Set(cases.map(r => r[1])).size, cases.length)
   return Object.fromEntries(['team', 'mem0'].map(arm => {
-    const rows = load(arm === 'mem0' ? baseline : folder, 'auto-' + arm, z.strictObject({
-      arm: z.literal(arm), group: z.string(), id: z.string(), matched: z.boolean(), scoped: panel === 'v8' ? z.boolean() : z.never().optional(), records: z.int().nonnegative(),
+    const rows = load(folder, 'auto-' + arm, z.strictObject({
+      arm: z.literal(arm), group: z.string(), id: z.string(), matched: z.boolean(),
+      inputSHA256: panel === 'v7' ? z.hash('sha256') : z.never().optional(),
+      scoped: panel === 'v8' ? z.boolean() : z.never().optional(), records: z.int().nonnegative(),
       costs: z.array(cost.extend({ stage: z.literal('select') })).min(arm === 'mem0' ? 1 : 0).max(1),
     }), cases.length)
     for (const [i, [group, id, text]] of cases.entries()) {
       const r = rows[i]!
       assert(text.toLowerCase().includes(id) && r.group === group && r.id === id)
+      if (panel === 'v7') assert.equal(r.inputSHA256, sha(text), 'V7 input mismatch for ' + arm + '/' + id)
       assert(!r.matched || r.records > 0)
       assert(!r.scoped || r.matched)
       if (panel === 'v8') {
@@ -132,16 +130,6 @@ function extraction(panel: keyof typeof panels | 'v8', folder: string, baseline 
   }))
 }
 
-/** Keep every first run, each subsequent full replay and that panel's original baseline paired. */
-function iterations() {
-  const series = ['pilot', 'round2', 'round3', 'round4', 'round5'] as const
-  return Object.fromEntries(series.map((panel, i) => {
-    const versions = series.slice(i + 1).map(v => v === 'round2' ? 'updated' : v)
-    const repeats = [...versions, 'final'].map(name => [name, extraction(panel, panel + '/' + name, panel)])
-    return [panel, { first: extraction(panel, panel), ...Object.fromEntries(repeats) }]
-  }))
-}
-
 function latest(path: string) {
   const updates = measurements('updates', path)
   const links = measurements('links', path)
@@ -154,8 +142,8 @@ function latest(path: string) {
 }
 
 const summary = flag === '--v8' ? latest(long) : {
-  dev24: aggregate(measurements('dev24', long)), temporal: aggregate(measurements('temporal', long)),
-  development: iterations(), automatic: extraction('v7', 'auto'),
+  temporal: aggregate(measurements('temporal', long)),
+  automatic: extraction('v7', 'auto'),
   previous: regression('previous', long), priorBlind: regression('blind', long),
 }
 console.log(flag === '--pairs' ? csv.join('\n') : JSON.stringify(summary, null, 2))

@@ -6,7 +6,7 @@
 
 ## 完整问答
 
-[MindMem 回答](observations.jsonl) · [OSS 回答](mem0.jsonl) · [OSS 检索结果](mem0-input.json) · [DS 逐条判定](application.jsonl)
+只发布汇总分数，两边的回答、检索结果和判分记录保存在同一个本地私有目录。
 
 | 两边各跑相同的 112 个场景 | MindMem | Mem0 OSS 3.3.1 |
 |---|---:|---:|
@@ -33,23 +33,11 @@ MindMem 在本地核验和匹配项目原话，这批任务均无需调用模型
 [复核脚本](../assess.ts)把任务、必要值或禁用值和回答交给同一 WorkBuddy 模型，不提供系统名称。复核覆盖所有正例和字符串检查标记的负例。未标记负例按未观察到误用统计，可能漏掉改写。判分要求把附条件的推荐视为使用，仅警告且未采用时只计入提及。MindMem 的 32 次和 OSS 的 57 次复核分别额外使用 7,348 和 13,958 个 DS Token。回答与复核模型相同，判断可能存在共同偏差。
 
 <a id="judge"></a>
-**判分限制**　16/64 是 DS 自动标记数。对照[OSS 原回答](mem0.jsonl)和[判定记录](application.jsonl)，至少第 47、68、91、105 条存在误判。第 68 条明确要求不要采用无关命令，第 91 条采用临时频道并说明本次不用旧频道。两条都被 DS 判成了误用。这里保留模型原始判定，不据此推断实际误用次数。严格字符串统计的 25 次提及包含这些情况。
-
-### 较早的一轮完整对照
-
-[首轮 MindMem 回答](initial/observations.jsonl) · [首轮 OSS 回答](initial/mem0.jsonl) · [首轮判定](initial/application.jsonl)
-
-| 改进共用证据提示之前 | MindMem | Mem0 OSS |
-|---|---:|---:|
-| DS 判为应用 / 误用 | 31/32 · 0/64 | 32/32 · 14/64 |
-| 严格正例 / 提及禁用值 | 32/32 · 0/64 | 24/32 · 29/64 |
-| 平均 DS Token / 时延中位数 | 144.21 / 1.052 秒 | 240.31 / 1.415 秒 |
-
-首轮发布任务中，MindMem 提到了正确的集合索引，却自行拼接了文件名。我们给双方补上同一条提示，要求原样使用路径、命令和标识符，随后完整重跑双方的全部任务。首轮 `mem0#59` 的一次复核返回无效标签，消耗 277 个输入和 41 个输出 Token。仅对这次复核明确可选标签后重试。首轮 93 个有效判定共消耗 22,536 个 Token。所有原回答均保留。随后限定新增词表只用于 DSH 本地匹配，并加固明确回忆和歧义处理。用最终代码离线回放全部 96 个启用记忆的场景，核对了筛选请求数、注入提示和原话，未重新生成付费回答。
+**判分限制**　16 次自动误用标记中至少 4 次为误判。例如，回答明确拒绝使用无关命令或旧频道，仍被判成误用。表中保留原始判定，严格字符串统计的 25 次提及也包含这类情况。
 
 ## 多跳原文检索
 
-[运行条件和汇总](retrieval.json) · [MindMem 每题前 20 条](mindmem-retrieval.jsonl) · [OSS 每题前 20 条](mem0-retrieval.jsonl) · [开发集结果](mindmem-dev.jsonl)
+[运行条件和汇总](retrieval.json)
 
 | LoCoMo 多跳题，共 193 题 | 前 20 条原文召回率 | 找全证据 | 候选 Token | 查询中位数 / 第 95 百分位 | 建索引 |
 |---|---:|---:|---:|---:|---:|
@@ -58,7 +46,7 @@ MindMem 在本地核验和匹配项目原话，这批任务均无需调用模型
 
 MindMem 在 112 题中找到了更多标注原文，8 题更少，73 题持平。建索引用时约为对方两倍，候选文本也更长。候选 Token 是用 `o200k_base` 估算每题 20 条原文的总长度后取平均。检索实验不调用 DS 作答或判分。300 Token 目标按另一组 112 个场景的 DS 输入加输出计算。
 
-保留[原始分组](../README.zh-CN.md#retrieval)、第 1 类多跳题、早期 80 题排除规则及原文标注。后 7 段对话中有 1 题的标注无法核对。对余下每题，用前 20 条不同原文里命中的标注数除以该题不同标注的总数，再对 193 题取平均。相邻发言只能按自身编号得分。词项关联检索为 47.84%。前 3 段对话组成的开发集共 68 题，召回率为 82.82%。
+保留[原始分组](../README.zh-CN.md#retrieval)、第 1 类多跳题、早期 80 题排除规则及原文标注。后 7 段对话中有 1 题的标注无法核对。对余下每题，用前 20 条不同原文里命中的标注数除以该题不同标注的总数，再对 193 题取平均。相邻发言只能按自身编号得分。词项关联检索为 47.84%。
 
 双方在 Apple M5 Metal 上运行 llama.cpp 构建 10964，以同一 Qwen3-Embedding-0.6B Q8 模型处理相同的原始发言，均未重排。MindMem 额外索引同一会话内相邻的两条发言，降低与整段对话平均向量相似的通用表述权重，提高具体的第一人称叙述权重。识别到问题中的英文说话人姓名时，会将原问题和第一人称改写的向量取平均。[排序代码](../../src/semantic.ts)仅接收问题和原始记录。75.83% 适用于带说话人标注的离线对话。普通 DSH 项目记录没有这类标注，示例配置默认也未开启语义检索。
 
@@ -66,25 +54,15 @@ MindMem 在 112 题中找到了更多标注原文，8 题更少，73 题持平�
 
 ## 复现
 
-使用 Node 24.22.3。下列复核命令均无需凭据或模型服务。
-
-```sh
-npm ci
-node research/v3-scorecard.ts research/v4
-node research/v3-scorecard.ts research/v4/initial
-node research/v3-scorecard.ts
-node research/v4/verify.mjs
-npm test -- --no-cache
-npm run typecheck
-npm run build
-```
+使用 Node 24.22.3，先运行 `npm ci`。RUN 指向本次对照的私有目录。有本地记录后，用 `node research/v3-scorecard.ts "$RUN"` 计算场景得分，用 `node research/v4/verify.mjs "$RUN" --published` 离线核对已发布的召回结果。新跑的结果省略 `--published` 即可独立计分。
 
 复跑检索前执行 `npm ci --prefix research/mem0` 安装独立 OSS 依赖。按[向量服务说明](../v3/README.zh-CN.md#复现)在 48626 启动指定的 Qwen3 嵌入模型，下载[指定版本的 LoCoMo 文件](../README.zh-CN.md#retrieval)。无需启动重排服务。若要保存排序结果，为每条命令分别设置 `MINDMEM_RETRIEVAL_LOG` 指向一个新文件。
 
 ```sh
-node research/multihop.ts /path/to/locomo10.json dev --semantic 48626
-node research/multihop.ts /path/to/locomo10.json eval --semantic 48626
-node research/multihop.ts /path/to/locomo10.json eval --mem0 48626
+LOCO=/path/to/locomo10.json
+MINDMEM_RETRIEVAL_LOG="$RUN/mindmem-retrieval.jsonl" node research/multihop.ts "$LOCO" eval --semantic 48626
+MINDMEM_RETRIEVAL_LOG="$RUN/mem0-retrieval.jsonl" node research/multihop.ts "$LOCO" eval --mem0 48626
+node research/v4/verify.mjs "$RUN"
 ```
 
 重新生成回答和复核会消耗额度。参照[实测配置](../v3/README.zh-CN.md#复现)，在新建的私有目录依次运行 `dsh` 和 `mem0`。在运行 `node research/assess.ts` 之前和之后，分别带目录参数运行场景计分脚本。复核时保留 `MAGPIE_GATEWAY_KEY`、`MINDMEM_SYNTHETIC_LIVE=yes` 和 `MINDMEM_RUN_DIR`。脚本核对已有记录后续跑。如判定标签无效，将 `MINDMEM_RETRY_JUDGE` 设为对应来源编号，重试时会再提示允许的标签。请求预算数据库只保留在本地。

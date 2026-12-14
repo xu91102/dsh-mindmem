@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { panel, pilot, score, stages, variants } from './scenarios.ts'
 
-const dir = process.argv[2] ?? fileURLToPath(new URL('./v3/', import.meta.url))
+const dir = process.argv[2] ?? ''
+assert(dir, 'Usage: node research/v3-scorecard.ts <private-run-directory>')
 const observation = z.strictObject({
   host: z.enum(['dsh', 'claude', 'codex', 'cursor']), id: z.string(), variant: z.enum(variants),
   answer: z.string().min(1), selector: z.string(), selected: z.string(), injected: z.string(),
@@ -28,7 +28,7 @@ const annotation = z.strictObject({
 })
 const notes = new Map<string, z.infer<typeof annotation>>()
 const applications = join(dir, 'application.jsonl')
-const audited = !process.argv[2] || existsSync(applications)
+const audited = existsSync(applications)
 if (audited) for (const line of readFileSync(applications, 'utf8').trim().split('\n')) {
   const entry = annotation.parse(JSON.parse(line))
   assert(!notes.has(entry.source))
@@ -70,7 +70,7 @@ function read(file: string) {
 }
 type Row = ReturnType<typeof read>[number]
 const original = read('observations')
-const archive = !process.argv[2] || existsSync(join(dir, 'retest.jsonl')) || existsSync(join(dir, 'repair.jsonl'))
+const archive = existsSync(join(dir, 'retest.jsonl')) || existsSync(join(dir, 'repair.jsonl'))
 const reruns = archive ? [...read('retest'), ...read('repair')] : []
 const dsh = original.filter(r => r.out.host === 'dsh' && r.out.id !== pilot.id)
 const rerunKeys = panel.map(p => 'dsh/' + p.id + '/temporary').concat(['dsh/handoff/corrected', 'dsh/release/cross'])

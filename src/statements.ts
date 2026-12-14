@@ -1,10 +1,34 @@
-/** Extra opt-in eligibility checks. A match permits classification, never a write by itself. */
+/** Match the object and destination of a refusal. A project rule about storing files can itself be durable. */
+export function declinesMemory(task: string) {
+  if (/不要记|别记|\b(?:do not|don't|don’t|never)\s+remember\b/iu.test(task)) return true
+  const reference = /^(?:(?:这|那|本|该|此|上述)(?:条|句|段|次|个)?(?:话|信息|内容|消息|对话|记忆|要求|偏好|事实|规则|指令)?|它)$/u
+  return task.split(/[，,。！？!?;；()（）\n]|\.(?=\s|$)/u).some(part => {
+    const clause = part.trim()
+    const en = /\b(?:do not|don't|don’t|never)\s+(?:save|store|retain|record|add|put|write|keep)\b(.*)$/iu.exec(clause)
+      ?? /\b(?:skip|avoid|refrain from)\s+(?:saving|storing|retaining|recording|remembering|keeping)\b(.*)$/iu.exec(clause)
+    if (en) {
+      const rawTarget = en[1]!
+      const directive = /^(?:please\s+)?$/iu.test(clause.slice(0, en.index).trimStart())
+      if (directive && /\b(?:in|into|to|as) (?:your |my |our |the )?(?:long[- ]term )?memor(?:y|ies)\b/iu.test(rawTarget)) return true
+      const target = rawTarget.replace(/\s+(?:in|into|to|as) (?:your |my |our |the )?(?:long[- ]term )?memor(?:y|ies)$/iu, '').trim()
+      return !target || /^(?:it|(?:this|that|these|those)(?:\s+(?:one|information|message|conversation|request|fact|preference|sentence|statement|detail|instruction|rule)s?)?)$/iu.test(target)
+    }
+    const zh = /(?:不要|请勿|禁止|别|无需)(?:再)?(.*)$/u.exec(clause.replaceAll(' ', ''))
+    if (!zh) return false
+    const rawTarget = zh[1]!
+    if (/(?:保存|存储|保留|记录|写入|存入|加入|存)(?:到|至|在|进)?(?:你的|我的|项目)?(?:长期|永久)?记忆/u.test(rawTarget)) return true
+    const target = rawTarget.replace(/(?:到|至|在|进)?(?:你的|我的|项目)?(?:长期|永久)?记忆(?:里|中)?$/u, '')
+    const verb = /^(?:记住|记录|存储|存入|写入|加入|存|保存|保留|记下)(.*)$/u.exec(target)
+    if (verb) return !verb[1] || reference.test(verb[1])
+    const object = /^(?:把|将)(.+?)(?:保存|保留|记录|记住|存储|写入|存入|加入|存)$/u.exec(target)
+    return !!object && reference.test(object[1]!)
+  })
+}
 
-/** Reject explicit refusals and temporary overrides before the optional team classifier runs. */
-export function skipTeamWrite(task: string) {
-  const refusal = /^(?:please\s+)?(?:skip|avoid|refrain from)\s+(?:saving|storing|retaining|recording|remembering|keeping)(?:\s+(?:it|(?:this|that|these|those)(?:\s+(?:message|rule|statement|information|fact|detail|request)s?)?))?(?:\s+in\s+(?:your\s+)?memory)?$/iu
-  if (task.split(/[,，.!?;\n]/u).some(part => refusal.test(part.trim()))) return true
-  const scope = task.replace(/(?:从|自)?(?:今天|明天)(?:开始|起|以后)/gu, '')
+/** Check the full message for refusals and only the declaration for temporary scope. */
+export function skipTeamWrite(task: string, declaration = task) {
+  if (declinesMemory(task)) return true
+  const scope = declaration.replace(/(?:从|自)?(?:今天|明天)(?:开始|起|以后)/gu, '')
     .replace(/\b(?:starting|from|as of|effective) (?:today|tomorrow)\b/giu, '')
   return /今天|明天|暂时|这一轮|这周|本周|仅此|仅限|只在这|一次性|(?<!测)试用/u.test(scope)
     || /\b(?:today|tomorrow|temporary|temporarily|one[- ]off|this (?:week|morning|afternoon|evening)|for a day|just once|for (?:this|the next) [\w -]{1,40} only)\b/iu.test(scope)

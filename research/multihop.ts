@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { getEncoding } from 'js-tiktoken'
 import { prepareRecall, prepareSearch } from '../src/retrieval.ts'
 import { compactQuery, localVectors, meanVector, pairs, prepareSemantic, queryViews } from '../src/semantic.ts'
-import panel from './locomo-80.json' with { type: 'json' }
+import { excludedQuestions } from './locomo-split.ts'
 
 interface Turn { dia_id: string; speaker: string; text: string }
 interface Conversation {
@@ -29,7 +29,6 @@ assert.equal(createHash('sha256').update(raw).digest('hex'),
   '79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4', 'Unexpected LoCoMo revision')
 if (audit) writeFileSync(audit, '', { flag: 'wx', mode: 0o600 })
 const conversations = JSON.parse(raw) as Conversation[]
-const exclude = new Set(panel.map(row => row.id))
 const encoding = getEncoding('o200k_base')
 const k = 20
 const categories = ['multi-hop', 'temporal', 'open-domain', 'single-hop']
@@ -90,7 +89,7 @@ for (const [i, { conversation, qa }] of conversations.entries()) {
   indexMs += performance.now() - indexStart
   for (const [j, { category, question, evidence: labels }] of qa.entries()) {
     if (semantic && category !== 1) continue
-    if (category === 5 || exclude.has('conv' + i + '_q' + j)) continue
+    if (category === 5 || excludedQuestions.has('conv' + i + '_q' + j)) continue
     const gold = evidence(labels)
     if (!gold.size || [...gold].some(id => !ids.has(id))) {
       excluded.push(category)

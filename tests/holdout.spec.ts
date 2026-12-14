@@ -37,16 +37,20 @@ it('shows only ranked quotes, dates and the question to the reader, keeping refe
   expect(() => readerInput(input, ids.slice(0, 19))).toThrow()
 })
 
-it('uses distinct tool names and sentences across the generated extraction panels', async () => {
-  const { panels } = await import('../research/automatic.ts')
-  const cases = [...panels.pilot, ...panels.round2, ...panels.round3, ...panels.round4, ...panels.round5, ...panels.v7]
-  expect(new Set(cases.map(([, id]) => id)).size).toBe(cases.length)
-  expect(new Set(cases.map(([, id, text]) => text.toLowerCase().replace(id, ''))).size).toBe(cases.length)
+it('validates locally generated messages against the V7 requests before either arm runs', async () => {
+  const { batches, validatePanel } = await import('../research/v7/panel.ts')
+  const texts = batches.flatMap(batch => batch.names).map((name, i) => 'Test ' + i + ' ' + name)
+  const rows = validatePanel(texts)
+  expect(rows).toHaveLength(72)
+  expect(new Set(rows.map(row => row[1])).size).toBe(72)
   for (const group of ['constant', 'implicit', 'temporary']) {
-    const rows = panels.v7.filter(([category]) => category === group)
-    expect(rows).toHaveLength(24)
-    for (const [, id, text] of rows) expect(text.toLowerCase()).toContain(id)
+    expect(rows.filter(row => row[0] === group)).toHaveLength(24)
   }
+  expect(() => validatePanel(texts.slice(1))).toThrow()
+  expect(() => validatePanel(texts.toReversed())).toThrow()
+  expect(() => validatePanel(texts.with(0, texts[1]!))).toThrow()
+  expect(() => validatePanel(texts.with(0, texts[0] + ' ' + texts[1]))).toThrow()
+  expect(() => validatePanel(texts.with(0, texts[0]!.replace('Test 0', 'Test 1')))).toThrow()
 })
 
 it('requires three source sessions and labels only the current destination for each linked question', async () => {
@@ -71,10 +75,11 @@ it('requires three source sessions and labels only the current destination for e
   }
 })
 
-it('keeps the scoped bilingual extraction panel disjoint from all earlier tools', async () => {
+it('keeps the scoped bilingual extraction panel disjoint from the earlier evaluation tools', async () => {
   const { scopedPanel } = await import('../research/v8/panel.ts')
-  const { panels } = await import('../research/automatic.ts')
-  const tools = new Set<string>(Object.values(panels).flat().map(row => row[1]))
+  const { fresh } = await import('../research/automatic.ts')
+  const { batches } = await import('../research/v7/panel.ts')
+  const tools = new Set<string>([...fresh.map(row => row[1]), ...batches.flatMap(b => b.names.map(s => s.toLowerCase()))])
   const codes = new Set<string>()
   for (const [group, tool, text, code] of scopedPanel) {
     expect(tools.has(tool)).toBe(false)

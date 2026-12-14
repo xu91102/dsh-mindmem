@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { holdout } from './holdout.ts'
-import panel from './locomo-80.json' with { type: 'json' }
+import { excludedQuestions } from './locomo-split.ts'
 
 export type Original = { id: string; session: string; quote: string; speaker?: string }
 export type Question = { id: string; question: string; expected: string[] }
@@ -12,7 +12,6 @@ const hash = (x: string) => createHash('sha256').update(x).digest('hex')
 
 function locomo(text: string): History[] {
   assert.equal(hash(text), '79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4')
-  const exclude = new Set(panel.map(row => row.id))
   type Chat = {
     conversation: Record<string, { dia_id: string; speaker: string; text: string }[] | string>
     qa: { category: number; question: string; evidence: string[] }[]
@@ -26,7 +25,7 @@ function locomo(text: string): History[] {
     const ids = new Set(entries.map(r => r.id))
     const tasks = qa.flatMap((q, j) => {
       const id = 'conv' + (i + 3) + '_q' + j
-      if (q.category !== 1 || exclude.has(id)) return []
+      if (q.category !== 1 || excludedQuestions.has(id)) return []
       const expected = [...new Set(q.evidence.flatMap(s => s.trim().split(/[;\s]+/u)).map(k =>
         k.replace(/^D:?(\d+):(\d+)$/u, (_, a, b) => 'D' + Number(a) + ':' + Number(b))))]
       if (!expected.length || expected.some(k => !ids.has(k))) return []

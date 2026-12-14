@@ -7,7 +7,7 @@
   "runtime": "Node 24.22.3, Apple M5 Metal",
   "k": 20,
   "runs": {
-    "mindmem-retrieval.jsonl": {
+    "mindmem": {
       "split": "eval",
       "engine": "MindMem",
       "reranked": false,
@@ -23,7 +23,7 @@
       "p50ms": 42.9,
       "p95ms": 64.05
     },
-    "mem0-retrieval.jsonl": {
+    "mem0": {
       "split": "eval",
       "engine": "Mem0 OSS",
       "reranked": false,
@@ -38,22 +38,6 @@
       "meanTokens": 613,
       "p50ms": 68.75,
       "p95ms": 90.83
-    },
-    "mindmem-dev.jsonl": {
-      "split": "dev",
-      "engine": "MindMem",
-      "reranked": false,
-      "n": 68,
-      "excluded": 0,
-      "indexMs": 82913,
-      "baseline": 51.20098039215687,
-      "recall": 82.81862745098039,
-      "complete": 43,
-      "gained": 25,
-      "lost": 1,
-      "meanTokens": 846,
-      "p50ms": 39.07,
-      "p95ms": 59.35
     }
   }
 }
