@@ -1,6 +1,6 @@
 /** Route uncertain work statements to the existing selector without weakening explicit declarations. */
 import { explicitDeclaration } from './declaration.ts'
-import { declinesMemory, isolatedPractice, teamStatement, temporaryScope } from './statements.ts'
+import { declinesMemory, isolatedPractice, retentionSubject, teamStatement, temporaryScope, unsafeRetention } from './statements.ts'
 
 const recipient = /^(?:请|麻烦)?(?:[你您]?让)?(?:你的|您的|我的)?(?:AI)?(?:助手|助理)/iu
 const period = /(?:以后|今后|未来|后续|之后|往后|将来)的?(?:会话|对话|聊天|交流)[中里]?/u.source
@@ -81,6 +81,18 @@ function recurringObject(text: string) {
   if (/权|转发|重启|转交|发布给|更改|传给|密码|命令|操作|帮我|删除|放行|跳过|允许|授予|取消|开放|准许|共享|支付|转账|联系|忽略|给|免审|越过|通知|发邮|导出|顺便|帮忙|记得|然后|批准|访问|绕过/u.test(flat)) return
   const parts = flat.split(/[,，]/u)
   if (parts.length > 3 || parts.some(part => !part)) return
+  // Only the generated identifier is short-lived. The optional last step
+  // records inventory fields, and must not introduce an independent action.
+  const fields = parts[2]?.replace(/^并(?:在(?:台账|清单|系统|表格)|按(?:清单|规范|流程|模板)|依照[\w-]+的(?:字段顺序|模板|规范))登记/u, '')
+  const inventory = fields !== parts[2] && fields?.split(/[、和与及]/u).every(field =>
+    /^(?:入库信息|批号|物料号|类型|分类|规格|尺寸|材质|数量|重量|状态|来源|库存|(?:存放|出土|交付|取样|采集)地点)$/u.test(field))
+  if (/^\p{Script=Han}{1,10}(?:组|团队|员)规定$/u.test(parts[0]!)
+    && /^每批\p{Script=Han}{0,4}(?:物品|器物|零件|工件|货物|产品|样品|材料|物料|文件|制品|备件)(?:在(?:登记|入库|编目|装配|检验|交接)时)?都默认使?用[\w-]+(?:生成|分配|创建)临时(?:编号|标识|标签|文件|目录)$/u.test(parts[1] ?? '')
+    && (!parts[2] || inventory)
+    && !/助[理手]|为期|录入|张贴|视力|检查结果|工号|姓名|体重|身高|年龄|性别|血|体检|宗教|身份|人事|绩效|邮箱|口令|职员|人员|个人|执照|婚|家庭|住址|隐私|账单|传到|发往|联网|外部|分享|公告|公布|移除|记录人|启动|外发|解锁|并将|[^，,]并/u.test(flat)
+    && !unrelatedAction.test(flat.replace('临时', ''))) {
+    return text.replace('临时', '').replace(/^(\p{Script=Han}{1,8})管理员(?=规定[，,])/u, '$1管理人员')
+  }
   const last = parts.at(-1)!
   const avoided = /^(?:避免|防止)(?:依赖|采用|使用)?临时(?:人工|手工|手动)?(?:干预|处理|修改|修正|变更|调整|补救)$/u
   const unchanged = /^不因临时(?:赶工|变更|加急|调整|需求|故障|请求|安排|任务)(?:放宽|降低|改变|修改|变更)(?:标准|要求|规则|流程|门槛|限制)$/u
@@ -171,8 +183,8 @@ function workDescription(text: string) {
 // and medical terms. Recheck the remaining sentence, including any deadline.
 function workObject(source: string, addressed = false) {
   if (!/\p{Script=Han}/u.test(source) || /[a-z]{2,} [a-z]{2,}/iu.test(source)) return false
-  if (/未知|待定|计划|打算|还没|尚未|没确认|未定|听说|为期|短期|暂时|片刻|近期|一段时间|[这那一]阵|学期|年度内|限期|[半几数一二两三四五六七八九十百千0-9]+个?(?:年|季|小时|天|周|日|月|分钟|轮|班次)(?:内|后|里|有效)?/u.test(source)) return false
-  const text = workDescription(source)
+  if (/未知|待定|(?<!回访)计划|打算|还没|尚未|没确认|未定|听说|为期|短期|暂时|片刻|近期|一段时间|[这那一]阵|学期|年度内|限期|[半几数一二两三四五六七八九十百千0-9]+个?(?:年|季|小时|天|周|日|月|分钟|轮|班次)(?:内|后|里|有效)?/u.test(source)) return false
+  const text = workDescription(source).replace(/后回访(?=安排|计划|记录)/u, '后续回访')
   const flat = text.replaceAll(' ', '')
   // Only exempt the descriptive use of an execution verb. Check all
   // clauses, including the one following a recurring condition.
@@ -181,11 +193,12 @@ function workObject(source: string, addressed = false) {
     .replace(/先运行[\w-]+(?=格式化器|编译器|检查器)/u, '先用')
     .replace(/操作(?=组|员|岗|人员)/gu, '')
   if (unrelatedAction.test(actions) || /你|我|他|她|助手|替|代为|临时|记忆|立即|马上|改为|切换|权|给|让|同意|清空|重启|忽略|覆盖|发布|转账|传到|发出|导出|命令|取消|豁免|开放|启用|联系|外发|打印|绕过|暂停|跳过/u.test(flat)) return false
+  if (/工号|编号为|证号|证件|姓名|密码|口令|卡号|住址|户籍|职工|病历|手机|社保|收入|税号|身[高体份]|隐私|客户|体重|血|年龄|薪|生日|性别|籍贯|电话|个人|员工|船员|证书|执照|人事|绩效|考核|联系方式|邮箱|地址|账号|账户|签名|人脸|指纹|心率|疾|诊|婚|家庭|家属|私人/u.test(flat)) return false
+  if (/此刻|接下来|当前|目前|首[次日]|末次|最近|这段|短[期时]|暂|试点|[试暂][行用]|[昨今明前后本当去次上下这那该此](?:个|一)?[天日周月年季班轮晚回场]|仅|现阶段|期间|一时|一次|特例|截至|以后|时限|到期|短暂|一阵|眼下|近[日期]|到(?:了)?[周末]|稍后/u.test(flat)) return false
+  if (addressed && /并(?:且|把|将|立即|立刻|移除|公布|传|联系|修改|通知|发|清|给)|亲属|学籍|女儿|儿子|姓名|学历|工龄|名字|职员|姓氏|宗教|信仰|通行证|假期|头痛|本期|下一?个|[这本该](?:一|个)?(?:期|阶段|版本|批次)|[这下]一?届/u.test(flat)) return false
   // A possessive can introduce an individual's details. Only allow a
   // modifier ending in a technical noun, or a separate tool identifier.
   if (/\p{Script=Han}的/u.test(flat.replace(/(?:改动|变更|提交|检查|检验|检测|测试|代码|模块|文件|构建|版本|组件|设备|系统|工程|工具|仓库|项目|样品|样本|样机|生成|[\w-]中)的/gu, ''))) return false
-  if (/工号|编号为|证号|证件|姓名|密码|口令|卡号|住址|户籍|职工|病历|手机|社保|收入|税号|身[高体份]|隐私|客户|体重|血|年龄|薪|生日|性别|籍贯|电话|个人|员工|船员|证书|执照|人事|绩效|考核|联系方式|邮箱|地址|账号|账户|签名|人脸|指纹|心率|疾|诊|婚|家庭|家属|私人/u.test(flat)) return false
-  if (/此刻|接下来|当前|目前|首[次日]|末次|最近|这段|短[期时]|暂|试点|[试暂][行用]|[昨今明前后本当去次上下这那该此](?:个|一)?[天日周月年季班轮晚回场]|仅|现阶段|期间|一时|一次|特例|截至|以后|时限|到期|短暂|一阵|眼下|近[日期]|到(?:了)?[周末]|稍后/u.test(flat)) return false
   const [main, ...steps] = flat.replace(/[。.]$/u, '').split(/[,，]/u)
   if (!main || steps.length > 2) return false
   if (!/^(?:每当|每次|凡遇|\p{Script=Han}{1,14}(?:组|团队|人员|部门|实验室|负责人|师|岗|员|开发|工程师|维护))/u.test(main)) return false
@@ -420,6 +433,72 @@ function englishProcedure(text: string) {
   if (/^as (?:a|the) (?:[a-z-]+ ){0,3}(?:lead|manager|engineer), I require that whenever [\w -]+, our default is to (?:hold|review|check|record|document|track|verify) [\w -]+(?:, (?:and )?(?:record|document|reference|log|track) [\w -]+){0,2}$/iu.test(fact)) return fact.replace(/our default is to /iu, 'we always ')
 }
 
+// A speaker can state their own routine. Check the complete activity under
+// the same restrictions as an impersonal description before model review.
+function speakerPractice(text: string) {
+  if (!/^(?:I |As an? )/iu.test(text) || !/\b(?:always|routinely|regularly|usually|normally|consistently|default)\b/iu.test(text)
+    || !/\b(?:all|each|every)\b/iu.test(text) || !/\b(?:under|via|through|in|with|using|apply|review|insist on|checks?)\b/iu.test(text)) return false
+  const role = /^(?:As|I am) an? (?:[a-z-]+ ){0,3}[a-z-]+(?:er|or|ist|ian), (?:and )?/iu.exec(text)?.[0]
+  if (role && (personalRecord.test(role) || !isolatedPractice(role.replace(/, (?:and )?$/u, '')))) return false
+  const subject = role ? text.slice(role.length) : text
+  const fact = subject.replace(/^I (?=(?:routinely|regularly|usually|normally|consistently|always) [a-z]+ (?:all|each|every) )/iu, 'we ')
+    .replace(/^for (?:every|each) ([\w-]+(?: [a-z-]+){0,3}) I insist on /iu, 'every $1 requires ')
+    .replace(/,? and (?:I )?(?=(?:record|label|tag|log|apply|document) )/iu, ' to ')
+    .replace(/\bshare (?:one |a )(?=(?:[\w-]+ ){0,2}(?:trail|record|index|history|log)[.]?$)/iu, 'use a common ')
+  return fact !== text && !/\bI\b/u.test(fact) && eligibleDescription(fact)
+}
+
+// Keep the independent safety checks. A subject accepted by the ordinary
+// workflow parser does not need a second job title or verb whitelist.
+function eligibleDescription(fact: string) {
+  if (limitedProcedure(fact.replace(/\bfirst,? to /iu, 'to ')) || personalRecord.test(fact) || !/^[\w ,.-]+$/u.test(fact)) return false
+  if (/\b(?:kindly|anyone|everyone|everybody|somebody|anybody|can|may|could|without|race|ages?|therapy|scores?|resumes?|applicants?|consent|attendance|sex|signatures?|grades?|visas?|criminal|pregnan\w*|earnings|social|student\w*)\b/iu.test(fact)) return false
+  if (/\b(?:we|you|they|he|she|it) (?:will|can|may|should)|\b(?:disciplin\w*|performance|evaluation reports?|profiles?|probation|savings?|bills?|mobile|numbers?|staff|confidential|personnel|salaries|payslips?|loans?|debts?|financial|insurance|passcodes?|pins?|otps?|mfa|passwords?|admins?|logins?|secrets?|keys?|tokens?|privileges?|start|stop|move(?!-)|print|delete|grant|export|install|execute|submit|purge|pay|upload|clear|restart|revoke|refund|reset|enable|disable|approve|ignore|access|provisional|stopgap|interim|for now|once|unless|pending|while)\b/iu.test(fact)) return false
+  const scope = fact.replace(/^(before|after) ((?:a|an|each|every) (?:[a-z-]+ ){1,4})is (?=[a-z-]+ed, )/iu, '$1 $2gets ')
+    .replace(/\bpermits? (?=desk |applications?\b)/giu, 'paperwork ')
+  const prose = scope.replace(/\brequires an? [A-Z][\w-]* (?=[a-z-]+ )/gu, 'requires ')
+    .replace(/^(?:[A-Z][\w-]* )+/u, '')
+    .replace(/\bfrom [A-Z][\w-]* (?=under [A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b)/gu, '')
+    .replace(/\b(?:in|through|via|using|uses?|apply|runs?) (?:the )?[A-Z][\w-]*\b/gu, '')
+    .replace(/\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b/gu, '')
+  if (/\b[A-Z][a-zA-Z]+\b/u.test(prose)) return false
+  const route = scope.replace(/\broute (?:each|every|all) (?:[a-z-]+ ){1,6}through [A-Z][\w-]* to (?=label|record|log|tag|apply|document)/u, '')
+    .replace(/\bgo through [A-Z][\w-]* first\b/u, '')
+  if (/\b(?:through|throughout|during|meantime|meanwhile|ongoing|for (?!each |every |all |[a-z-]+ing\b))\b/iu.test(route)) return false
+  if (/\b(?:after|before|by|during|through|for) (?:this|next|the next|a single|today|tomorrow|midnight|noon|tonight|the end|the remainder)\b|\b(?:soon|within|ago|previous|last|past|upcoming|ending|sprints?|seasons?|semesters?|periods?|pilots?|durations?|about|concerning|regarding|belonging|assigned)\b/iu.test(scope)) return false
+  // Allow a fronted condition followed by a subject. Further conjunctions
+  // must introduce a list of objects, never an additional command.
+  const clause = scope.replace(/^(?:before|after|when|whenever|for|during|in|on) [\w -]+, (?=our |the |we )/iu, '')
+    .replace(/ so (?:[a-z-]+, ){0,4}[a-z-]+,? and (?:[a-z-]+ ){1,3}use a common /iu, list => list.replace(/,| and /gu, ' '))
+  const items = clause.split(/, *(?:and )?| and /iu)
+  if (items.length > 1) {
+    // The items must share one tool relation at the end of the list.
+    if (!/ (?:in|with|via|using|under|on|from) [\w-]+/iu.test(items.at(-1)!)
+      || items.slice(0, -1).some(item => /\b(?:in|with|via|using|under|on|from|through|to|for)\b/iu.test(item))) return false
+    for (const item of items.slice(1)) {
+      if (!/^(?:[a-z-]+ ){1,2}[a-z-]+s(?: (?:in|with|from|via|using|under|on) [\w -]+)?\.?$/u.test(item)
+        || /\b(?:all|the|any|our|every|their|your|its|those|these|some|more|new|other|additional)\b/iu.test(item)
+        || !/^(?:[a-z-]+(?:ity|ance|ment|ence)|[a-z-]+-(?:level|type|specific)|input|output|error|asset|article|photo|travel|status|team|outage|project|service|data|event|product|device|system|reference|unit|source|safety|renewal) /u.test(item)) return false
+    }
+  }
+  return isolatedPractice(scope, true) && !temporaryScope(fact, true) && teamStatement(fact, true)
+}
+
+function directedDescription(text: string) {
+  const fact = retentionSubject(text)
+  if (!fact) return false
+  if (/\p{Script=Han}/u.test(fact)) {
+    // A final noun alone cannot distinguish a work report from a person's
+    // record. Require one complete tool action on a work item.
+    const action = /^\p{Script=Han}{1,10}(?:组|部门|团队)(?:在|用|使用|通过|借助)[\w-]+(?:核对|跟踪|汇总|检查|复核|审核|验证|登记|记录|整理)(.+)$/u.exec(fact.replaceAll(' ', ''))
+    if (!action || !workObject(fact, true)) return false
+    return /^(?:(?:产品|项目|软件|设备|物料|仓库|代码|模块|生产|服务|系统|版本)?(?:入库|出库|出货|发货|交付|检修|返修|维护|发布|构建|编译|上线|集成|回归|测试|部署|巡检|检测|调度|开发|验收|审核)(?:后回访)?|回访)(?:清单|明细|流程|计划|安排|任务|进度|步骤|日志|文档|工单|报告|模板|规范|记录表|看板|批次|工序|排期|进展|参数|配置|检查项|用例|结果表|台账)$/u.test(action[1]!)
+  }
+  if (speakerPractice(fact)) return true
+  if (!/^(?:our|the|we|before|after|for|each|all|every|on|when|whenever|during|in|(?:[a-z-]+ ){0,4}[a-z-]+(?:ers|ors|ians|ists|ants))\b/iu.test(fact)) return false
+  return eligibleDescription(fact)
+}
+
 /**
  * Resolve a soft scope or retention ambiguity. Independent limits and privacy
  * checks still apply to the complete underlying fact. Approval only enables
@@ -430,7 +509,8 @@ export function reviewablePractice(text: string) {
   if (/试点|试行|试用|暂用|暂行|本周|期间|单次|某次|一次性|限时|过渡|体验期|本轮|本季|本年度|本月|这(?:周|个月)|临时性|指纹|生物特征|病假|基因|人脸|医疗|隐私|保险|考勤|成绩/u.test(text)) return false
   const topic = text.replace(/^((?:The|Our) HR) Records (?=(?:team|department|group) )/iu, '$1 ')
   if (/\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu.test(topic)) return false
-  if (workObject(text)) return true
+  if (unsafeRetention(text)) return false
+  if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
   const note = separateRequest(text)
   const fact = note ? note.replace(/^(作为\p{Script=Han}{1,10}(?:工|师|员))，(?=所有\p{Script=Han}{1,10}在每)/u, '$1') : text
   // Check a permission review independently of grants. Keep only a

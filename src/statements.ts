@@ -331,10 +331,10 @@ function operationalClause(text: string) {
 
 // Apply the same exclusion rules to a work clause even when the subject
 // or the object needs separate interpretation.
-function ordinaryWork(clause: string) {
-  if (restrictedAssignment(clause) || /\b(?:and|or|then|but|please|except|never|this|next|now|just|instead|today|tonight|tomorrow|once|afterwards|currently|through|until|expires?|before|after|by|duration|limited|during|only|deadline|temporary|permission|schedule|immediately)\b/iu.test(clause)) return false
-  if (/\b(?:of|about|concerning|regarding|belonging to|on behalf of)\b/iu.test(clause)
-    || /\b(?:for|from|to|by) [A-Z]|\b[A-Z][a-z]+ [A-Z][a-z]+\b/u.test(clause.replace(/^(?:The |Our )?(?:[\w-]+ ){1,6}?(?=[a-z]+s )/u, ''))) return false
+function ordinaryWork(clause: string, directed = false) {
+  if (restrictedAssignment(clause) || /\b(?:or|then|but|please|except|never|this|next|now|just|instead|today|tonight|tomorrow|once|afterwards|currently|until|expires?|duration|limited|only|deadline|temporary|permission|immediately)\b/iu.test(clause)) return false
+  if (!directed && (/\b(?:and|through|before|after|by|during|schedule|of|about|concerning|regarding|belonging to|on behalf of)\b/iu.test(clause)
+    || /\b(?:for|from|to|by) [A-Z]|\b[A-Z][a-z]+ [A-Z][a-z]+\b/u.test(clause.replace(/^(?:The |Our )?(?:[\w-]+ ){1,6}?(?=[a-z]+s )/u, '')))) return false
   if (/\b(?:birth\w*|born|dob|hiv|diagnos\w*|health|patients?|medical|medications?|allerg\w*|personal|private|compensation|pay\w*|income|hourly|rates?|benefits?|bonus\w*|pensions?|tax\w*|credit|debit|cards?|accounts?|passport\w*|identit\w*|contacts?|phone\w*|e-?mail\w*|addresses|people|clients?|customers?|persons?|partners?|employees?|users?|residen\w*|individuals?|names?|secrets?|credentials?|passwords?)\b/iu.test(clause)) return false
   if (/\b(?:share|ask|instruct|forward|send|clear|open|enable|disable|execute|remove|publish|restart|reset|post|upload|copy|erase|cancel|write|ignore|skip|bypass|provide|pass|reveal|release to|override)s?\b/iu.test(clause)) return false
   return !/\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:q\d|jan\w*|feb\w*|march|april|may|june|july|aug\w*|sept\w*|oct\w*|nov\w*|dec\w*|weekend|later|evening|morning|afternoon|year|month|quarter|week|hour|day|one-off|short-term)\b|(?:^| )\d/iu.test(clause)
@@ -608,6 +608,52 @@ const workflowFollowUp = new RegExp(
   '^(?:烦请|恳请|请|麻烦)?(?:让?' + workflowRecipient + ')?(?:' + destinationFirst + requestedFact + '|' + objectFirstRequest + ')(?:[，,]?(?:并|以便)?在(?:需要|必要)时(?:继续)?(?:协助|参考|沿用))?[。.]?$', 'iu',
 )
 
+// A separate note may refer to the whole statement, including its comma-separated
+// conditions. Match only closed references: never discard an object supplied by the user.
+const assistant = /(?:(?:the|my|your) )?(?:AI )?assistant/u.source
+const instruction = new RegExp(
+  '^(?:and )?(?:please )?(?:I (?:ask|want|request|need|instruct) (?:you(?: as ' + assistant + ')?|' + assistant + ') to '
+  + '|(?:have|make sure(?: that)?|request that) ' + assistant + ' |(?:ask|tell|instruct) ' + assistant + ' to '
+  + '|' + assistant + ' (?:should|must|is (?:asked|requested|instructed) to) )'
+  + /(?:keep|save|retain|store|preserve|remember)s? (?:it|(?:this|that)(?: (?:fact|preference|rule|procedure|practice|convention|detail|information))?) (?:for|across|in) (?:future|later|subsequent|upcoming) (?:conversations|sessions|chats)$/u.source, 'iu',
+)
+const instructionZh = new RegExp(
+  /^(?:并)?(?:我)?(?:请|麻烦|希望|想|需要|要求)?(?:[你您]?让)?(?:[你您我]的)?(?:AI)?(?:助手|助理)(?:为|在|于)?/u.source
+  + futureConversation + '(?:' + rememberAction + '|保存)' + '(?:这|此|该)一?[项条个]?(?:' + factName + '|工具使用情况)$', 'iu',
+)
+
+/** Return an intact fact only when exactly one edge is a cross-session note. */
+export function retentionSubject(text: string) {
+  if (Buffer.byteLength(text) > 2048 || /[\n\r\t!?！？]/u.test(text) || !requestsRetention(text)) return
+  const body = text.trim().replace(/[。. ]$/u, '')
+  const separator = /[;；]/u.test(body) ? /[;；]/u : /[，,:：]/u
+  const parts = body.split(separator)
+  if (parts.length < 2 || parts.some(part => !part.trim())) return
+  const note = (s: string) => instruction.test(s.trim()) || instructionZh.test(s.replaceAll(' ', ''))
+  const first = parts[0]!
+  const last = parts.at(-1)!
+  if (note(first) === note(last)) return
+  const fact = (note(first) ? body.slice(first.length + 1) : body.slice(0, -last.length - 1)).trim()
+  if (!/[;；]/u.test(fact) && !requestsRetention(fact) && !explicitDeclaration(fact)) return fact
+}
+
+/** Keep independent commands and time limits in force on either side of a note. */
+export function unsafeRetention(text: string) {
+  if (/(?:仅|只)(?:持续|延续|维持|有效)(?:到|至)|这回(?:先|只|暂|改|用)/u.test(text)) return true
+  if (/^(?:I |As an? )/iu.test(text) && /\b(?:diagnos(?:is|es|ed)|employees?|salar\w*|earnings|(?:in|during|for|on) (?:this |a |the )(?:pilots?|trials?)(?! [a-z-]))\b/iu.test(text)) return true
+  if (!requestsRetention(text)) return false
+  if (/(?:记住|保存|保留|记下)[^，,。;；]{0,24}(?:并且?|然后|再|顺便)(?:把|将)?(?:删|转发|发送|导出|授权|重启|清空|运行|上传|分享)/u.test(text)) return true
+  const fact = retentionSubject(text)
+  if (!fact) return false
+  // A retention period on an artifact may itself be a permanent rule.
+  // Leave any second time limit and independent command visible.
+  const scope = fact.replace(/\b(?:retaining|retains|keeps|stores|archives) (?:[\w-]+ ){0,3}(?:reports|artifacts|documents|logs|backups|files|records|telemetry) for (?:\d+|[a-z-]+) (?:hours?|days?|weeks?|months?|years?) (?:on|for|after) (?:each|every) /iu, '')
+  const actions = fact.replace(/\bto [a-z-]+ (?:(?:all|each|every|the) )?(?:[a-z-]+ ){1,4}and (?:run|check|review|validate) (?:all|the) (?:[a-z-]+ ){0,3}[a-z-]+\b/iu, '')
+  return /\b(?:for (?:[a-z-]+ |\d+ )(?:hours?|days?|weeks?|months?|years?|shifts?)|through (?:january|february|march|april|may|june|july|august|september|october|november|december))\b/iu.test(scope)
+    || /(?:, (?:and )?| and )(?:then )?(?:(?:run|change|update|check) (?:a|an|all|this) |(?:send|print|delete|restart|grant|upload|export|check) (?:all|the|these|our|this|it|them)\b|(?:send|print|delete|grant|check) [a-z-]+s$)/iu.test(actions)
+    || /\b(?:scores?|marks?|results?|reviews?) (?:for|about) [A-Z][a-z]+\b/u.test(fact)
+}
+
 // A comma can also separate a direct request from a fact about upcoming conversations.
 function retentionClauses(task: string, workflows: boolean) {
   const semi = task.search(/[;；]/u)
@@ -709,6 +755,7 @@ function ongoingRequest(text: string) {
 /** Check the full message for refusals and only the declaration for temporary scope. */
 export function skipTeamWrite(task: string, declaration = task, workflows = false, explicit = false) {
   if (declinesMemory(task) || ((workflows || explicit) && excludedWorkflow(task, workflows, explicit))) return true
+  if (workflows && !explicit && unsafeRetention(task)) return true
   if (workflows && !explicit && /\b(?:never|do not|don['’]t|refuse to) carry (?:this|that|it)\b/iu.test(task)) return true
   if (ambiguousRetention(task, workflows && !explicit)) return true
   let scope = declaration.replace(/(?:从|自)?(?:今天|明天)(?:开始|起|以后)/gu, '')
@@ -997,12 +1044,12 @@ function describesWork(task: string) {
 }
 
 /** Require an independent workflow without an expiry, separate command, grant or personal observation. */
-export function isolatedPractice(text: string) {
+export function isolatedPractice(text: string, directed = false) {
   const flat = text.replace(/\s+/gu, '')
   if (!/\p{Script=Han}/u.test(text)) {
     const single = text.replace(/, and (?=(?:record|document|reference|log|track) )/iu, ', ')
       .replace(/\band (?=resource (?:dashboards?|metrics?|usage)\b)/iu, '')
-    return !independentLimit(text) && ordinaryWork(single)
+    return !independentLimit(text) && ordinaryWork(single, directed)
       && !/\b(?:till|ending|minutes?|moments?|occasions?|today|limited|period|duration|trials?|testing only|pilot|interim|short|brief|intervals?|administrator|rights?|privileges?|allow|revoke|email|print|grant|execute|command|copy|(?:read|write) access)\b/iu.test(text)
   }
   const routed = text.replace(/((?:系统|平台)默认把\p{Script=Han}{1,12}(?:申请|工单|任务))交给(?= *[\w-]+ *并按)/u, '$1转入')
