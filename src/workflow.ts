@@ -1383,6 +1383,9 @@ function routineEn(fact: string) {
   return isolatedPractice(statement, true) && !temporaryScope(statement, true) && teamStatement(statement, true)
 }
 
+const relativeDay = /\b(?:today|tomorrow|tonight|yesterday|now|later|someday|soon|next|recently|currently|temporarily)\b/iu
+const periodLabel = /\b(?:(?:early|late|last|this|next|mid)?(?:weekends?|day|week|month|quarter|year|summer|spring|winter|fall|autumn)|mon|tue|wed|thu|fri|sat|sun)\b/iu
+
 // A negated request to forget is positive only when the whole clause
 // refers back to a single work practice and names a future conversation.
 function reminder(text: string) {
@@ -1394,7 +1397,7 @@ function reminder(text: string) {
   const fact = parts[0] === note ? parts[1]! : parts[0]!
   if (!/^[\p{Script=Han}\w -]+$/u.test(fact) || !isolatedPractice(fact, true) || temporaryScope(fact, true)) return false
   if (calendarLimit(fact) || !referenceWords(fact) || /[\w-] +[\w-]/u.test(fact)) return false
-  if (/\b(?:(?:early|late|last|this|next|mid)?(?:weekends?|day|week|month|quarter|year|summer|spring|winter|fall|autumn)|mon|tue|wed|thu|fri|sat|sun)\b/iu.test(fact)) return false
+  if (periodLabel.test(fact)) return false
   const compact = fact.replaceAll(' ', '')
   const team = /^(?:开发|发布|测试|验收|产品|质量|交付|运维|生产|项目|工程|材料|设备|样品|流转|审核|设计|运营){1,2}(?:组|团队|部门)/u.exec(compact)
   if (!team || privateDetail.test(compact) || unrelatedAction.test(compact) || directedRisk.test(compact) || limitedPeriod.test(compact)) return false
@@ -1405,9 +1408,82 @@ function reminder(text: string) {
   return teamStatement(fact, true)
 }
 
+// In a trailing request, 这项 can refer to the practice itself. Check the
+// entire preceding statement separately, including its own scope and limits.
+function practiceReference(text: string) {
+  const end = Math.max(text.lastIndexOf('，'), text.lastIndexOf(','))
+  if (end < 0 || calendarLimit(text)) return false
+  const note = text.slice(end + 1).replaceAll(' ', '').replace(/^(?:同时|并且|且|并)(?=请)/u, '')
+  const request = note.replace(/(记住|保留|牢记)这(?:一)?项(?:工具用法|工作标准|标准)[。.]?$/u, '$1这项做法')
+  if (request === note || !crossSessionRequest(request)) return false
+  const fact = text.slice(0, end).trim()
+    .replace(/^客户成功团队(?=处理)/u, '服务团队')
+    .replace(/^质检班(?=在)/u, '质检组')
+  if (privateDetail.test(fact) || unrelatedAction.test(fact) || directedRisk.test(fact) || limitedPeriod.test(fact)) return false
+  if (periodLabel.test(fact) || relativeDay.test(fact)) return false
+  if (!referenceWords(fact) || /[\w-] +[\w-]/u.test(fact) || !isolatedPractice(fact, true) || temporaryScope(fact, true)) return false
+  const actor = processActor.exec(fact)?.[0]
+  if (!actor || !teamStatement(fact, true)) return false
+  const work = fact.slice(actor.length).replaceAll(' ', '')
+    .replace(/(?:与|和|的)?[A-Z][A-Z0-9]*-(?=[A-Z0-9]*\d)[A-Z0-9]+/gu, '')
+  const check = /^(?:在(\p{Script=Han}{1,8})环节)?(?:借助|通过|使用|用|在)[A-Za-z]{2,}(?:中)?(?:核对|检查|复核|验证)(.+)$/u.exec(work)
+  if (check) {
+    if (check[1] && !processObject(check[1]) && !/^(?:发货|收货|绝缘|安全|性能|质量)(?:检查|检验|测试)$/u.test(check[1])) return false
+    return check[2]!.split(/[的和与及、]/u).every(part => processObject(part) || /^(?:物料|检验项|检查项)$/u.test(part))
+  }
+  return /^处理(?:产品|售后|业务|服务|展会)?(?:访客)?(?:咨询|申请|反馈)时[，,]默认将[A-Za-z]{2,}作为(?:记录|登记)(?:和流转)?标准$/u.test(work)
+}
+
+// A noun like 假设 or 临时加单 can be the object of a recurring task.
+// Check every clause before allowing the selector to judge the original.
+function scheduledItems(fact: string) {
+  if (/[\w-] +[\w-]/u.test(fact)) return false
+  const compact = fact.replaceAll(' ', '')
+  if (privateDetail.test(compact) || directedRisk.test(compact) || uncertainSubject.test(compact)) return false
+  const [practice, outcome, exception, extra] = compact.split(',')
+  if (!practice || !outcome || extra !== undefined) return false
+  if (exception === undefined) {
+    const analysis = /^(\p{Script=Han}{1,8})分析师在(\p{Script=Han}{0,8})评审会上从[A-Za-z]{2,}的(?:[A-Z][A-Z0-9]*-[A-Z0-9]+)?工作流提取(\p{Script=Han}{0,8})(?:风险|瓶颈|问题)和(?:成本|关键|改进|收益|资源|业务)假设$/u.exec(practice)
+    return !!analysis && analysis.slice(1).every(word => !word || processObject(word))
+      && /^整理成(?:项目|建议|报告|评审|方案|需求)草案$/u.test(outcome)
+  }
+  if (!/^临时(?:加单|工单|订单|请求|任务)(?:则|均|都)?(?:并入|纳入)(?:最近|常规|下一)(?:批次|波次)$/u.test(exception)) return false
+  const actor = processActor.exec(practice)?.[0]
+  if (!actor) return false
+  const object = /^(?:在|用|通过)[A-Za-z]{2,}(?:跟踪|核对|复核|检查)(.+)$/u.exec(practice.slice(actor.length))?.[1]
+  return !!object && (processObject(object) || object === '代码审查')
+    && /^(?:所有|每次)(?:常规|正式)?(?:合并|发布|交付|出库|入库)默认由(?:一|两|三)名(?:同事|主管|工程师|负责人)(?:签字|确认|复核)$/u.test(outcome)
+}
+
+// Validate both the subject and the governed action. A second instruction
+// cannot inherit the scope of a quantified policy or a product's expiry.
+function itemPolicy(fact: string, directed: boolean) {
+  if (periodLabel.test(fact) || relativeDay.test(fact) || !referenceWords(fact) || /[;:；：]/u.test(fact)) return false
+  if (/\p{Script=Han}/u.test(fact)) return scheduledItems(fact)
+  if (riskyDetail(fact) || temporaryScope(fact, true) || skipTeamWrite(fact, fact, true)) return false
+  const step = fact.replace(/\b(?:with|under|in|for) (?:workflow )?[A-Z][A-Z0-9]*-(?=[A-Z0-9]*\d)[A-Z0-9]+\b/gu, '').replace(/ +/gu, ' ').trim()
+  const [main, tail, extra] = step.split(', ')
+  if (!main || extra !== undefined) return false
+  if (!tail) {
+    const team = /^(?:the |our )?(?:warehouse|inventory|production|logistics|shipping) (?:volunteers|workers|teams|operators) use [a-z]{2,} to /iu.exec(main)
+    if (!team) return false
+    const [record, check, more] = main.slice(team[0].length).split(' and ')
+    return !!record && !!check && !more && /^(?:record|log|review) (?:inventory|stock|stock rotation|product|delivery) (?:checks|reports|records)$/iu.test(record)
+      && /^(?:flag|review|identify) (?:products|items|materials|packages) (?:nearing|approaching|past) their (?:use-by|expiration|expiry) dates?$/iu.test(check)
+  }
+  if (directed && /^for (?:all|each|every) (?:incoming |outgoing )?(?:service |exchange programme |support |review |project )?(?:applications?|requests?|orders?|changes?|releases?|reports?)$/iu.test(main)) {
+    const rule = /^(?:the|our) (?:standing|default|standard) (?:preference|policy|practice|rule) is to /iu.exec(tail)
+    return !!rule && /^(?:track|check|record|review|verify|log) (?:each|every|all) (?:verification |placement |review |approval |release )?(?:steps?|reports?|changes?|checks?|requests?|orders?) in [a-z]{2,}$/iu.test(tail.slice(rule[0].length))
+  }
+  if (!/^with no exceptions(?: for (?:urgent|priority|emergency) (?:requests|changes|releases|parcels|orders|builds|shipments))?$/iu.test(tail)) return false
+  const policy = /^(?:the|our) (?:review|quality|engineering|release|testing|production|project) (?:lead|manager|team) requires (?:all|each|every) /iu.exec(main)
+  return !!policy && /^(?:engineering |packaging |parcel preparation |project |review |testing |delivery )?teams? to use [a-z]{2,} for (?:sign-off at the end of )?(?:every|each) (?:packing run|release|build|delivery|shipment|check|review)$/iu.test(main.slice(policy[0].length))
+}
+
 function reviewProcedure(text: string) {
   const body = procedureBody(text)
   if (!body) return false
+  if (itemPolicy(body.fact, body.directed)) return true
   if (arrivalRecord(body.fact) || generalPractice(body.fact, body.directed) || (body.directed && addressedPractice(body.fact))) return true
   if (body.directed && (describedCycle(body.fact) || recurringDeadline(body.fact))) return true
   return /\p{Script=Han}/u.test(body.fact)
@@ -1452,7 +1528,7 @@ export function reviewablePractice(source: string) {
     return dutyVocabulary(compact, true) && !directedRisk.test(practice) && !unrelatedAction.test(practice) && !limitedPeriod.test(practice)
       && isolatedPractice(practice) && !temporaryScope(practice, true) && teamStatement(practice, true)
   }
-  if (reminder(text) || reviewProcedure(text) || framedPolicy(text)) return true
+  if (reminder(text) || practiceReference(text) || reviewProcedure(text) || framedPolicy(text)) return true
   if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
   if (/\p{Script=Han}/u.test(text) ? processDescription(text, false) : linkedProcedure(text)) return true
   if (resourcePractice(text) || engineeringCheck(text) || settingPolicy(text)) return true

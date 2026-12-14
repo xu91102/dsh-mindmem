@@ -57,6 +57,10 @@ On an offline replay of the same 600 messages, the V30 and V31 local filters sel
 
 ## 复现 / Reproduction
 
+请从 [V31 实测提交](https://github.com/xu91102/dsh-mindmem/tree/96c4e5f45afbbcb1f24b6c22b6b64f2ec6134cdb) 运行本页命令。后续版本已调整工作流的有效期判断。
+
+Run these commands from the [measured V31 commit](https://github.com/xu91102/dsh-mindmem/tree/96c4e5f45afbbcb1f24b6c22b6b64f2ec6134cdb). Later versions changed how the filter checks when a practice expires.
+
 按 [V12 环境说明](../v12/README.md)准备 Node.js 24.22.3、用于 Mem0 的本地嵌入服务和 WorkBuddy 网关。网关在本机 3425 端口提供 `workbuddy/deepseek-v4.1-flash`，私下配置 `MAGPIE_GATEWAY_KEY`。从仓库根目录运行以下命令。在线复跑消耗模型额度，通常需要 60 次出题和最多 1,200 次提取。每组最多允许续跑 7 次出题，只补缺失批次。
 
 Follow the [V12 setup](../v12/README.md) for Node.js, the Mem0 embedding server and the local WorkBuddy gateway. Set the gateway key privately. Run from the repository root. Live runs consume quota for 60 successful generation calls and up to 1,200 extraction calls. Each panel permits seven generation resumes for missing batches.

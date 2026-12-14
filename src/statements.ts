@@ -571,6 +571,27 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
   return /\b(?:permissions?|authori[sz]e[ds]?|you (?:may|can|are allowed to))\b|授权|权限|允许你/iu.test(inferActor && !explicit ? reviewPaperwork(task) : approvalDocuments(task))
 }
 
+// A team transition can expire the whole arrangement even when it covers
+// every order. Do not infer expiry from the completion of an individual item.
+function expiringPractice(text: string) {
+  for (const end of text.matchAll(/\b(?:until|till)\s+([^,;:.!?]+)/giu)) {
+    const before = text.slice(0, end.index).trimEnd()
+    if (before && !/(?:[,;:]|\bthat)$/iu.test(before)
+      && !/\b(?:is|are|am) (?:now |currently )?(?:using|following|working|running|routing|switching|relying)\b/iu.test(before)) continue
+    const actor = /^(?:we|(?:the |our |each |every )?(?:[a-z-]+ ){0,2}(?:staff|team|crew|volunteers?|inspectors?|operators?|employees?|contractors?|suppliers?|managers?|technicians?|reviewers?|engineers?|workers?)) /iu.exec(end[1]!)
+    if (!actor) continue
+    const action = end[1]!.slice(actor[0].length).trim()
+    if (/^(?:completes?|finish(?:es)?|pass(?:es)?) (?:their |the |its )?(?:refresher |mandatory |required |new )?(?:training|onboarding|certification|commissioning|retraining)$/iu.test(action)) return true
+    // Signing off can release an individual item in a permanent process.
+    // Require a separate, time-bounded tool choice to infer a policy change.
+    const main = text.slice(end.index + end[0].length)
+    if (/^(?:renews? (?:their |its )?licen[cs]es?|receives? new equipment|signs? off)$/iu.test(action)
+      && /^, (?:our|the) [\w -]{1,48} (?:uses|use|is using|are using) [\w-]+ (?:to|for) /iu.test(main)
+      && !/\b(?:each|every|per|whenever|hold|keep|wait|pending|remain)\b/iu.test(main)) return true
+  }
+  return false
+}
+
 /** A one-off override can name a default. An ongoing review can instead concern expiring documents. */
 function boundedProcedure(scope: string) {
   // Ignore only durations attached to an individual step or artifact in a recurring rule.
@@ -682,6 +703,7 @@ export function retentionSubject(text: string, includeRequests = false) {
 
 /** Keep independent commands and time limits in force on either side of a note. */
 export function unsafeRetention(text: string) {
+  if (expiringPractice(text)) return true
   if (/(?<!不要|请勿|切勿|别)(?:忘记|忘掉|遗忘)(?:这|此|该|上述|刚才|之前|所有|它)/u.test(text.replaceAll(' ', ''))) return true
   if (/(?:仅|只)(?:限|在|限于)?(?:未来|接下来|今后|之后|后续)[一二三四五六七八九十百两半\d]+(?:分钟|小时|天|日|周|个?月|年)/u.test(text)) return true
   if (/(?:[一二三四五六七八九十百两半\d]+)(?:分钟|小时|天|日|周|个月)内(?:才)?有效/u.test(text)) return true
@@ -856,7 +878,7 @@ function ongoingRequest(text: string) {
 /** Check the full message for refusals and only the declaration for temporary scope. */
 export function skipTeamWrite(task: string, declaration = task, workflows = false, explicit = false) {
   if (declinesMemory(task) || ((workflows || explicit) && excludedWorkflow(task, workflows, explicit))) return true
-  if (workflows && !explicit && unsafeRetention(task)) return true
+  if (workflows && (explicit ? expiringPractice(declaration) : unsafeRetention(task))) return true
   if (workflows && !explicit && /\b(?:never|do not|don['’]t|refuse to) carry (?:this|that|it)\b/iu.test(task)) return true
   if (ambiguousRetention(task, workflows && !explicit)) return true
   let scope = declaration.replace(/(?:从|自)?(?:今天|明天)(?:开始|起|以后)/gu, '')
