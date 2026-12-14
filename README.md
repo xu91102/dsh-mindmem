@@ -61,19 +61,19 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
 
-[The V26 extraction study](research/v26/README.md) used WorkBuddy DeepSeek V4.1 Flash on 600 new synthetic messages. Durable items in one panel described working practices. In the other they explicitly requested retention across sessions. Each panel included 200 durable facts and 100 temporary exceptions.
+[The V27 extraction study](research/v27/README.md) used WorkBuddy DeepSeek V4.1 Flash on 600 new synthetic messages. Durable items in one panel described working practices. In the other they explicitly requested retention across sessions. Each panel included 200 durable facts and 100 temporary exceptions.
 
-| V26 automatic extraction | MindMem | Mem0 OSS 3.3.1 |
+| V27 automatic extraction | MindMem | Mem0 OSS 3.3.1 |
 |---|---:|---:|
-| Ordinary statements | 95% (190/200) | 98% (196/200) |
-| Explicit memory requests | 97.5% (195/200) | 99.5% (199/200) |
-| All durable messages | 96.25% (385/400) | 98.75% (395/400) |
-| Temporary writes ↓ | 0% (0/200) | 98.5% (197/200) |
-| Durable hits plus correct temporary skips | 97.5% (585/600) | 66.33% (398/600) |
-| Extraction tokens per message ↓ | 251.83 | 7920.64 |
-| Tokens per model call ↓ | 391.44 | 7920.64 |
+| Ordinary statements | 96% (192/200) | 100% (200/200) |
+| Explicit memory requests | 98% (196/200) | 99.5% (199/200) |
+| All durable messages | 97% (388/400) | 99.75% (399/400) |
+| Temporary writes ↓ | 0% (0/200) | 99% (198/200) |
+| Durable hits plus correct temporary skips | 98% (588/600) | 66.83% (401/600) |
+| Extraction tokens per message ↓ | 225.33 | 7919.90 |
+| Tokens per model call ↓ | 345.77 | 7919.90 |
 
-A hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. The combined count uses the study mix of 400 durable and 200 temporary messages. Per-message means include local skips at zero tokens. Optional workflow extraction uses `workflowStatements` and needs no additional local model. See the [method and reproduction steps](research/v26/README.md) and [previous results](research/v25/README.md).
+A hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. The combined count uses the study mix of 400 durable and 200 temporary messages. Per-message means include local skips at zero tokens. Optional workflow extraction uses `workflowStatements` and needs no additional local model. See the [method and reproduction steps](research/v27/README.md) and [previous results](research/v26/README.md).
 
 ### Original V13 comparison
 

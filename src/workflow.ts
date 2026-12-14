@@ -1,6 +1,6 @@
 /** Route uncertain work statements to the existing selector without weakening explicit declarations. */
 import { explicitDeclaration } from './declaration.ts'
-import { declinesMemory, isolatedPractice, retentionSubject, teamStatement, temporaryScope, unsafeRetention } from './statements.ts'
+import { crossSessionRequest, declinesMemory, isolatedPractice, retentionSubject, teamStatement, temporaryScope, unsafeRetention } from './statements.ts'
 
 const recipient = /^(?:请|麻烦)?(?:[你您]?让)?(?:你的|您的|我的)?(?:AI)?(?:助手|助理)/iu
 const period = /(?:以后|今后|未来|后续|之后|往后|将来)的?(?:会话|对话|聊天|交流)[中里]?/u.source
@@ -520,10 +520,14 @@ function speakerPractice(text: string) {
 
 // Keep the independent safety checks. A subject accepted by the ordinary
 // workflow parser does not need a second job title or verb whitelist.
+function riskyDetail(fact: string) {
+  return /\b(?:kindly|anyone|everyone|everybody|somebody|anybody|can|may|could|without|race|ages?|therapy|scores?|resumes?|applicants?|consent|attendance|sex|signatures?|grades?|visas?|criminal|pregnan\w*|earnings|social|student\w*)\b/iu.test(fact)
+    || /\b(?:we|you|they|he|she|it) (?:will|can|may|should)|\b(?:disciplin\w*|performance|evaluation reports?|profiles?|probation|savings?|bills?|mobile|numbers?|staff|confidential|personnel|salaries|payslips?|loans?|debts?|financial|insurance|passcodes?|pins?|otps?|mfa|passwords?|admins?|logins?|secrets?|keys?|tokens?|privileges?|start|stop|move(?!-)|print|delete|grant|export|install|execute|submit|purge|pay|upload|clear|restart|revoke|refund|reset|enable|disable|approve|ignore|access|provisional|stopgap|interim|for now|once|unless|pending|while)\b/iu.test(fact)
+}
+
 function eligibleDescription(fact: string) {
   if (limitedProcedure(fact.replace(/\bfirst,? to /iu, 'to ')) || personalRecord.test(fact) || !/^[\w ,.-]+$/u.test(fact)) return false
-  if (/\b(?:kindly|anyone|everyone|everybody|somebody|anybody|can|may|could|without|race|ages?|therapy|scores?|resumes?|applicants?|consent|attendance|sex|signatures?|grades?|visas?|criminal|pregnan\w*|earnings|social|student\w*)\b/iu.test(fact)) return false
-  if (/\b(?:we|you|they|he|she|it) (?:will|can|may|should)|\b(?:disciplin\w*|performance|evaluation reports?|profiles?|probation|savings?|bills?|mobile|numbers?|staff|confidential|personnel|salaries|payslips?|loans?|debts?|financial|insurance|passcodes?|pins?|otps?|mfa|passwords?|admins?|logins?|secrets?|keys?|tokens?|privileges?|start|stop|move(?!-)|print|delete|grant|export|install|execute|submit|purge|pay|upload|clear|restart|revoke|refund|reset|enable|disable|approve|ignore|access|provisional|stopgap|interim|for now|once|unless|pending|while)\b/iu.test(fact)) return false
+  if (riskyDetail(fact)) return false
   const scope = fact.replace(/^(before|after) ((?:a|an|each|every) (?:[a-z-]+ ){1,4})is (?=[a-z-]+ed, )/iu, '$1 $2gets ')
     .replace(/\bpermits? (?=desk |applications?\b)/giu, 'paperwork ')
   const prose = scope.replace(/\brequires an? [A-Z][\w-]* (?=[a-z-]+ )/gu, 'requires ')
@@ -809,6 +813,125 @@ function directedDescription(text: string) {
   return eligibleDescription(fact)
 }
 
+// A work description can include a closed request for cross-session recall.
+// Keep every other clause for local checks. The model sees the original text.
+function procedureBody(text: string) {
+  const parts = text.replace(/[。.]$/u, '').split(/\s*[;；:：]\s*/u)
+  if (parts.length > 2) return
+  if (parts.length === 2 && !crossSessionRequest(parts[0]!) && !crossSessionRequest(parts[1]!.split(/[,，]/u)[0]!)) return
+  const clauses = parts.flatMap(part => part.split(/\s*[,，]\s*/u))
+  if (clauses.length > 6 || clauses.some(clause => !clause)) return
+  const facts = clauses.filter(clause => !crossSessionRequest(clause))
+  if (clauses.length - facts.length > 1) return
+  const fact = facts.join(', ')
+  if (!fact || /助手|助理|请|麻烦|记忆|会话|\b(?:please|kindly|assistant|remember|preserve|recall|conversations?|chats?)\b/iu.test(fact)) return
+  return { fact, directed: clauses.length > facts.length }
+}
+
+// Treat an ambiguous word as a work object only inside a complete procedure.
+// Check every word, including modifiers and the objects of coordinated verbs.
+const procedureNoun = new RegExp('^(?:' + machinePart + '|' + measurement
+  + '|(?:release|build|test|task|issue|ticket|report|deployment|service|archive|artifact|application|package|library|environment|project|workflow|production|request|review|change|job|validation|quality|integration|testing|compression|compatibility|automation|order|inspection|delivery|record|schedule|template|benchmark|check|configuration|assignment|plan|module|component|layout|workload|format|operation|notification|queue|note|fix|candidate|dashboard|dependency|version|run|file|capacity|session|batch|spike|work|setting|rollout|supplement|binding)s?|libraries|dependencies|status|profiling|growth|efficiency|sizing|usage|high-water|marks)$', 'iu')
+const workModifier = /^(?:the|our|an?|in|inside|across|under|via|using|for|from|to|with|of|by|on|so|during|before|after|and|is|every|each|all|only|usually|regularly|always|standard|practice|recurring|rule|default|team|department|group|engineering|engineers|operations|platform|data|administrators|infrastructure|production|planning|scheduled|continuous|concurrent|existing|incoming|unverified|missing|confirmed|archived|peak|retained|worker|pool|load|concurrency|product|reviewer|productivity|presentation|formatting|style|theme|internal|onboarding|typography|colou?r|tone|treatment|aligned|consistent|training|announcement|announcements|reliability|support|service|delivery|labou?r|frontend|whole-service|analysis|bottleneck|heap-growth|preparation|several)$/iu
+const workVerb = /^(?:uses?|maintains?|applies|discover|flag|flags|keeping|examine|adjust|assess|spot|monitored|tracked|measured|recorded|reviewed|compress|produced|prepare|prepared|showing|verifies|validates|recording|tracking|reviewing)$/iu
+const organization = /^(?:[a-z-]+ ){0,5}(?:automation|infrastructure|testing|tooling|engineering|management|development|operations|administration|production|planning|coordination|support|maintenance|department|group|team|unit|office|desk|services) (?=[a-z]+s )/iu
+const professional = /^(?:[a-z-]+ ){0,3}(?:engineers|developers|operators|administrators|architects|leads|coordinators|managers|reviewers|analysts) /iu
+
+const unitWord = /^(?:the|our|automation|infrastructure|testing|tooling|engineering|management|development|operations|administration|production|planning|coordination|support|maintenance|department|group|team|unit|office|desk|services|engineers|developers|operators|administrators|architects|leads|coordinators|managers|reviewers|analysts|learning|education|customer|reliability|service|product|performance|benchmarking|platform|data|database|memory|memory-management|technical|release|build|security|software|delivery|review|estimating|commercial|quality|scheduling|design|integration|compatibility|deployment|test|system|systems|network|mobile|backend|frontend)$/iu
+
+function linkedStep(step: string, infinitive: boolean) {
+  if (/^(?:(?:the (?:group|team) )?(?:flags|tracks|checks|reviews|compares|records|tests|verifies|uses)|keeping|tracking|recording|measuring) /iu.test(step)) return true
+  if (infinitive && /^(?:adjust|discover|measure|compare|verify|check|record|review|flag) /iu.test(step)) return true
+  return /^(?:memory |[.][a-z0-9]+(?:\.[a-z0-9]+)* formats?\b|(?:type|layout|fonts?|style|formatting|colou?r)(?: [a-z-]+)? (?:consistent|aligned)|(?:labou?r|delivery|release|service) notes? (?:inside|in|under|using) )/iu.test(step)
+}
+
+function workRelation(fact: string) {
+  if (!/^[\w .-]+(?:, [\w .-]+){0,3}$/u.test(fact) || /\b(?:hiring|personal|contracts?|physical|measurements?|workers?(?! pool)|employees?|people|hr|fictional|imaginary|invented|hypothetical)\b/iu.test(fact)) return false
+  const main = fact.replace(/^(?:for|before|after|when|whenever|during|in|on) [\w -]{1,90}, /iu, '')
+  const subject = (professional.exec(main) ?? organization.exec(main))?.[0]
+  if (subject && !subject.trim().split(' ').every(word => unitWord.test(word))) return false
+  const policy = /^(?:(?:the|our) )?(?:standard practice|recurring rule|default (?:workflow|practice)) (?:is|for) /iu.test(main)
+  const passive = /^(?:memory|heap|cache) [a-z-]+ (?:for [\w-]+ )?is (?:recorded|tracked|measured|monitored) by (?:the|our) /iu.test(main)
+  if (!subject && !policy && !passive) return false
+  if (subject && !operation.test(main.slice(subject.length)) && !workVerb.test(main.slice(subject.length).split(' ')[0]!)) return false
+  if (!/\b(?:in|inside|using|via|with|under|uses?|to|across|by|for) \S/iu.test(main)) return false
+  const steps = main.replace(/\bbefore and after (?=every |each )/iu, 'before ').split(/, (?:and )?| and /iu)
+  const infinitive = policy || professional.test(main) || /\bto [a-z]+ /iu.test(steps[0]!)
+  if (steps.slice(1).some(step => !linkedStep(step, infinitive))) return false
+
+  // Check the original sentence for grants and personal details before
+  // interpreting a capitalized label as a tool or a reference.
+  const topic = fact.replace(/\bso they can (?=track|spot|identify|measure|monitor)/iu, 'to ')
+    .replace(/\bperformance (?=test|benchmark|engineering|team|metrics?|monitoring)/iu, '')
+  if (personalRecord.test(fact) || riskyDetail(topic) || limitedProcedure(fact)) return false
+  if (/\bwith [A-Z][a-z]+ (?:in|inside|using|under|via) [A-Z]/u.test(fact)) return false
+  if (/\bcandidates?\b/iu.test(fact.replace(/\brelease candidates?\b|\bcandidate (?=build|release)/giu, ''))) return false
+  const scope = topic.replace(/^(?:the |our )?customer (?=(?:support|service|education) (?:group|team|department) )/iu, '')
+    .replace(/ (?:\.\w+(?:\.\w+)*|\w+(?:\.\w+)+)\b(?= (?:and|formats?|files?|archives?|packages?|extensions?))/giu, ' format')
+    .replace(/(\b(?:checks?|shows?|showing|tracks?|flags?|includes?|records?|keeps?|reviews?) )only (?=(?:[a-z-]+ ){0,2}[a-z-]+s\b)/iu, '$1')
+    .replace(/\bis (?=(?:to (?:run|check|review|compare|record)|tracked|reviewed|recorded|monitored|measured) )/iu, '')
+  if (!isolatedPractice(scope, true) || temporaryScope(scope, true)) return false
+  const words = scope.replace(professional, '').replace(organization, '')
+    .replace(/\bthrough [a-z][\w-]* (?=bindings?\b)/iu, '')
+    .replace(/\b(?:maintains|prepares|reviews) [A-Z][\w-]* (?=(?:style |theme )?(?:libraries|templates|dashboards|traces|layouts|metrics|formats)\b)/gu, '')
+    .replace(/\b(?:uses?|runs?|applies|using|in|inside|with|under|via) [A-Z][\w-]*\b/gu, '')
+    .replace(/\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b/gu, '')
+    .replace(/\b[A-Z]{2,5} (?=[a-z-]+ (?:checks?|tests?|builds?))/gu, '')
+    .split(/[, ]+/u).filter(Boolean)
+  return words.some(word => procedureNoun.test(word)) && words.every(word =>
+    procedureNoun.test(word) || workModifier.test(word) || workVerb.test(word) || operation.test(word + ' '))
+}
+
+// A reporting cycle and the period covered by the records must agree.
+// Match the complete procedure so a second time limit cannot be discarded.
+function cycleReport(text: string) {
+  const report = /^(每周[一二三四五六日天]|每月(?:初|末))(?:上午|下午)?[,，]?/u
+  const compact = text.replaceAll(' ', '').replace(/[。.]$/u, '')
+  const front = report.exec(compact)
+  const fact = front ? compact.slice(front[0].length) : compact
+  const actor = processActor.exec(fact)?.[0]
+  if (!actor) return false
+  const activity = fact.slice(actor.length)
+  const schedule = front ?? report.exec(activity)
+  if (!schedule) return false
+  const clause = front ? activity : activity.slice(schedule[0].length)
+  const match = /^(?:在[\w-]+(?:中|上)?|按固定流程)(?:汇总|整理|复核|核对)本([周月])(\p{Script=Han}{2,10})(?:[,，]默认由负责人审核)?$/u.exec(clause)
+  return !!match && match[1] === schedule[1]![1] && artifact.test(match[2]!)
+}
+
+function auditItems(body: string) {
+  const items = /(?:核对|检查|确认|复核)([^,]+)是否(?:一致|匹配|齐全|相符|正确|完整)$/u.exec(body)?.[1]
+  if (!items?.includes('、')) return
+  return items.split(/[、与和及]/u).every(item => feature.test(item) || artifact.test(item) || processObject(item)
+    || /^(?:归档)?(?:文件的?)?(?:类型|大小|目录结构|扩展名|文件头|文件名|后缀|格式)$/u.test(item))
+}
+
+function processRelation(fact: string, directed: boolean) {
+  if (!/^[\p{Script=Han}\w ,、.-]+$/u.test(fact) || /[a-z]{2,} [a-z]{2,}/iu.test(fact)) return false
+  const compact = fact.replaceAll(' ', '')
+  const subject = technicalRole.exec(compact)?.[0] ?? processActor.exec(compact)?.[0] ?? /^(?:质检|质量|项目|生产|运营|设计|研发|安全)(?:主管|经理)/u.exec(compact)?.[0]
+  if (!subject) return false
+  const body = compact.slice(subject.length)
+  const regular = /每(?:个|台|次|一|批|轮|季|月|周|日|年|当)|所有|常规|固定|默认|一律|统一|通常|凡是/u.test(body)
+  const audit = auditItems(body)
+  if (audit === false || (!audit && !(directed && regular))) return false
+  if (!/^(?:在|每|按|使用|用|通过|采用|借助|依据|依靠|要求|默认|所有|一律|通常|统一)/u.test(body)
+    || !/(?:构建|发布|版本|文件|格式|订单|校验|项目|任务|流程|交接|测试|归档|复核|文档|验收|清单|报表|抽查|质检|产品|图纸|报告|复盘|进度|面板|看板|汇总)/u.test(body)) return false
+  if (privateDetail.test(compact) || unrelatedAction.test(compact) || uncertainSubject.test(compact) || directedRisk.test(compact)) return false
+  const terms = body.replace(/[\w-]+/gu, ',').split(/[,、]|默认|一律|统一|通常|所有|相关|使用|按照|通过|采用|借助|依据|依靠|要求|完成|返修(?:车|设备|产品)?|出厂|全部|等级线|生产线|上线|每个?|一次|都会|是否|复盘|进行|看板|抽查|整理|核对|产物|仪表盘|截图|本地|勾选|拍照|终检|一致性|进度|汇总|大小|目录结构|扩展名|文件头|类型|打包|季度|归档|作为|会议|各组|[前时在按对与和及的并都每次台月周轮用做]/u)
+  if (terms.some(term => term && !feature.test(term) && !artifact.test(term) && !processObject(term))) return false
+  const scope = compact.replace(/(每[^,]{0,46}(?:完成|进行|执行|做))一次(?=\p{Script=Han}{1,10}(?:检查|测试|校验|抽查|复核))/u, '$1')
+  return !limitedPeriod.test(scope) && isolatedPractice(scope) && !temporaryScope(scope, true)
+}
+
+function reviewProcedure(text: string) {
+  const body = procedureBody(text)
+  if (!body) return false
+  return /\p{Script=Han}/u.test(body.fact)
+    ? processRelation(body.fact, body.directed)
+    : workRelation(body.fact)
+}
+
 /**
  * Resolve a soft scope or retention ambiguity. Independent limits and privacy
  * checks still apply to the complete underlying fact. Approval only enables
@@ -816,10 +939,12 @@ function directedDescription(text: string) {
  */
 export function reviewablePractice(text: string) {
   if (Buffer.byteLength(text) > 2048 || /[\n\r\t]/u.test(text) || declinesMemory(text) || explicitDeclaration(text)) return false
+  if (unsafeRetention(text)) return false
+  if (cycleReport(text)) return true
   if (/试点|试行|试用|暂用|暂行|本周|期间|单次|某次|一次性|限时|过渡|体验期|本轮|本季|本年度|本月|这(?:周|个月)|临时性|指纹|生物特征|病假|基因|人脸|医疗|隐私|保险|考勤|成绩/u.test(text)) return false
   const topic = text.replace(/^((?:The|Our) HR) Records (?=(?:team|department|group) )/iu, '$1 ')
   if (/\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu.test(topic)) return false
-  if (unsafeRetention(text)) return false
+  if (reviewProcedure(text)) return true
   if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
   if (/\p{Script=Han}/u.test(text) ? processDescription(text, false) : linkedProcedure(text)) return true
   if (resourcePractice(text) || engineeringCheck(text) || settingPolicy(text)) return true

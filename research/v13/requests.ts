@@ -52,6 +52,7 @@ export function studyReport(study: string) {
     case 'v24': return new URL('../v24/summary.json', import.meta.url)
     case 'v25': return new URL('../v25/summary.json', import.meta.url)
     case 'v26': return new URL('../v26/summary.json', import.meta.url)
+    case 'v27': return new URL('../v27/summary.json', import.meta.url)
     default: throw new Error('Unknown paired extraction study')
   }
 }

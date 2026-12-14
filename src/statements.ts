@@ -644,6 +644,19 @@ function retentionIntent(text: string) {
   return requestsRetention(text.replace(/演示(?=中|时|则)/gu, '展示'))
 }
 
+function retentionNote(note: string, includeRequests: boolean) {
+  return delegatedInstruction.test(note.trim()) || instructionZh.test(note.replaceAll(' ', ''))
+    || (includeRequests && (periodFirst.test(note.trim()) || requestOnly.test(note.trim())))
+}
+
+/** Match a complete request referring only to the surrounding statement. */
+export function crossSessionRequest(clause: string) {
+  if (!/助手|助理|\bassistant\b/iu.test(clause)) return false
+  const note = clause.replace(/^恳请/u, '请').replace(/(?:固定|周期)(?=要求|惯例|规则)/u, '默认')
+    .replace(/^kindly /iu, 'please ').replace(/\bupcoming\b/iu, 'future')
+  return retentionNote(note, true)
+}
+
 /** Return an intact fact only when exactly one edge is a cross-session note. */
 export function retentionSubject(text: string, includeRequests = false) {
   if (Buffer.byteLength(text) > 2048 || /[\n\r\t!?！？]/u.test(text) || !retentionIntent(text)) return
@@ -651,8 +664,7 @@ export function retentionSubject(text: string, includeRequests = false) {
   const separator = /[;；]/u.test(body) ? /[;；]/u : /[，,:：]/u
   const parts = body.split(separator)
   if (parts.length < 2 || parts.some(part => !part.trim())) return
-  const note = (s: string) => delegatedInstruction.test(s.trim()) || instructionZh.test(s.replaceAll(' ', ''))
-    || (includeRequests && (periodFirst.test(s.trim()) || requestOnly.test(s.trim())))
+  const note = (s: string) => retentionNote(s, includeRequests)
   const first = parts[0]!
   const last = parts.at(-1)!
   if (note(first) === note(last)) return
@@ -662,6 +674,27 @@ export function retentionSubject(text: string, includeRequests = false) {
 
 /** Keep independent commands and time limits in force on either side of a note. */
 export function unsafeRetention(text: string) {
+  // A grouped report can name a field after "by". An author named on a
+  // stored report needs separate treatment from a classification field.
+  if (/\b(?:stores?|saves?|archives?|files?|records?) (?:[a-z-]+ ){0,2}(?:reports?|records?|forms?|reviews?|applications?) by (?!Date |Status |Type |Project |Team |Category )[A-Z][a-z]+ (?=in|using|inside|under|with)\b/u.test(text)) return true
+  if (/(?:[,;] |\b(?:in|inside|using|via) [\w-]+ and )update settings(?: now)?[.!]?$/iu.test(text)) return true
+  // A singular subject requires a matching verb on a coordinated step.
+  if (/^(?:the|our) (?:[a-z-]+ ){0,4}(?:team|group|department) [a-z]+s [^;,]*(?:, | and )(?:run (?:all|the|every|each|an?) |update (?:the|all|our|production|system|project) settings\b)/iu.test(text)
+    && !/\bto [a-z]+ /iu.test(text.split(/, | and /iu)[0]!)) return true
+  if (/(?:归档|存储|保存|收集|整理|汇总)\p{Script=Han}{1,8}的简历|心电图|征信|学号|服刑|\b(?:psychotherapy|fingerprints?|drug screening|membership records?|(?:add|change|grant|modify)(?:s|ing)? (?:new )?access rights|job (?:applications?|candidates?))\b/iu.test(text)) return true
+  if (/(?:这|本)个?(?:月|周|季度|年度)(?:结束时?|末)(?:停用|停止|终止|撤销|取消)|\b(?:remember|retain|keep|preserve) (?:this|that|it) until\b/iu.test(text)) return true
+  if (/\b(?:anyone|anybody|everyone|everybody) (?:can|may|is allowed to) (?:approve|change|access|edit|modify|view|delete)\b/iu.test(text)) return true
+  // A short modifier can mean a team, machine, status or time period.
+  // Require a personal cue instead of rejecting every short modifier.
+  const owner = /(?:归档|保存|汇总|收集)\s*(\p{Script=Han}{2,3})的\p{Script=Han}{0,6}(?:资料|报告|信息|档案|简历|记录)/gu
+  for (const match of text.matchAll(owner)) {
+    const name = match[1]!
+    if (/^(?:学生|学员|职工|员工|同事|求职者|应聘者|申请人|候选人|当事人|家长|儿童|教师|个人|患者|病人|居民|新人|家属|会员|访客|用户|顾客|客户)$/u.test(name)) return true
+    // Surnames alone collide with shifts, measurements and technical terms.
+    const family = /^(?:欧阳|司马|诸葛|上官|[赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜谢邹苏潘葛范彭鲁韦马方任袁柳唐薛雷贺倪汤殷罗郝安常傅齐康余顾孟黄萧尹姚汪毛邵戴宋熊杜董梁郭林徐高胡邓刘肖程冉段石田钟邱白江廖易夏谭龚卢叶丁崔黎曾蔡贾])/u.exec(name)?.[0]
+    if (family && !/^周[一二三四五六日天]$/u.test(name)
+      && /^(?:[一二三四五六七八九十某]|[小大文雨晓子国嘉家志世天思雅清宇建美俊佳丽海雪德明浩立伟永玉秀华安新启慧春静学泽云]?[明红华伟强芳娜磊军洋勇敏杰丽涛平刚燕艳梅玲娟峰鑫超霞鹏辉飞帅龙亮斌波雯欣琳宇瑞宁婷林健阳浩凯晨慧文静轩然博荣雪琪萍云玉丹诚航涵兰彬洁秀清豪旭东颖宏帆生贤])$/u.test(name.slice(family.length))) return true
+  }
   if (/(?:仅|只)(?:持续|延续|维持|有效)(?:到|至)|这回(?:先|只|暂|改|用)/u.test(text)) return true
   if (/^(?:I |As an? )/iu.test(text) && /\b(?:diagnos(?:is|es|ed)|employees?|salar\w*|earnings|(?:in|during|for|on) (?:this |a |the )(?:pilots?|trials?)(?! [a-z-]))\b/iu.test(text)) return true
   // A weekday may introduce a regular job. A second bound still ends it.
