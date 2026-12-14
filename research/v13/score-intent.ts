@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { model } from '../live-gateway.ts'
-import { extraction } from '../v9/results.ts'
+import { studyReport } from './requests.ts'
+import { extraction, round } from '../v9/results.ts'
 
 const [root, study = 'intent'] = process.argv.slice(2)
-assert(root && (study === 'intent' || study === 'semantic'))
-const { seeds } = JSON.parse(readFileSync(new URL(study + '-summary.json', import.meta.url), 'utf8'))
+assert(root)
+const { seeds } = JSON.parse(readFileSync(studyReport(study), 'utf8'))
 const seen = new Set<string>()
 function check(mode: 'ordinary' | 'direct') {
   const dir = join(root!, mode)
@@ -20,7 +21,21 @@ function check(mode: 'ordinary' | 'direct') {
       seen.add(text.trim())
     }
   }
-  return extraction(dir, true)
+  return extraction(dir, true, study === 'v14')
 }
 assert.notEqual(seeds.ordinary, seeds.direct)
-console.log(JSON.stringify({ seeds, model, mem0: '3.3.1', ordinary: check('ordinary'), direct: check('direct') }, null, 2))
+const ordinary = check('ordinary')
+const direct = check('direct')
+function pooled(arm: 'mindmem' | 'mem0') {
+  const a = ordinary[arm]
+  const b = direct[arm]
+  assert(a.totalDS !== undefined && b.totalDS !== undefined)
+  const totalDS = a.totalDS + b.totalDS
+  const calls = a.calls + b.calls
+  return {
+    durable: a.durable + b.durable, directed: b.durable, temporaryWrites: a.temporaryWrites + b.temporaryWrites,
+    calls, totalDS, meanDS: round(totalDS / (ordinary.total + direct.total)), perCall: calls ? round(totalDS / calls) : null,
+  }
+}
+const combined = study === 'v14' ? { mindmem: pooled('mindmem'), mem0: pooled('mem0') } : undefined
+console.log(JSON.stringify({ seeds, model, mem0: '3.3.1', ordinary, direct, combined }, null, 2))

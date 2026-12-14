@@ -49,3 +49,25 @@ it('keeps the semantic filter holdout separate from both earlier panels', async 
   expect(new Set(seeds).size).toBe(4)
   for (const seed of seeds) expect(seed).toMatch(/^[a-f0-9]{32}$/u)
 })
+
+it('uses distinct V14 domains and seeds with the same paired extraction protocol', async () => {
+  const { semantic } = await import('../research/v13/requests.ts')
+  const { v14 } = await import('../research/v14/requests.ts')
+  const previous = new Set([...confirmation, ...sectors, ...semantic.ordinary, ...semantic.direct])
+  const all = ['v13/intent-summary', 'v13/semantic-summary', 'v14/summary'].flatMap(file => {
+    const path = new URL('../research/' + file + '.json', import.meta.url)
+    return Object.values(JSON.parse(readFileSync(path, 'utf8')).seeds)
+  })
+  expect(new Set(all).size).toBe(6)
+  for (const seed of all) expect(seed).toMatch(/^[a-f0-9]{32}$/u)
+  for (const mode of ['ordinary', 'direct'] as const) {
+    expect(v14[mode]).toHaveLength(shardCount)
+    for (const [i, sector] of v14[mode].entries()) {
+      expect(previous.has(sector)).toBe(false)
+      previous.add(sector)
+      const batches = requests(i, sector, mode === 'direct')
+      expect(batches).toHaveLength(6)
+      expect(batches.every(b => b.prompt.includes(sector))).toBe(true)
+    }
+  }
+})

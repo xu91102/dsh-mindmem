@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Run both V13 follow-up panels outside the checkout. Each shard uses independent stores.
+# Run both extraction panels outside the checkout. Each shard uses independent stores.
 set -euo pipefail
 umask 077
 test "${MINDMEM_INTENT_LIVE:-}" = yes || { echo 'Enable live intent evaluation explicitly' >&2; exit 1; }
 : "${MAGPIE_GATEWAY_KEY:?Configure your local gateway}" "${RUN:?Use a new directory outside the checkout}"
 test ! -e "$RUN"
 study=${1-intent}
-case "$study" in intent|semantic) ;; *) echo 'Expected intent or semantic' >&2; exit 1;; esac
+case "$study" in intent|semantic|v14) ;; *) echo 'Expected intent, semantic or v14' >&2; exit 1;; esac
 resumes=${MINDMEM_GENERATION_RESUMES:-0}
 case "$resumes" in [0-7]) ;; *) echo 'Expected 0 to 7 generation resumes' >&2; exit 1;; esac
 RUN=$(cd -- "$(dirname -- "$RUN")" && pwd -P)/$(basename -- "$RUN")
@@ -16,6 +16,7 @@ port=${PORT:-48626}
 node --input-type=module -e '
   import assert from "node:assert/strict"
   import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
+  import { studyReport } from "./research/v13/requests.ts"
   import { join } from "node:path"
   const [run, p, study] = process.argv.slice(1)
   const port = Number(p)
@@ -23,7 +24,7 @@ node --input-type=module -e '
   assert.equal(JSON.parse(readFileSync("research/mem0/node_modules/mem0ai/package.json")).version, "3.3.1")
   const response = await fetch("http://127.0.0.1:" + port + "/health", {redirect: "error", signal: AbortSignal.timeout(5000)})
   assert(response.ok)
-  const { seeds } = JSON.parse(readFileSync("research/v13/" + study + "-summary.json", "utf8"))
+  const { seeds } = JSON.parse(readFileSync(studyReport(study), "utf8"))
   assert.notEqual(seeds.ordinary, seeds.direct)
   for (const mode of ["ordinary", "direct"]) {
     const dir = join(run, mode)

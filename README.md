@@ -59,14 +59,20 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 
 <a id="comparison"></a>
 <a id="benchmarks"></a>
-## MindMem and Mem0 OSS in the V13 evaluation
+## MindMem and Mem0 OSS
 
-[The local filtering holdout](research/v13/README.md#semantic) used WorkBuddy DeepSeek V4.1 Flash and Mem0 OSS 3.3.1. On 600 new synthetic messages, MindMem retained **390/400** durable facts and wrote records for **0/200** temporary exceptions. The panels distinguish ordinary statements from explicit requests for future use.
+[The V14 extraction study](research/v14/README.md) used WorkBuddy DeepSeek V4.1 Flash on 600 new synthetic messages. One panel described working practices. The other explicitly asked the assistant to remember them across sessions. Each panel included 200 durable facts and 100 temporary exceptions.
 
-| Follow-up | MindMem durable hits | Mem0 durable hits | MindMem temporary writes ↓ | Mem0 temporary writes ↓ |
-|---|---:|---:|---:|---:|
-| 普通陈述 / Ordinary | 95.5% (191/200) | 97% (194/200) | 0/100 | 99/100 |
-| 主动请求 / Directed | 99.5% (199/200) | 97.5% (195/200) | 0/100 | 94/100 |
+| V14 automatic extraction | MindMem | Mem0 OSS 3.3.1 |
+|---|---:|---:|
+| Ordinary statements | 99% (198/200) | 99.5% (199/200) |
+| Explicit memory requests | 96.5% (193/200) | 100% (200/200) |
+| All durable messages | 97.75% (391/400) | 99.75% (399/400) |
+| Temporary writes ↓ | 0% (0/200) | 97% (194/200) |
+| Extraction tokens per message ↓ | 243.39 | 7919.38 |
+| Tokens per model call ↓ | 373.49 | 7919.38 |
+
+A hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. Per-message means include local skips at zero tokens. Optional workflow extraction uses `workflowStatements` and needs no additional local model. See the [method and reproduction steps](research/v14/README.md) and [previous results](research/v13/README.md#semantic).
 
 ### Original V13 comparison
 

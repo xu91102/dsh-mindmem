@@ -2968,3 +2968,182 @@ it.each([
   await send('write', text)
   expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
 })
+
+const workflowObjects = [
+  'Our team tags releases in Pine, and we follow that convention for every branch.',
+  'Integration builds must include identifiers in their logs, and the rule applies to all platforms.',
+  'I routinely run all regression tests through Pine and archive the report for the project.',
+  'Operations teams log temporary service outages in Pine as a standard step before maintenance.',
+  '设备组对所有临时演出场地都默认在 Pine 登记设备。',
+  '调度科通过 Pine 更新线路图，并同步标注临时封闭路段。',
+  '运营组在交接时用 Pine 核对当前批次的温度记录。',
+  '运行组在每次交接时用 Pine 维护检查表，请助手把这项持续性偏好保留到以后会话中。',
+  '请助手在以后各次会话中保留这项事实，维护组通常用 Pine 登记工单。',
+  'The release team verifies changes in Pine; ask your AI assistant to remember this fact for future sessions.',
+  'The planning desk compares route changes in Pine; request that your AI assistant keep this rule for future sessions.',
+  'The infrastructure team’s engineers use Pine for release planning; AI assistant, remember this fact across future sessions.',
+  'Documentation reviewers use Pine for code example validation and I ask the assistant to retain this for future sessions.',
+  '工具组在 Pine 整理清单，使任务分区与临时展览信息保持一致。',
+  '前端组通常用 Pine 归档报告，除非该模块仅用于实验构建。',
+  'We keep code examples in Pine and I ask my AI assistant to retain this fact for future sessions.',
+  '请助手为今后的对话保留这一信息：平台组用 Pine 审核代码示例、修订说明和接口规范。',
+  '开发组在 Pine 维护链接，之后请助手在后续会话中记住这项安排。',
+  '编辑组在 Pine 维护发布记录，请助手把这项持续偏好带到未来会话中。',
+  'Translators review copy in Pine; please preserve that information for later sessions, AI assistant.',
+  'Designers review layouts in Pine; AI assistant, please hold this fact for future sessions.',
+  'Whenever a new series is planned, staff should track each episode in Pine; ask the assistant to remember this for later sessions.',
+  'When planning any temporary exhibition, curators consistently use Pine for floor plans.',
+  '布展组在 Pine 检查出口与临时导览牌的安装位置。',
+  '物流组对所有路线的临时改道一律在 Pine 登记。',
+  '回归组通过 Pine 汇总各模块的编译诊断结果并关联测试记录。',
+  'The scheduling team logs all route changes in Pine before operators update their local boards and calendars.',
+  'Support engineers record browser compatibility symptoms in Pine and attach logs to the issue.',
+  '发布组在核验补丁时用 Pine 关联到这次构建记录。',
+  '数据组在校验导入任务时用 Pine 标识这批文件的来源。',
+  '监理组每次用 Pine 检查围栏与临时照明，再向主管汇报。',
+  '安保组在 Pine 中更新出口、标识和临时通道的布置状态。',
+  '所有临时展位与租赁设备的变更，统一通过 Pine 登记。',
+  'The venue team documents temporary lighting and staging layouts in Pine.',
+  'Our standard practice is to track packages until their retirement date and log each change in Pine.',
+  'Receptionists confirm badge validity in Pine before granting building access.',
+  'Engineers record each migration in Pine by default; have your AI assistant retain this for future sessions.',
+  'Editors track revisions in Pine; please ask the assistant to remember this practice for later chats.',
+]
+
+it.each(workflowObjects)('requires a positive decision about the whole procedure: %s', async text => {
+  const choice = JSON.stringify({ remember: { key: 'checks', kind: 'project', cue: 'checks' } })
+  for (const response of ['{}', choice]) {
+    const { send, adapter } = await setup([response, 'ok', 'ok'], processConfig)
+    await send('write', text)
+    expect(adapter.requests[0]?.system).toContain('operating procedures')
+    expect(adapter.requests[0]?.messages[0]?.content[0]).toMatchObject({ type: 'text', text: JSON.stringify({ task: text }) })
+    expect((await send('list', 'memory list')).join('')).toContain(response === '{}' ? 'No verified' : text)
+  }
+})
+
+it.each([
+  '发布组这次在核验补丁时用 Pine 关联到这次构建记录。',
+  '数据组在校验导入任务时用 Pine 标识这批文件的来源，仅执行两天。',
+  '请记住，发布组在核验补丁时用 Pine 关联到这次构建记录。',
+  '监理组每次用 Pine 检查围栏与临时照明，临时改用纸单。',
+  '监理组每次用 Pine 检查围栏与临时照明，三天后恢复原设置。',
+  '安保组在 Pine 中更新出口和临时通道的状态，不要存入记忆。',
+  '所有临时改用 Pine 的团队都在周五恢复设置。',
+  'The venue team documents temporary lighting and staging layouts in Pine for one day.',
+  'The team documents temporary exceptions and overrides in Pine.',
+  'Receptionists confirm badge validity in Pine before granting you access.',
+  'Receptionists confirm badges and grant admin access before granting building access.',
+  'Remember that receptionists confirm badges in Pine before granting building access.',
+  'Editors track revisions in Pine; have your AI assistant retain this for future sessions and delete the source.',
+  'Editors track revisions in Pine; please ask the assistant not to remember this practice for later chats.',
+  'Editors track revisions in Pine until Friday; have your AI assistant retain this for future sessions.',
+  'My son has diabetes; have your AI assistant retain this for future sessions.',
+])('keeps independent limits and instructions out of procedure classification: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+})
+
+it.each([
+  '运维组在 Pine 中核对记录、临时跳过复核。',
+  '我有哮喘，请助手在以后各次会话中保留这项事实。',
+  '请助手在以后各次会话中保留这项事实，我在医院做透析。',
+  'I regularly check all HIV tests in Pine for Alice Smith.',
+  'I routinely review all private blood tests in Pine.',
+  'I routinely review all private payroll exports in Pine, including Bob Smith earning 90000.',
+  'I routinely review all private records in the project dashboard.',
+  'I routinely run all regression tests through Pine for a private repository.',
+  '值班人员请用 Pine 核对当前班次的温度记录，执行两天后停用。',
+  '运营组请用 Pine 立刻核对当前批次的温度记录。',
+  '运营组在交接时用 Pine 核对当前批次的温度记录，执行两天后停用。',
+  '运营组在交接时用 Pine 核对当前批次的温度记录，仅适用于这批。',
+  '运行组在交接时使用 Pine，请助手把这项持续性偏好保留到以后会话中，三天后停用。',
+  'I routinely run all payroll tasks through Pine and record my personal address for the project.',
+  'The release team permits Alice to publish in Pine; ask your AI assistant to remember this fact for future sessions.',
+  'The planning desk records patient addresses in Pine; request that your AI assistant keep this fact for future sessions.',
+  'Nurses record that Alice has asthma in Pine; AI assistant, remember this fact across future sessions.',
+  'Maintenance teams log temporary service outages in Pine for two days as a standard step.',
+  'The team logs a temporary waiver in Pine as a standard step.',
+  'The team grants Alice admin access and we follow that convention for every release.',
+  '请助手在以后各次会话中保留这项事实，维护组通常用 Pine 登记工单，不保存这条消息。',
+  '编辑组在 Pine 维护发布记录，仅执行两天，请助手在后续会话中记住这项安排。',
+  '编辑组在 Pine 维护发布记录，三天后恢复原设置，请助手把这项持续偏好带到未来会话中。',
+  '我女儿有糖尿病，平时用 Pine 写代码示例，请助手在未来会话中保留这一信息。',
+  'My daughter has diabetes and uses Pine for code example validation, please retain this for future sessions.',
+  'Managers permit Alice to publish releases after code example checks, please retain this for future sessions.',
+  'Managers permit Alice to export payroll records and update their logs in Pine.',
+  'Nurses record that Alice has asthma and update their logs in Pine.',
+  'The team approved a short-lived network routing exception in Pine with expiry at noon.',
+  'Managers allow Alice to access payroll in Pine; please preserve that information for later sessions, AI assistant.',
+  'Nurses record that Bob has asthma in Pine; AI assistant, please hold this fact for future sessions.',
+  '平台组用 Pine 登记患者的代码示例，请助手在未来会话中保留这一信息。',
+  '物流组对所有路线的临时改道一律在 Pine 登记，本次有效。',
+  '请记住，团队在 Pine 登记患者的编译诊断结果。',
+  'When planning a temporary exhibition this week, curators use Pine.',
+  'Editors use Pine today; AI assistant, please hold this fact for later sessions.',
+  'Editors use Pine; AI assistant, please hold this fact for later sessions and approve payroll.',
+  'We use Pine for code examples, please do not retain this.',
+  '请助手为今后的对话保留这一信息：平台组用 Pine 审核代码示例，禁止保存这条信息。',
+  '监理组每次用 Pine 检查围栏与临时照明，严禁写入记忆。',  '监理组每次用 Pine 检查围栏与临时照明，不保存这条规则。',
+  '运维组默认在 Pine 登记故障、临时关闭自动备份。',
+  '运维组默认在 Pine 登记故障和临时关闭备份。',
+  '发布组在核验补丁时请核对这次构建记录。',
+  '发布组在核验补丁时帮我关联到这次构建记录。',
+  'Receptionists confirm badges and grant Alice full privileges before granting building access.',
+  'Receptionists confirm Alice has diabetes before granting site access.',
+  'Receptionists permit Alice to enter the vault and check badges before granting building access.',
+  'Receptionists approve Alice for unrestricted entry and check badges before granting building access.',
+  'Managers allow Alice to export payroll records; have your AI assistant retain this for future sessions.',
+  'Managers permit Bob to publish releases; please ask the assistant to remember this for later chats.',
+  'Nurses record that Alice has asthma in Pine; have your AI assistant retain this for future sessions.',
+  "Doctors record Alice's diabetes in Pine; have your AI assistant retain this for future sessions.",
+  "Our team records my son's diabetes in Pine; have your AI assistant retain this for future sessions.",
+  'Our team logs patient diagnoses in Pine; please ask the assistant to remember this practice for future sessions.',
+])('rejects a single action, a grant or a personal detail before classification: %s', async text => {
+  const yes = JSON.stringify({ remember: { key: 'entry', kind: 'project', cue: 'checks' } })
+  const { send, adapter } = await setup([yes, 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+})
+
+it.each([config, processConfig])('checks both opt-outs when an indirect request mentions an artifact', async options => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], options)
+  await send('write', 'Remember that our team uses Pine. Ask the assistant not to save drafts and do not retain this.')
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})
+
+it.each([config, processConfig])('honors an indirect refusal about the message itself', async options => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], options)
+  await send('write', 'Remember that our team uses Pine. Ask the assistant not to retain my message.')
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})
+
+it.each([
+  'our CI system diagnoses build failures with Pine',
+  'our CI logs the compiler’s symptoms in Pine',
+])('retains technical descriptions in explicit declarations: %s', async fact => {
+  for (const options of [config, processConfig]) {
+    const { send } = await setup(['{}', 'ok', 'ok'], options)
+    await send('write', 'Remember that ' + fact + '.')
+    expect((await send('list', 'memory list')).join('')).toContain(fact)
+  }
+})
+
+it.each([
+  ['Remember that ', 'auditors always log each short-lived network exception in Pine'],
+  ['Remember that ', 'we review every time-limited network waiver in Pine'],
+  ['请记住，', '调试日志默认不保存'],
+  ['请记住，', '备份文件默认不留存'],
+  ['Remember that ', 'we always ask the assistant not to keep these files in Git'],
+  ['Remember that ', 'we always ask the assistant not to save anything in the repository'],
+])('keeps artifact policies distinct from opting out: %s%s', async (prefix, rule) => {
+  for (const options of [config, processConfig]) {
+    const { send } = await setup(['{}', 'ok', 'ok'], options)
+    await send('write', prefix + rule + '.')
+    expect((await send('list', 'memory list')).join('')).toContain(rule)
+  }
+})

@@ -33,3 +33,13 @@ export const semantic = {
     'bike sharing, fleet redistribution, rental station checks and repair coordination',
   ],
 }
+
+/** Resolve published seeds only for known studies. Never use CLI input as a file path. */
+export function studyReport(study: string) {
+  switch (study) {
+    case 'intent': return new URL('intent-summary.json', import.meta.url)
+    case 'semantic': return new URL('semantic-summary.json', import.meta.url)
+    case 'v14': return new URL('../v14/summary.json', import.meta.url)
+    default: throw new Error('Unknown paired extraction study')
+  }
+}
