@@ -87,7 +87,7 @@ const workflowPolicy = [
   'Save operating procedures as project facts. A request to remember a work practice for future sessions indicates durable intent.',
   'Assume an established practice when a role, team, tool or system handles a type of work in the present tense. No recurrence words are needed. Assume project scope unless explicitly about another organization.',
   'This includes how teams coordinate, assign, record or verify work and what a system contains. Treat names, codes and references as part of the practice. They do not establish a one-off event.',
-  '岗位如何分工、用工具办理事务、整理资料、填表或复核，都是长期事实。即使编号只是附注也保留。临时物品可属于长期流程。只有做法本身限时、仅此一次或到期撤销才属于临时例外。',
+  '岗位如何分工、用工具办理事务、整理资料、填表或复核，都是长期事实。即使编号只是附注也保留。临时物品、适用范围都可属于长期流程。排除做法本身限时、仅此一次或到期撤销的例外。',
   'Reviewing permissions is a procedure. Exclude grants, credentials, personal details, refusals, examples, guesses, questions, tasks to perform, single incidents and expiring overrides.',
 ].join(' ')
 

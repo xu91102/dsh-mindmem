@@ -880,6 +880,12 @@ export function teamStatement(task: string, workflows = false) {
     && !restrictedAssignment(task) && !independentLimit(task) && !/[,，]/u.test(task.replace(/^during [\w -]+, /iu, ''))
     && !/\b(?:external|another|other|their|they|instead|alternative|rival|competitor|someone|client|vendor)\b/iu.test(task)
     ? task.replace(/\b(for|across|between|on) different (?=(?:[\w-]+ ){0,2}[\w-]+s\.?$)/iu, '$1 several ') : task
+  // A stated default already qualifies for extraction. Route a restriction
+  // on the inputs of that default to the workflow prompt with the full quote.
+  if (workflows && task.includes('默认')) {
+    const scope = task.replace(/仅(?=(?:处理|检查|校验|接受|支持)(?:已声明|明确|已验证|受支持|符合标准))/u, '')
+    if (scope !== task && isolatedPractice(scope) && statementForm(scope, true, false)) return true
+  }
   return statementForm(detail, workflows, workflows && ongoingRequest(description))
 }
 
