@@ -72,7 +72,7 @@ it('uses distinct V14 domains and seeds with the same paired extraction protocol
   }
 })
 
-it('reserves independent V15–V21 domains and seeds with the original bilingual prompts', async () => {
+it('reserves independent V15–V22 domains and seeds with the original bilingual prompts', async () => {
   const { semantic, studyReport } = await import('../research/v13/requests.ts')
   const { v14 } = await import('../research/v14/requests.ts')
   const { v15 } = await import('../research/v15/requests.ts')
@@ -82,9 +82,10 @@ it('reserves independent V15–V21 domains and seeds with the original bilingual
   const { v19 } = await import('../research/v19/requests.ts')
   const { v20 } = await import('../research/v20/requests.ts')
   const { v21 } = await import('../research/v21/requests.ts')
+  const { v22 } = await import('../research/v22/requests.ts')
   const domains = new Set([...confirmation, ...sectors, ...semantic.ordinary, ...semantic.direct, ...v14.ordinary, ...v14.direct])
   const seeds = new Set<string>()
-  for (const name of ['intent', 'semantic', 'v14', 'v15', 'v16', 'v17', 'v18', 'v19', 'v20', 'v21']) {
+  for (const name of ['intent', 'semantic', 'v14', 'v15', 'v16', 'v17', 'v18', 'v19', 'v20', 'v21', 'v22']) {
     const { seeds: values } = JSON.parse(readFileSync(studyReport(name), 'utf8'))
     for (const mode of ['ordinary', 'direct'] as const) {
       expect(values[mode]).toMatch(/^[a-f0-9]{32}$/u)
@@ -92,7 +93,7 @@ it('reserves independent V15–V21 domains and seeds with the original bilingual
       seeds.add(values[mode])
     }
   }
-  for (const version of [v15, v16, v17, v18, v19, v20, v21]) for (const mode of ['ordinary', 'direct'] as const) {
+  for (const version of [v15, v16, v17, v18, v19, v20, v21, v22]) for (const mode of ['ordinary', 'direct'] as const) {
     expect(version[mode]).toHaveLength(shardCount)
     for (const [i, sector] of version[mode].entries()) {
       expect(domains.has(sector)).toBe(false)
@@ -105,7 +106,7 @@ it('reserves independent V15–V21 domains and seeds with the original bilingual
   expect(() => studyReport('../v15')).toThrow()
 })
 
-it.each(['v17', 'v18', 'v19', 'v20', 'v21'])('only accepts the exact %s study name', async name => {
+it.each(['v17', 'v18', 'v19', 'v20', 'v21', 'v22'])('only accepts the exact %s study name', async name => {
   const { studyReport } = await import('../research/v13/requests.ts')
   expect(() => studyReport(name + '/..')).toThrow()
   expect(studyReport(name)).toEqual(new URL('../research/' + name + '/summary.json', import.meta.url))

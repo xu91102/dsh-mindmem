@@ -926,6 +926,11 @@ function statementForm(task: string, workflows: boolean, retention: boolean) {
     .replace(/\bonce (?=(?:the |a |each )?[\w -]{1,60}\b(?:is|are|has|have|falls|reaches|exceeds|ends|arrives)\b)/giu, 'after ')
     .replace(/\bwhenever ([\w -]{1,60}) could (affect|cause|impact|delay)\b/giu, 'whenever $1 $2') : task
   if (workflows) {
+    // An earlier reporting verb must not hide personal details or a
+    // separate restriction. A plain readiness check remains eligible.
+    if (/(?:判断|判定|评估)\p{Script=Han}{1,8}是否具备/u.test(task)
+      && (independentLimit(task) || restrictedAssignment(task) || /今日|本周|他|她|身高|体重|工号|姓名|血型|住址|病历|诊断|隐私/u.test(task))) return false
+    if (/[,，]\s*(?:立即|马上|请|帮我|替我|顺便)(?:关闭|启动|重启|清空|重置|执行|删除|上传|发送|授权)/u.test(task)) return false
     // A negative condition can define a rule. Keep refusals and memory commands out of the classifier.
     if (prohibitedStorage.test(sentence) || /别家|不希望|不同意/u.test(sentence)) return false
     // A preposed action with its own subject in the main clause is not an imperative.
