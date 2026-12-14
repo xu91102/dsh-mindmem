@@ -9,6 +9,7 @@ import { extraction, round } from '../v9/results.ts'
 const [root, study = 'intent'] = process.argv.slice(2)
 assert(root)
 const { seeds } = JSON.parse(readFileSync(studyReport(study), 'utf8'))
+const totals = study === 'v14' || study === 'v15'
 const seen = new Set<string>()
 function check(mode: 'ordinary' | 'direct') {
   const dir = join(root!, mode)
@@ -21,7 +22,7 @@ function check(mode: 'ordinary' | 'direct') {
       seen.add(text.trim())
     }
   }
-  return extraction(dir, true, study === 'v14')
+  return extraction(dir, true, totals)
 }
 assert.notEqual(seeds.ordinary, seeds.direct)
 const ordinary = check('ordinary')
@@ -33,9 +34,10 @@ function pooled(arm: 'mindmem' | 'mem0') {
   const totalDS = a.totalDS + b.totalDS
   const calls = a.calls + b.calls
   return {
+    ...(study === 'v15' ? { correct: a.correct + b.correct } : {}),
     durable: a.durable + b.durable, directed: b.durable, temporaryWrites: a.temporaryWrites + b.temporaryWrites,
     calls, totalDS, meanDS: round(totalDS / (ordinary.total + direct.total)), perCall: calls ? round(totalDS / calls) : null,
   }
 }
-const combined = study === 'v14' ? { mindmem: pooled('mindmem'), mem0: pooled('mem0') } : undefined
+const combined = totals ? { mindmem: pooled('mindmem'), mem0: pooled('mem0') } : undefined
 console.log(JSON.stringify({ seeds, model, mem0: '3.3.1', ordinary, direct, combined }, null, 2))

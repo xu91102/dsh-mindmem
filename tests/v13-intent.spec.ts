@@ -71,3 +71,30 @@ it('uses distinct V14 domains and seeds with the same paired extraction protocol
     }
   }
 })
+
+it('reserves ten new V15 domains with separate seeds and the original bilingual prompts', async () => {
+  const { semantic, studyReport } = await import('../research/v13/requests.ts')
+  const { v14 } = await import('../research/v14/requests.ts')
+  const { v15 } = await import('../research/v15/requests.ts')
+  const domains = new Set([...confirmation, ...sectors, ...semantic.ordinary, ...semantic.direct, ...v14.ordinary, ...v14.direct])
+  const seeds = new Set<string>()
+  for (const name of ['intent', 'semantic', 'v14', 'v15']) {
+    const { seeds: values } = JSON.parse(readFileSync(studyReport(name), 'utf8'))
+    for (const mode of ['ordinary', 'direct'] as const) {
+      expect(values[mode]).toMatch(/^[a-f0-9]{32}$/u)
+      expect(seeds.has(values[mode])).toBe(false)
+      seeds.add(values[mode])
+    }
+  }
+  for (const mode of ['ordinary', 'direct'] as const) {
+    expect(v15[mode]).toHaveLength(shardCount)
+    for (const [i, sector] of v15[mode].entries()) {
+      expect(domains.has(sector)).toBe(false)
+      domains.add(sector)
+      const prompts = requests(i, sector, mode === 'direct')
+      expect(prompts.map(row => row.prompt.replace(sector, v14[mode][i]!)))
+        .toEqual(requests(i, v14[mode][i], mode === 'direct').map(row => row.prompt))
+    }
+  }
+  expect(() => studyReport('../v15')).toThrow()
+})
