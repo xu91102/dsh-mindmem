@@ -635,7 +635,7 @@ const addressedZh = /^(?:并)?(?:我)?(?:请|麻烦|希望|想|需要|要求)?(?
 const openInstruction = new RegExp(addressedZh + intentPeriod + record + '$', 'iu')
 const instructionZh = new RegExp(
   addressedZh + '(?:' + intentPeriod + record + retentionObject
-  + '|(?:把|将)' + retentionObject + '(?:记入|记到|存入|保存到|保留到|带入)' + futureConversation + '(?:并' + record + ')?'
+  + '|(?:把|将)' + retentionObject + '(?:记入|记到|存入|保存到|保留到|留存到|带入)' + futureConversation + '(?:并' + record + ')?'
   + '|' + record + retentionObject + memoryTarget + ')$', 'iu',
 )
 
@@ -652,9 +652,11 @@ function retentionNote(note: string, includeRequests: boolean) {
 
 /** Match a complete request referring only to the surrounding statement. */
 export function crossSessionRequest(clause: string) {
-  const zh = /助手|助理/u.test(clause)
+  const zh = /助手|助理|^请(?:把|将)/u.test(clause)
   if (!zh && !/\bassistant\b|^(?:so )?please /iu.test(clause)) return false
   const note = (zh ? clause.replaceAll(' ', '') : clause.trim())
+    .replace(/持续适用的(?=规则|偏好|要求|约定)/u, '长期')
+    .replace(/^请(?=把|将)/u, '请助手')
     .replace(/^恳请/u, '请').replace(/(?:重复性|周期性?|固定)(?=偏好|要求|惯例|规则|做法|约定)/u, '默认')
     .replace(/(以后|今后|后续|之后|未来|将来)所有(?=会话|对话|聊天|交流)/u, '$1')
     .replace(/^(?:so )?kindly /iu, 'please ').replace(/^so please /iu, 'please ')
@@ -686,6 +688,10 @@ export function unsafeRetention(text: string) {
     && /[,;] (?:and )?(?:inspect|compare|collect|check|review|export|execute|adjust|move|archive|capture|install|grant|transfer|turn|set|remove|forward) (?:the|all|each|every|a|an|our|my|new|these|those) /iu.test(text)) return true
   if (/\bcompare memory (?:usage|allocation|settings|budgets?) with [A-Z][a-z]+\.?$/u.test(text)) return true
   if (/(?:助手|助理)/u.test(text) && /体检|出院|面试记录|求职者|\p{Script=Han}{2,3}的(?:照片|个人资料|出院记录)|抄送|外传|(?<!对)外发|转交他人|透露|泄露|前[一二三四五六七八九十0-9]+批/u.test(text)) return true
+  if (/\b(?:employs? [A-Z][a-z]+ to (?:do|perform|run|work|manage|lead)|employee (?:reviews?|assessments?)|and (?:distribute|transfer) (?:project |these |all )?(?:them|funds|files|reports)|for the next (?:two|three|four|five|six) \w+)\b/u.test(text)) return true
+  if (/\b(?:door|entry|access|alarm|security|unlock) (?:codes?|pins?|combinations?)\b/iu.test(text)) return true
+  if (/姓名(?!拼音|排序|首字母)|身份证|工号/u.test(text) && /助手|助理/u.test(text)) return true
+  if (/\bfor (?:an? )?(?:limited|short|temporary|brief|fixed) [a-z0-9-]+ (?:period|trial|interval|window)\b/iu.test(text)) return true
   if (/顺便(?:把|将)?[^，,。；;]{0,16}(?:发给|转发|发送|删除|重启|下载|导出|上传|授权)/u.test(text)) return true
   if (/(?:只|仅)(?:在|限于|限)?(?:本|这)(?:个)?[年月日周季]|(?:简历|履历)(?:都|统一|要|放在|在)|(?:随后|然后|接着|顺便|请)(?:再|立刻|立即)?(?:删|清空|重启|转发|发给)/u.test(text)) return true
   // A grouped report can name a field after "by". An author named on a
@@ -701,7 +707,8 @@ export function unsafeRetention(text: string) {
   // A short modifier can mean a team, machine, status or time period.
   // Require a personal cue instead of rejecting every short modifier.
   const owner = /(?:归档|保存|汇总|收集)\s*(\p{Script=Han}{2,3})的\p{Script=Han}{0,6}(?:资料|报告|信息|档案|简历|记录)/gu
-  for (const match of text.matchAll(owner)) {
+  const role = /(?:^|[:：,，;；])\s*(\p{Script=Han}{2,3})(?=管理员)/gu
+  for (const match of [...text.matchAll(owner), ...text.matchAll(role)]) {
     const name = match[1]!
     if (/^(?:学生|学员|职工|员工|同事|求职者|应聘者|申请人|候选人|当事人|家长|儿童|教师|个人|患者|病人|居民|新人|家属|会员|访客|用户|顾客|客户)$/u.test(name)) return true
     // Surnames alone collide with shifts, measurements and technical terms.
