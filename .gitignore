@@ -29,8 +29,9 @@ research/v*/round*/
 research/v*/replay*/
 research/v*/generation.json
 research/v*/freeze.json
-# Keep V9 source datasets and private benchmark runs out of version control.
+# Keep source datasets and private benchmark runs out of version control.
 *.parquet
-research/v9/auto-*/
-research/v9/ranks/
-research/v9/responses/
+research/v*/auto-*/
+research/v*/ranks/
+research/v*/responses/
+research/v*/batch-*.json

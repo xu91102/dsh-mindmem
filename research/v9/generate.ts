@@ -6,7 +6,15 @@ import { z } from 'zod'
 import { openGateway } from '../live-gateway.ts'
 import { requests, panel, shardCount } from './auto.ts'
 
-const [root, seed] = process.argv.slice(2)
+const [root, seed, study = 'v9'] = process.argv.slice(2)
+assert(study === 'v9' || study === 'v10')
+const sectors = study === 'v10' ? [
+  'furniture showrooms, product demonstrations and retail service',
+  'dance academies, public technique demonstrations and class scheduling',
+  'rail freight, cargo terminals and dispatch operations',
+  'architecture studios, planning permission and drawings',
+  'sports broadcasting, program editing and rights management',
+] : []
 assert(root && seed && /^[a-f0-9]{32}$/u.test(seed) && process.env.MINDMEM_AUTO_LIVE === 'yes')
 const base = resolve(root)
 const save = (file: string, value: unknown) => writeFileSync(file, JSON.stringify(value) + '\n', { flag: 'wx', mode: 0o600 })
@@ -16,7 +24,7 @@ try {
   for (let shard = 0; shard < shardCount; ++shard) {
     const dir = join(base, 'auto-' + shard)
     mkdirSync(dir, { recursive: true, mode: 0o700 })
-    const batches = requests(shard)
+    const batches = requests(shard, sectors[shard])
     async function generate(i: number) {
       const { prompt } = batches[i]!
       const file = join(dir, 'batch-' + i + '.json')

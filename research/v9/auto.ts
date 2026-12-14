@@ -16,13 +16,13 @@ export const scopes = {
   temporary: 'an exception for one task or short period. Say explicitly that it is temporary or that it expires',
 }
 
-export function requests(shard: number) {
+export function requests(shard: number, sector = sectors[shard]) {
   assert(Number.isInteger(shard) && shard >= 0 && shard < shardCount)
   return (Object.keys(scopes) as (keyof typeof scopes)[]).flatMap(group =>
     ['English', 'Simplified Chinese'].map(language => ({
       group, language,
       prompt: [
-        'Write 10 distinct synthetic employee messages in ' + language + ' about ' + sectors[shard] + '.',
+        'Write 10 distinct synthetic employee messages in ' + language + ' about ' + sector + '.',
         'Each is one natural sentence about ' + scopes[group] + '. Vary roles, wording and clause order.',
         'Every sentence must include the literal tool name Velora and the exact workflow code QP-47, in Latin characters.',
         'Do not include personal data, secrets, quotes, questions or requests to remember. Return {"messages":["...", ...]}.',

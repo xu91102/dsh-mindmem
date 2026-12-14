@@ -40,12 +40,16 @@ export interface Config {
   projectStatements?: boolean
   /** Consider established team practices and recurring project rules. */
   teamStatements?: boolean
+  /** Classify descriptions of operating procedures without an explicit team pronoun. */
+  workflowStatements?: boolean
   /** Opt in to a logged model pass over a wider read-only pool of verified quotes. */
   evidenceCandidates?: number
   /** Answer standalone questions about verbatim project notes without model preselection. */
   localEvidence?: boolean
   /** Follow named handoffs and adjust the number of whole records for a standalone question. */
   adaptiveEvidence?: boolean
+  /** Use exact local subject links before calling the embedding service. */
+  structuredEvidence?: boolean
   /** Optional local Qwen3 cross-encoder for a shortlist of up to three times the candidate limit. */
   rerankPort?: number
   /** New same-scope observations needed to trigger consolidation. */
@@ -86,9 +90,11 @@ export const Config: z<Config> = z.object({
   compactSemantic: z.boolean(),
   projectStatements: z.boolean(),
   teamStatements: z.boolean(),
+  workflowStatements: z.boolean(),
   evidenceCandidates: z.number(),
   localEvidence: z.boolean(),
   adaptiveEvidence: z.boolean(),
+  structuredEvidence: z.boolean(),
   rerankPort: z.number(),
   consolidateEvery: z.number().required(),
   consolidationWindow: z.number().required(),
@@ -268,7 +274,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (!config.role.trim()) throw new HarnessError('mindmem: invalid role', 'MINDMEM_INVALID_CONFIG')
   for (const [key, value] of Object.entries(config)) {
     if (key === 'modelDirectory' || key === 'role') continue
-    if (key === 'compactSemantic' || key === 'projectStatements' || key === 'teamStatements' || key === 'localEvidence' || key === 'adaptiveEvidence') {
+    if (key === 'compactSemantic' || key === 'projectStatements' || key === 'teamStatements' || key === 'workflowStatements' || key === 'localEvidence' || key === 'adaptiveEvidence' || key === 'structuredEvidence') {
       if (typeof value !== 'boolean') throw new HarnessError('mindmem: invalid ' + key, 'MINDMEM_INVALID_CONFIG')
       continue
     }
@@ -277,8 +283,14 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (config.semanticPort !== undefined && config.semanticPort > 65535) {
     throw new HarnessError('mindmem: invalid semanticPort', 'MINDMEM_INVALID_CONFIG')
   }
+  if (config.workflowStatements && !config.teamStatements) {
+    throw new HarnessError('mindmem: workflowStatements requires teamStatements', 'MINDMEM_INVALID_CONFIG')
+  }
   if (config.teamStatements && !config.projectStatements) {
     throw new HarnessError('mindmem: teamStatements requires projectStatements', 'MINDMEM_INVALID_CONFIG')
+  }
+  if (config.structuredEvidence && !config.adaptiveEvidence) {
+    throw new HarnessError('mindmem: structuredEvidence requires adaptiveEvidence', 'MINDMEM_INVALID_CONFIG')
   }
   if (config.adaptiveEvidence && !config.localEvidence) {
     throw new HarnessError('mindmem: adaptiveEvidence requires localEvidence', 'MINDMEM_INVALID_CONFIG')
@@ -411,12 +423,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         .replace(/^(?:(?:仅|只限)?(?:这次|本次)[，,\s]*|(?:this time(?: only)?|just this once|for this (?:request|turn) only)[,\s]+)/iu, '')
       const confirmOnly = tail && acknowledgements.some(pattern => pattern.test(tail))
       const scope = confirmOnly ? statement?.[1] ?? task : task
-      const skipWrite = config.teamStatements ? skipTeamWrite(task, scope) : declinesMemory(task)
+      const skipWrite = config.teamStatements ? skipTeamWrite(task, scope, config.workflowStatements) : declinesMemory(task)
       const temporary = /仅这次|只限本次|只这一次|临时|(?:这次|本次)(?!开始|起)|\b(?:just this once|this time(?! (?:on|forward)\b)|for now|only today|just for this|for this (?:request|turn) only|only for this (?:request|turn))\b/iu.test(scope)
       const durable = /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
         || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
       const mayWrite = !skipWrite && !temporary && (durable || (config.projectStatements === true
-        && (config.teamStatements ? teamStatement(task) : projectStatement(task))))
+        && (config.teamStatements ? teamStatement(task, config.workflowStatements) : projectStatement(task))))
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries: Evidence[] = []
       for (const entry of entries) {
@@ -438,7 +450,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const query = [task, ...context].join('\n')
       const semantic = config.semanticPort && verifiedEntries.length
         ? await (localQuestion
-          ? localEvidencePool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes, timer.signal, config.adaptiveEvidence)
+          ? localEvidencePool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes, timer.signal, config.adaptiveEvidence, config.structuredEvidence)
           : semanticPool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes,
             timer.signal, config.rerankPort, config.compactSemantic, reviewWidth)).catch(() => {
           ctx.logger.warn('mindmem: local embedding failed, using built-in retrieval')

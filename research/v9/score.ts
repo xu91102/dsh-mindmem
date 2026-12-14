@@ -1,4 +1,4 @@
-/** Offline V9 report. Missing inputs, mixed runs and unmatched ledger entries fail the run. */
+/** Offline V9 and V10 reports. Missing inputs, mixed runs and unmatched ledger entries fail the run. */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -6,14 +6,24 @@ import { getEncoding } from 'js-tiktoken'
 import { z } from 'zod'
 import { assessmentInput } from '../blind-input.ts'
 import { model } from '../live-gateway.ts'
-import { reader } from './input.ts'
-import { arms, checked, loadRank, verdict } from './io.ts'
+import { pairedInterval } from '../v10/interval.ts'
+import { structuredRead } from '../../src/structured.ts'
+import { conciseReader } from '../v10/reader.ts'
+import { freshOrder } from '../v10/panel.ts'
+import { reader as originalReader } from './input.ts'
+import { arms, assertStudySeeds, checked, loadRank, verdict } from './io.ts'
 import { order, type Question } from './tasks.ts'
 import { extraction, json, ledger, mean, round, sum, tokens } from './results.ts'
 
-const [dir, auto] = process.argv.slice(2)
+const [dir, auto, version = 'v9'] = process.argv.slice(2)
 assert(dir && auto, 'Usage: node research/v9/score.ts <private-run-directory> <private-extraction-directory>')
+assert(version === 'v9' || version === 'v10')
+const study = version
+const reader = study === 'v10' ? conciseReader : originalReader
 const root = resolve(dir)
+const seed = readFileSync(join(root, 'seed'), 'utf8').trim()
+const extractionSeed = readFileSync(join(auto, 'seed-auto'), 'utf8').trim()
+assertStudySeeds(study, seed, extractionSeed)
 const encoder = getEncoding('o200k_base')
 type Arm = typeof arms[number]
 function percentile(values: number[], p: number) {
@@ -29,15 +39,20 @@ function measure() {
     if (!gates.has(file)) gates.set(file, ledger(file))
     return gates.get(file)!
   }
-  const histories = order(root)
+  const histories = study === 'v10' ? freshOrder(root) : order(root)
   const results = histories.flatMap((history, i) => {
-    const ranks = loadRank(root, i, history)
+    const ranks = loadRank(root, i, history, study)
     const lengths = history.entries.map(e => encoder.encode(e.quote, [], []).length)
     return history.questions.map((question, j) => {
       function get(arm: Arm) {
         const key = [i, j, arm].join('-')
         const prefix = join(root, 'responses', key)
-        const { selected, fixed, queryMs } = ranks[arm].ranks[j]!
+        const { selected, fixed, queryMs, structured } = ranks[arm].ranks[j]!
+        if (study === 'v10' && arm === 'mindmem') {
+          const direct = structuredRead(history.entries, question.question, 20)
+          assert.equal(structured, !!direct)
+          if (direct) assert.deepEqual(selected, direct.map(item => item.index))
+        }
         const answer = checked(prefix + '-answer.json', 'answer', reader(history, question, selected))
         const grade = checked(prefix + '-judge.json', 'judge', assessmentInput(question, answer.content))
         audit('answer', i).check(key, answer.cost)
@@ -48,10 +63,10 @@ function measure() {
           correct: verdict.parse(JSON.parse(grade.content)).correct,
           count: selected.length, quote: sum(selected.map(k => lengths[k]!)), input: answer.cost.input,
           ds: tokens(answer.cost), grading: tokens(grade.cost), answerMs: answer.cost.ms,
-          queryMs, indexMs: j ? 0 : ranks[arm].indexMs,
+          structured, queryMs, indexMs: j ? 0 : ranks[arm].indexMs,
         }
       }
-      return { group: question.group, mindmem: get('mindmem'), mem0: get('mem0') }
+      return { i, group: question.group, mindmem: get('mindmem'), mem0: get('mem0') }
     })
   })
   assert.equal(results.length, 500)
@@ -62,6 +77,7 @@ function measure() {
       const rows = questions.map(q => q[arm])
       const ms = rows.map(r => r.answerMs)
       const query = rows.map(r => r.queryMs)
+      const total = rows.map(r => r.queryMs + r.answerMs)
       return {
         recallPct: mean(rows.map(r => r.recall * 100)), complete: rows.filter(r => r.recall === 1).length,
         fixed20RecallPct: mean(rows.map(r => r.fixed * 100)), sameWidthPrefixRecallPct: mean(rows.map(r => r.sameWidth * 100)),
@@ -70,10 +86,19 @@ function measure() {
         selectorDS: 0, selectAnswerDS: mean(rows.map(r => r.ds)), judgeDS: mean(rows.map(r => r.grading)),
         meanAnswerMs: mean(ms), p50AnswerMs: percentile(ms, 0.5), p95AnswerMs: percentile(ms, 0.95),
         p50SearchMs: round(percentile(query, 0.5)), p95SearchMs: round(percentile(query, 0.95)),
+        ...(study === 'v10' ? {
+          localSubjectReads: rows.filter(r => r.structured).length, meanSearchMs: mean(query),
+          meanSearchPlusAnswerMs: mean(total), p95SearchPlusAnswerMs: round(percentile(total, 0.95)),
+        } : {}),
       }
     }
     return {
       questions: questions.length, mindmem: aggregate('mindmem'), mem0: aggregate('mem0'),
+      ...(study === 'v10' ? {
+        accuracyGapPoints95: pairedInterval(questions, q => 100 * (Number(q.mindmem.correct) - Number(q.mem0.correct))),
+        recallGapPoints95: pairedInterval(questions, q => 100 * (q.mindmem.recall - q.mem0.recall)),
+        answerGapMs95: pairedInterval(questions, q => q.mindmem.answerMs - q.mem0.answerMs),
+      } : {}),
       onlyMindMem: questions.filter(r => r.mindmem.correct && !r.mem0.correct).length,
       onlyMem0: questions.filter(r => r.mem0.correct && !r.mindmem.correct).length,
     }
@@ -92,7 +117,7 @@ const duration = z.number().nonnegative()
 const year = z.strictObject({ days: z.literal(365), projects: z.literal(10), reopens: z.literal(12), checks: z.literal(130),
   exact: natural.max(130), lostOriginal: natural.max(130), staleAfterCorrection: natural.max(100),
   visibleAfterRemoval: natural.max(70), foreign: natural.max(130) })
-const scale = [10000, 100000, 1000000].map(size => {
+const scale = () => [10000, 100000, 1000000].map(size => {
   function load(arm: Arm) {
     const schema = z.strictObject({ arm: z.literal(arm), size: z.literal(size), projects: z.literal(size / 50),
       count: z.literal(20), correct: natural.max(20), leaks: natural.max(20), bytes: z.int().positive(), p50Ms: duration, p95Ms: duration })
@@ -105,8 +130,9 @@ const scale = [10000, 100000, 1000000].map(size => {
 })
 
 console.log(JSON.stringify({
-  model, mem0: '3.3.1', seed: readFileSync(join(root, 'seed'), 'utf8').trim(),
-  extractionSeed: readFileSync(join(auto, 'seed-auto'), 'utf8').trim(), ...measure(), automatic: extraction(auto),
-  year: { mindmem: year.parse(json(join(root, 'year-mindmem.json'))), mem0: year.parse(json(join(root, 'year-mem0.json'))) },
-  scale,
+  model, mem0: '3.3.1', seed, extractionSeed, ...measure(), automatic: extraction(auto),
+  ...(study === 'v9' ? {
+    year: { mindmem: year.parse(json(join(root, 'year-mindmem.json'))), mem0: year.parse(json(join(root, 'year-mem0.json'))) },
+    scale: scale(),
+  } : { study }),
 }, null, 2))

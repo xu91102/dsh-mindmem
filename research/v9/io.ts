@@ -8,16 +8,17 @@ import { sha, type History } from './tasks.ts'
 
 export const arms = ['mindmem', 'mem0'] as const
 const indices = z.array(z.int().nonnegative()).max(20)
-const rank = z.strictObject({ selected: indices, fixed: indices, queryMs: z.number().nonnegative() })
+const rank = z.strictObject({ selected: indices, fixed: indices, structured: z.boolean().optional(), queryMs: z.number().nonnegative() })
 const result = z.strictObject({ indexMs: z.number().nonnegative(), ranks: z.array(rank) })
 
-export function loadRank(root: string, i: number, history: History) {
+export function loadRank(root: string, i: number, history: History, study: 'v9' | 'v10' = 'v9') {
   const file = join(root, 'ranks', i + '.json')
   const row = z.strictObject({ hash: z.string(), mindmem: result, mem0: result }).parse(JSON.parse(readFileSync(file, 'utf8')))
   assert.equal(row.hash, sha(JSON.stringify(history)))
   for (const arm of arms) {
     assert.equal(row[arm].ranks.length, history.questions.length)
-    for (const { selected, fixed } of row[arm].ranks) {
+    for (const { selected, fixed, structured } of row[arm].ranks) {
+      assert.equal(structured !== undefined, study === 'v10' && arm === 'mindmem')
       for (const ids of [fixed, selected]) {
         assert.equal(new Set(ids).size, ids.length)
         assert(ids.every(index => index < history.entries.length))
@@ -40,4 +41,12 @@ export function checked(path: string, stage: 'answer' | 'judge', messages: Messa
   assert.equal(row.request, sha(JSON.stringify(messages)))
   assert.equal(row.cost.stage, stage)
   return row
+}
+
+/** Bind both private directories to the published study, before opening their ledgers. */
+export function assertStudySeeds(study: 'v9' | 'v10', seed: string, extractionSeed: string) {
+  const path = new URL('../' + study + '/summary.json', import.meta.url)
+  const expected = JSON.parse(readFileSync(path, 'utf8'))
+  assert.equal(seed, expected.seed, 'Unexpected question seed for ' + study)
+  assert.equal(extractionSeed, expected.extractionSeed, 'Unexpected extraction seed for ' + study)
 }

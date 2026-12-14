@@ -238,3 +238,51 @@ it('keeps evidence for a historical change and the first description of linked s
     ...rows.map(r => ({ quote: 'Stone Orchard: ' + r.quote })), intro]
   expect(adaptiveRead('Where does Parcels get inspected?', notes, 6, [intro, ...notes.slice(0, -1)])).toContain(intro)
 })
+
+it('connects titled evidence without a network call when the question anchors a known subject', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const rows = ['Solaris: spare parts are supplied by Northwind.',
+    'Northwind: our dispatch office is in Ghent.', 'Northwind: deliveries arrive on Sundays.',
+    'Sol: this separate department is in Madrid.', 'Sol: report requests to Erik.',
+    'Solaris: our invoices are due on Monday.'].map((quote, i) => ({ quote, session: String(i) }))
+  const post = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+  try {
+    const selected = await localEvidencePool(48626, rows, 'Where is the dispatch office of the supplier for Solaris?',
+      2, 4096, AbortSignal.timeout(1000), true, true)
+    expect(new Set(selected)).toEqual(new Set(rows.slice(0, 2)))
+    expect(post).not.toHaveBeenCalled()
+  } finally { post.mockRestore() }
+})
+
+it('uses repeated names to join a prior location with the current one, falling back on ambiguous evidence', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const rows = ['Redwood now ships from Bern.', 'Redwood first shipped from Cairo.', 'We opened the Redwood project.',
+    'Drift now ships from Lima.', 'Drift first shipped from Paris.', 'We opened the Drift project.']
+    .map((quote, i) => ({ quote, session: String(i) }))
+  const post = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+  try {
+    const ask = (q: string, budget = 4096) => localEvidencePool(48626, rows, q, 6, budget, AbortSignal.timeout(1000), true, true)
+    expect(await ask('Where does the site formerly in Cairo ship from now?')).toEqual(expect.arrayContaining(rows.slice(0, 2)))
+    expect(await ask('Where is Redwood?', 3)).toBeUndefined()
+    expect(post).not.toHaveBeenCalled()
+    await expect(ask('Who is the treasurer?')).rejects.toThrow('offline')
+  } finally { post.mockRestore() }
+})
+
+it('retains evidence about both requested events and leaves unrelated entries out of the read', async () => {
+  const { structuredRead } = await import('../src/structured.ts')
+  const rows = ['Elm rolled out a new feature.', 'Elm completed certification.', 'Elm passed final inspection.',
+    'Laurel passed final inspection.'].map(quote => ({ quote }))
+  expect(structuredRead(rows, 'How long between certification and inspection of Elm?', 8)).toEqual(rows.slice(1, 3))
+  expect(structuredRead(rows, 'What happened at Acme?', 8)).toBeUndefined()
+  const labels = ['Sales: One.', 'Accounts: Two.', 'Logistics: Three.'].map(quote => ({ quote }))
+  expect(structuredRead(labels, 'Who booked one flight?', 6)).toBeUndefined()
+})
+
+it('keeps introductions of subjects with distinct qualifiers even when they share the same short name', async () => {
+  const { structuredRead } = await import('../src/structured.ts')
+  const rows = ['Aster (division): a branch based in Tallinn.', 'Aster (division): manufactures sensors.',
+    'Aster (company): an independent business based in Krakow.', 'Cobalt: handles all deliveries for Aster.']
+    .map(quote => ({ quote }))
+  expect(new Set(structuredRead(rows, 'Where are the two Aster locations?', 2))).toEqual(new Set([rows[0], rows[2]]))
+})

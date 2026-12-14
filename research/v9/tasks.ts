@@ -9,17 +9,19 @@ export type Entry = { quote: string; date: string; session: string; index: numbe
 export type Question = { group: 'public' | 'time' | 'updates'; question: string; answer: string; expected: number[] }
 export type History = { id: string; entries: Entry[]; questions: Question[] }
 
-function shuffle<T>(rows: T[], key: string) {
+export function shuffle<T>(rows: T[], key: string) {
   return rows.map((row, i) => ({ row, hash: sha(key + '/' + i) })).sort((a, b) => a.hash.localeCompare(b.hash)).map(r => r.row)
 }
 
-function publicSet(root: string, seed: string): History[] {
+export function publicSet(root: string, seed: string, excludeSeed?: string): History[] {
   const file = readFileSync(join(root, 'hot.jsonl'), 'utf8')
   assert.equal(sha(file), '2b505c3bc6f6351e8356a36eb5f70d70eb93a469144ad20e922ca8e6db26e37d')
   // The first block was used for development. Exclude its questions even if an ID differs.
-  const shuffled = shuffle(file.trim().split('\n'), seed)
-  const excluded = new Set(shuffled.slice(0, 200).map(line => JSON.parse(line).question))
-  const lines = shuffled.slice(200).filter(line => !excluded.has(JSON.parse(line).question)).slice(0, 200)
+  const all = file.trim().split('\n')
+  const shuffled = shuffle(all, excludeSeed ?? seed)
+  const excluded = new Set<string>(shuffled.slice(0, 200).map(line => JSON.parse(line).question))
+  const holdout = shuffled.slice(200).filter(line => !excluded.has(JSON.parse(line).question)).slice(0, 200)
+  const lines = excludeSeed ? freshPublic(shuffle(all, seed), [...shuffled.slice(0, 200), ...holdout]) : holdout
   return lines.map(line => {
     const { id, question, answer, entries, expected }: {
       id: string; question: string; answer: string; entries: { quote: string; date: string }[]; expected: number[]
@@ -31,19 +33,43 @@ function publicSet(root: string, seed: string): History[] {
   })
 }
 
+/** Exclude earlier question texts, IDs and exact labeled source sentences before sampling. */
+function freshPublic(shuffled: string[], previous: string[]) {
+  const questions = new Set<string>()
+  const ids = new Set<string>()
+  const evidence = new Set<string>()
+  const selected: string[] = []
+  for (const [index, line] of [...previous, ...shuffled].entries()) {
+    const { id, question, expected, entries } = JSON.parse(line)
+    const labels = (expected as number[]).map(i => entries[i].quote as string)
+    if (index >= previous.length) {
+      if (questions.has(question) || ids.has(id) || labels.some(label => evidence.has(label))) continue
+      selected.push(line)
+    }
+    questions.add(question)
+    ids.add(id)
+    for (const label of labels) evidence.add(label)
+    if (selected.length === 400) break
+  }
+  // Reserve the first disjoint block for development before reading any new evaluation examples.
+  assert.equal(selected.length, 400)
+  return selected.slice(200)
+}
+
 const names = 'Aquila Boreal Cobalt Deneb Ember Fjord Galena Helix Indigo Jasper Karst Lagoon Marble Nectar Orion Poppy Raven Sierra Topaz Umber Vega Zephyr'.split(' ')
 const places = 'Athens Belfast Calgary Dresden Essen Fresno Granada Hanoi Jakarta Kobe Lisbon Miami Nagoya Oxford Prague Rennes Sofia Tunis Utrecht Valencia'.split(' ')
 
 /** Each history has six projects with independent timelines and three later corrections. */
-export function timelines(seed: string): History[] {
+export function timelines(seed: string, subjects?: (index: number) => { offices: string[]; names: string[] }): History[] {
   return Array.from({ length: 50 }, (_, i) => {
     const id = 'office-' + i
     const key = seed + '/' + id
     const lang = (en: string, zh: string) => i % 2 ? zh : en
-    const offices = shuffle(places, key + 'locations')
+    const vocabulary = subjects?.(i)
+    const offices = vocabulary?.offices ?? shuffle(places, key + 'locations')
     const entries: Entry[] = []
     const schedule = shuffle(Array.from({ length: 360 }, (_, d) => d), key + 'dates')
-    const projects = shuffle(names, key).slice(0, 6).map((name, j) => {
+    const projects = (vocabulary?.names ?? shuffle(names, key)).slice(0, 6).map((name, j) => {
       const [a, b, c, d, e, f] = schedule.slice(j * 6, j * 6 + 6).sort((x, y) => x - y) as [number, number, number, number, number, number]
       const [old, current, backup] = offices.slice(3 * j, 3 * j + 3) as [string, string, string]
       function turn(day: number, quote: string) {
@@ -93,7 +119,6 @@ export function histories(root: string) {
 }
 
 /** Five balanced blocks. A history stays together for indexing and model calls. */
-export function order(root: string) {
-  const rows = histories(root)
+export function order(root: string, rows = histories(root)) {
   return Array.from({ length: 50 }, (_, i) => [rows[200 + i]!, ...rows.slice(i * 4, i * 4 + 4)]).flat()
 }

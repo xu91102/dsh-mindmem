@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { stemmer } from 'stemmer'
 import { terms } from '../plugins/mindmem/ranking.ts'
+import { structuredRead } from './structured.ts'
 import { adaptiveRead } from './adaptive.ts'
 import { linkedEvidence } from './links.ts'
 import { widen } from './evidence.ts'
@@ -251,11 +252,15 @@ function eventSupport(text: string, opening: boolean) {
 /** Rank verified project originals locally. An undefined result requests the normal fallback, an empty list abstains. */
 export async function localEvidencePool<T extends Source>(
   port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal,
-  adaptive = false,
+  adaptive = false, structured = false,
 ) {
   if (!entries.length) return []
   const texts = [...entries.map(row => row.quote), queryText(task), task]
   if (Buffer.byteLength(JSON.stringify(texts)) > maxInputBytes) return
+  if (structured) {
+    const local = structuredRead(entries, task, limit)
+    if (local) return local
+  }
   const vectors = await localVectors(port, texts, signal)
   const raw = vectors.pop()!
   const query = vectors.pop()!

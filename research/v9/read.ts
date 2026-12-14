@@ -5,14 +5,19 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { assessmentInput } from '../blind-input.ts'
 import { openGateway, type Message } from '../live-gateway.ts'
-import { reader } from './input.ts'
+import { reader as originalReader } from './input.ts'
+import { conciseReader } from '../v10/reader.ts'
+import { freshOrder } from '../v10/panel.ts'
 import { arms, checked, loadRank, verdict } from './io.ts'
 import { order, sha } from './tasks.ts'
 
-const [dir, workers = '4'] = process.argv.slice(2)
+const [dir, workers = '4', version = 'v9'] = process.argv.slice(2)
 assert(dir && process.env.MINDMEM_HOLDOUT_LIVE === 'yes' && /^[1-8]$/u.test(workers))
 const root = resolve(dir)
-const histories = order(root)
+assert(version === 'v9' || version === 'v10')
+const study = version
+const histories = study === 'v10' ? freshOrder(root) : order(root)
+const reader = study === 'v10' ? conciseReader : originalReader
 const out = join(root, 'responses')
 mkdirSync(out, { recursive: true, mode: 0o700 })
 const gates = new Map<string, ReturnType<typeof openGateway>>()
@@ -42,7 +47,7 @@ async function run() {
       assert(Date.now() - start < 600000, 'Rank not available. Resume after ranking.')
       await delay(500)
     }
-    const ranks = loadRank(root, i, h)
+    const ranks = loadRank(root, i, h, study)
     for (const engine of n % 2 ? arms.toReversed() : arms) {
       const key = [i, j, engine].join('-')
       const answer = await call(i, key, 'answer', reader(h, task, ranks[engine].ranks[j]!.selected))

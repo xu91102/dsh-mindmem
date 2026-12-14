@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [返回项目首页](../README.zh-CN.md) · [题集划分](locomo-split.ts) · [计算脚本](scorecard.ts) · [Mem0 的公开记录](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
 
+[V10 新题盲测与复现](v10/README.md)涵盖 500 道题、300 条自动提取消息、检索及回答耗时。请将 `RUN` 设为仓库外尚未创建的目录。
+
 [V9 实测与复现](v9/README.md)覆盖 500 道多跳、时间与变更问题，300 条自动提取消息，模拟一年留存和最高百万条检索。V9 的 `RUN` 须指向仓库外尚未创建的子目录。
 
 [V8 实测与复现](v8/README.md)覆盖知识更新、合成多跳题和自动提取。仓库保留实测汇总、题集划分和脚本。重跑旧版先执行 `umask 077`，用 `RUN=$(mktemp -d)` 在仓库外新建私有目录。原始数据、生成题目、逐题记录、凭据和本地数据库均不提交。计分脚本可用本次结果离线复算，重新调用模型时回答和耗时可能不同。

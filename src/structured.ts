@@ -1,0 +1,130 @@
+/** Fast read over verified originals with explicit subjects. Ambiguous inputs request semantic fallback. */
+import { stemmer } from 'stemmer'
+
+type Note = { quote: string }
+const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const stop = new Set(('a an the of for in from to on at by this that is were as with who whom what where when which their ' +
+  'it and or if how many why are he she his her its these those do does did was first other after before has have had ' +
+  'between now about old where more both also known name called same would could can be been there than into since').split(' '))
+
+function words(text: string) {
+  return new Set(normalize(text).split(' ').filter(word => word.length > 1 && !stop.has(word))
+    .map(word => /^[a-z]{4,32}$/u.test(word) ? stemmer(word) : word))
+}
+
+function mentions(text: string, name: string) {
+  return /^\p{Script=Han}+$/u.test(name) ? text.includes(name) : (' ' + text + ' ').includes(' ' + name + ' ')
+}
+
+function names(text: string) {
+  const tokens = text.match(/(?<![A-Za-z0-9])[A-Z][a-zA-Z0-9-]{2,47}(?![a-zA-Z0-9])/gu) ?? []
+  return new Set(tokens.map(normalize).filter(token => !stop.has(token)))
+}
+
+/** Match event vocabulary, including English compounds and unsegmented Chinese phrases. */
+function topics(text: string) {
+  const result = words(text)
+  for (const word of normalize(text).split(' ')) {
+    const compound = /^([a-z]{4,})(?:off|up|out)$/u.exec(word)
+    if (compound) result.add(stemmer(compound[1]!))
+    for (const match of word.matchAll(/(?=(\p{Script=Han}{2}))/gu)) result.add(match[1]!)
+  }
+  return result
+}
+
+function related<T extends Note>(entries: T[], task: string, limit: number) {
+  const byName = new Map<string, T[]>()
+  for (const item of entries) {
+    for (const name of names(item.quote)) {
+      if (!byName.has(name)) byName.set(name, [])
+      byName.get(name)!.push(item)
+    }
+  }
+  const hits = new Set<T>()
+  const anchors = [...names(task)].filter(name => byName.has(name))
+  if (!anchors.length) return
+  for (const name of anchors) {
+    const notes = byName.get(name)!
+    if (notes.length > limit) return
+    for (const item of notes) hits.add(item)
+    if (notes.length === 1) {
+      // An old location may be an indirect reference to an entity whose name persists.
+      const bridges = [...names(notes[0]!.quote)].filter(key => byName.get(key)!.length > 1)
+      if (bridges.length !== 1) return
+      for (const row of byName.get(bridges[0]!)!) hits.add(row)
+    }
+  }
+  if (hits.size > limit || hits.size < 2 || hits.size >= entries.length) return
+  const focus = topics(task)
+  for (const name of anchors) for (const word of words(name)) focus.delete(word)
+  const matched = [...hits].filter(row => [...topics(row.quote)].some(word => focus.has(word)))
+  // Preserve at least two records per subject, including the original that introduced a bridge.
+  if (matched.length >= 2 && anchors.every(name => {
+    const related = byName.get(name)!
+    return related.filter(note => matched.includes(note)).length >= Math.min(2, related.length)
+  })) return matched
+  return [...hits]
+}
+
+/** Prefer explicit subject links and the first description of a subject over isolated mentions. */
+export function structuredRead<T extends Note>(entries: T[], task: string, limit: number): T[] | undefined {
+  if (!entries.length || entries.length > 256 || limit < 2) return
+  const labels = new Map<string, { name: string; count: number }>()
+  const rows = entries.map((item, index) => {
+    const parts = /^([^:：\n]{2,96})[:：]\s*(\S.*)$/u.exec(item.quote)
+    const title = parts?.[1] ?? ''
+    const label = normalize(title)
+    // Parenthetical qualifiers identify distinct subjects. Only use the short form to discover links.
+    const subject = labels.get(label) ?? { name: normalize(title.replace(/\s*\([^)]*\)$/u, '')) || label, count: 0 }
+    if (label) labels.set(label, subject)
+    return { item, index, label, position: subject.count++, body: normalize(parts?.[2] ?? item.quote), score: 0 }
+  })
+  if (!labels.size) return related(entries, task, limit)
+  if (labels.size < 2 || labels.size > 48 || rows.some(row => !row.label)) return
+  const query = normalize(task)
+  const terms = words(task)
+  const documentFrequency = new Map<string, number>()
+  const overlap = rows.map(({ item }) => {
+    const tokens = [...words(item.quote)].filter(t => terms.has(t))
+    for (const token of tokens) documentFrequency.set(token, (documentFrequency.get(token) ?? 0) + 1)
+    return tokens
+  })
+  const roots = new Set<string>()
+  const aliases = new Map<string, number>()
+  for (const [label, { name }] of labels) {
+    aliases.set(name, (aliases.get(name) ?? 0) + 1)
+    if (!stop.has(name) && mentions(query, name)) roots.add(label)
+  }
+  if (!roots.size && documentFrequency.size < 2) return
+  const subjects = new Map<string, number>()
+  for (const row of rows) {
+    const score = overlap[row.index]!.reduce((v, word) =>
+      v + Math.log((entries.length + 1) / (documentFrequency.get(word)! + 0.5)), 0)
+    row.score = score / (1 + row.body.length / 800)
+    subjects.set(row.label, Math.max(row.score, subjects.get(row.label) ?? 0))
+  }
+  if (!roots.size) {
+    const best = [...subjects.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2)
+    for (const [label, score] of best) if (score > 0) roots.add(label)
+  }
+  const links = new Set<string>()
+  for (const row of rows) {
+    const source = roots.has(row.label)
+    for (const [label, { name }] of labels) {
+      if (label === row.label || name.length < 3 || stop.has(name) || aliases.get(name)! > 1) continue
+      if (!(source || roots.has(label)) || !mentions(row.body, name)) continue
+      links.add(source ? label : row.label)
+      row.score += 5
+      break
+    }
+  }
+  for (const row of rows) {
+    const priority = roots.has(row.label) || links.has(row.label)
+    row.score += (priority ? 2 : 0) + 0.2 * subjects.get(row.label)!
+    // A long article should not crowd out introductions from other linked subjects.
+    row.score += (priority ? 1 : 0.5) / (row.position + 1) - Math.log1p(row.position)
+    if (!row.position) row.score += priority ? 7 : 1
+  }
+  rows.sort((a, b) => b.score - a.score)
+  return rows.slice(0, Math.min(19, limit)).map(row => row.item)
+}
