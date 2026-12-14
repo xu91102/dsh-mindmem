@@ -32,6 +32,8 @@ export interface Config {
   modelDirectory: string
   /** Optional trusted localhost Qwen3 embeddings service. Omit to disable network access. */
   semanticPort?: number
+  /** Index only original turns and prefer shorter quotes below the strongest matches. */
+  compactSemantic?: boolean
   /** Optional local Qwen3 cross-encoder for a shortlist of up to three times the candidate limit. */
   rerankPort?: number
   /** New same-scope observations needed to trigger consolidation. */
@@ -69,6 +71,7 @@ export interface Config {
 export const Config: z<Config> = z.object({
   modelDirectory: z.string().required(),
   semanticPort: z.number(),
+  compactSemantic: z.boolean(),
   rerankPort: z.number(),
   consolidateEvery: z.number().required(),
   consolidationWindow: z.number().required(),
@@ -238,11 +241,14 @@ async function manage(
 export async function apply(ctx: Context, config: Config): Promise<void> {
   if (!config.role.trim()) throw new HarnessError('mindmem: invalid role', 'MINDMEM_INVALID_CONFIG')
   for (const [key, value] of Object.entries(config)) {
-    if (key === 'modelDirectory' || key === 'role') continue
+    if (key === 'modelDirectory' || key === 'role' || key === 'compactSemantic' && typeof value === 'boolean') continue
     if (!Number.isSafeInteger(value) || value <= 0) throw new HarnessError('mindmem: invalid ' + key, 'MINDMEM_INVALID_CONFIG')
   }
   if (config.semanticPort !== undefined && config.semanticPort > 65535) {
     throw new HarnessError('mindmem: invalid semanticPort', 'MINDMEM_INVALID_CONFIG')
+  }
+  if (config.compactSemantic && !config.semanticPort) {
+    throw new HarnessError('mindmem: compactSemantic missing semanticPort', 'MINDMEM_INVALID_CONFIG')
   }
   if (config.rerankPort !== undefined && (!config.semanticPort || config.rerankPort > 65535)) {
     throw new HarnessError('mindmem: invalid rerankPort or missing semanticPort', 'MINDMEM_INVALID_CONFIG')
@@ -383,7 +389,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       }
       const semantic = config.semanticPort && verifiedEntries.length
         ? await semanticPool(config.semanticPort, verifiedEntries, [task, ...context].join('\n'),
-          limits.maxCandidates, config.maxInputBytes, timer.signal, config.rerankPort).catch(() => {
+          limits.maxCandidates, config.maxInputBytes, timer.signal, config.rerankPort, config.compactSemantic).catch(() => {
           ctx.logger.warn('mindmem: local embedding failed, using built-in retrieval')
           return undefined
         }) : undefined

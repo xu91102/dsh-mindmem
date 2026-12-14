@@ -54,7 +54,7 @@ async function setup(replies: (string | ReturnType<typeof textResponse>)[], opti
   return { send, adapter, fiber, ctx }
 }
 
-it('sends only verified project quotes to the opted-in local ranker and uses its order in selection', async () => {
+it.each([true, false])('sends only verified quotes to semantic selection with compact mode %s', async compactSemantic => {
   const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const { input } = JSON.parse(String(init?.body)) as { input: string[] }
     return Response.json({ data: input.map((text, index) => ({
@@ -63,7 +63,7 @@ it('sends only verified project quotes to the opted-in local ranker and uses its
   })
   try {
     const { send, adapter } = await setup(['ok', 'ok', 'ok', '{"tau":"Use color","S":[],"V":["shade"]}', 'ok'], {
-      ...config, semanticPort: 48626, maxCandidates: 1,
+      ...config, semanticPort: 48626, compactSemantic, maxCandidates: 1,
     })
     await send('other', 'memory set private private-rose', resolve('..'))
     await send('one', 'memory set shade azure')
@@ -292,6 +292,7 @@ it('keeps a one-time request out of automatic state even if the selector suggest
 it('rejects invalid limits at activation', async () => {
   await expect(setup([], { ...config, maxTokens: 0 })).rejects.toThrow('invalid maxTokens')
   await expect(setup([], { ...config, simpleCandidates: 0 })).rejects.toThrow('invalid simpleCandidates')
+  await expect(setup([], { ...config, compactSemantic: true })).rejects.toThrow('missing semanticPort')
   await expect(setup([], { ...config, semanticPort: 65536 })).rejects.toThrow('invalid semanticPort')
   await expect(setup([], { ...config, rerankPort: 48627 })).rejects.toThrow('missing semanticPort')
   await expect(setup([], { ...config, timeoutMs: 2147483648 })).rejects.toThrow('invalid timeoutMs')

@@ -29,8 +29,17 @@ async function post(port: number, endpoint: '/rerank' | '/v1/embeddings', body: 
 export async function localVectors(port: number, texts: string[], signal: AbortSignal) {
   assert(Number.isSafeInteger(port) && port > 0 && port <= 65535)
   const result: number[][] = []
-  for (let start = 0; start < texts.length; start += 32) {
-    const input = texts.slice(start, start + 32)
+  for (let start = 0; start < texts.length;) {
+    // Avoid packing several large documents into one local embedding request.
+    const input = [texts[start++]!]
+    let bytes = Buffer.byteLength(input[0]!)
+    while (start < texts.length && input.length < 32) {
+      const next = texts[start]!
+      bytes += Buffer.byteLength(next)
+      if (bytes > 8192) break
+      input.push(next)
+      start++
+    }
     const { data } = batch.parse(await post(port, '/v1/embeddings', {
       model: 'Qwen3-Embedding-0.6B', input, encoding_format: 'float',
     }, signal))
@@ -62,6 +71,15 @@ export function queryViews(task: string, entries: Source[]) {
     names.has(name) ? (possessive ? 'my' : 'I') : token)
   if (firstPerson === task) return [original]
   return [original, queryText(firstPerson.replace(/\bI and I\b/gu, 'we'))]
+}
+
+/** Retain the original referent and favor a first-person match when both wordings are available. */
+export function compactQuery(views: number[][]) {
+  assert(views.length === 1 || views.length === 2)
+  const [original, firstPerson] = views
+  if (!firstPerson) return original!
+  assert.equal(original!.length, firstPerson.length)
+  return original!.map((value, i) => 0.25 * value + 0.75 * firstPerson[i]!)
 }
 
 /** Pair adjacent rows within a session. Positions are newest first and never join separate projects or sessions. */
@@ -110,7 +128,7 @@ function dialogueSupport(entries: Source[]) {
 }
 
 /** Score one original row per position. Neighboring turns provide context only, never additional hits. */
-export function prepareSemantic<T extends Source>(entries: T[], vectors: number[][], windows = vectors) {
+export function prepareSemantic<T extends Source>(entries: T[], vectors: number[][], windows = vectors, compact = false) {
   assert.equal(entries.length, vectors.length)
   assert.equal(entries.length, windows.length)
   const support = dialogueSupport(entries)
@@ -119,20 +137,35 @@ export function prepareSemantic<T extends Source>(entries: T[], vectors: number[
   const lexical = prepareRecall(entries.map(({ key, cue, quote, session }, i) => ({
     key: key ?? '', cue: cue ?? quote, quote, session, i,
   })))
+  const cost = compact ? entries.map(({ quote }) => Math.log(Math.max(60, Buffer.byteLength(quote)) / 60)) : []
   const shortlist = (task: string, query: number[], limit: number) => {
     const words = (text: string) => ' ' + text.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim() + ' '
     const subject = words(task)
     const bonus = new Float64Array(entries.length)
     for (const [rank, hit] of lexical(task, undefined, entries.length).entries()) bonus[hit.i] = 0.4 / (11 + rank)
     const context = windows.map(v => cosine(v, query))
+    const centered = compact ? context.map((value, i) => value - 0.35 * passages[i]!) : []
+    const mean = centered.reduce((sum, value) => sum + value, 0) / Math.max(1, centered.length)
     const ranked = entries.map((item, i) => {
+      const named = item.speaker && subject.includes(words(item.speaker))
+      if (compact) {
+        // Center neighbor support on the collection so an isolated record incurs no fixed penalty.
+        const nearby = (j: number) => entries[j]?.session === item.session ? centered[j]! - mean : 0
+        const score = centered[i]! + (named ? 0.13 : 0) + 2 * bonus[i]! + support[i]!
+          + 0.13 * nearby(i + 1) + 0.2 * nearby(i - 1)
+        return { item, score, i }
+      }
       const own = cosine(vectors[i]!, query)
       const next = i > 0 && entries[i - 1]!.session === item.session ? context[i - 1]! : own
-      const named = item.speaker && subject.includes(words(item.speaker))
       const score = (own + 0.6 * context[i]! + next) / 2.6 + (named ? 0.1 : 0)
         + bonus[i]! + support[i]! - 0.3 * passages[i]! - 0.15 * exchanges[i]!
-      return { item, score }
+      return { item, score, i }
     })
+    if (compact && limit > 0 && limit < ranked.length) {
+      // Preserve the strongest quarter. Favor concise evidence where candidates compete for the remaining slots.
+      ranked.sort((a, b) => b.score - a.score)
+      for (const row of ranked.slice(Math.ceil(limit / 4))) row.score -= Math.min(0.2, 0.115 * cost[row.i]!)
+    }
     return ranked.sort((a, b) => b.score - a.score).slice(0, limit)
   }
   const rank = (task: string, query: number[], limit: number) => shortlist(task, query, limit).map(row => row.item)
@@ -156,15 +189,16 @@ export function prepareSemantic<T extends Source>(entries: T[], vectors: number[
 
 /** Use an explicit loopback port only after scope and original text have been verified. */
 export async function semanticPool<T extends Source>(
-  port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal, rerankPort?: number,
+  port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal, rerankPort?: number, compact = false,
 ) {
-  const texts = [...entries.map(item => item.quote), ...pairs(entries), ...queryViews(task, entries)]
+  const texts = [...entries.map(item => item.quote), ...(compact ? [] : pairs(entries)), ...queryViews(task, entries)]
   if (Buffer.byteLength(JSON.stringify(texts)) > maxInputBytes) return
   const unique = [...new Set(texts)]
   const vectors = await localVectors(port, unique, signal)
   const byText = new Map(unique.map((text, i) => [text, vectors[i]!]))
   const all = texts.map(text => byText.get(text)!)
-  const query = meanVector(all.splice(2 * entries.length))
-  const rank = prepareSemantic(entries, all.slice(0, entries.length), all.slice(entries.length))
+  const views = all.splice((compact ? 1 : 2) * entries.length)
+  const query = compact ? compactQuery(views) : meanVector(views)
+  const rank = prepareSemantic(entries, all.slice(0, entries.length), compact ? undefined : all.slice(entries.length), compact)
   return rerankPort ? rank.rerank(task, query, limit, rerankPort, signal) : rank(task, query, limit)
 }

@@ -5,7 +5,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { getEncoding } from 'js-tiktoken'
 import { prepareRecall, prepareSearch } from '../src/retrieval.ts'
-import { localVectors, meanVector, pairs, prepareSemantic, queryViews } from '../src/semantic.ts'
+import { compactQuery, localVectors, meanVector, pairs, prepareSemantic, queryViews } from '../src/semantic.ts'
 import panel from './locomo-80.json' with { type: 'json' }
 
 interface Turn { dia_id: string; speaker: string; text: string }
@@ -18,7 +18,8 @@ const [file, split = 'eval', flag, portText, rerankText] = process.argv.slice(2)
 assert.ok(file && ['dev', 'eval'].includes(split), 'Usage: node research/multihop.ts path/to/locomo10.json [dev|eval]')
 const audit = process.env.MINDMEM_RETRIEVAL_LOG && resolve(process.env.MINDMEM_RETRIEVAL_LOG)
 const mem0 = flag === '--mem0'
-const semantic = flag === '--semantic' || mem0
+const compact = flag === '--compact'
+const semantic = flag === '--semantic' || mem0 || compact
 const port = Number(portText)
 const rerankPort = Number(rerankText)
 assert.ok(!rerankText || semantic && !mem0 && Number.isSafeInteger(rerankPort) && rerankPort > 0 && rerankPort <= 65535)
@@ -85,7 +86,7 @@ for (const [i, { conversation, qa }] of conversations.entries()) {
   const indexStart = performance.now()
   const encode = (texts: string[]) => localVectors(port, texts, AbortSignal.timeout(180000))
   const compare = await peer?.prepare(entries, port)
-  const rank = semantic && !mem0 ? prepareSemantic(entries, await encode(entries.map(e => e.quote)), await encode(pairs(entries))) : undefined
+  const rank = semantic && !mem0 ? prepareSemantic(entries, await encode(entries.map(e => e.quote)), compact ? undefined : await encode(pairs(entries)), compact) : undefined
   indexMs += performance.now() - indexStart
   for (const [j, { category, question, evidence: labels }] of qa.entries()) {
     if (semantic && category !== 1) continue
@@ -105,7 +106,8 @@ for (const [i, { conversation, qa }] of conversations.entries()) {
       semanticRows.push({ base: linked, enhanced: measure(() => hits, question, gold), queryMs })
     } else if (rank) {
       const start = performance.now()
-      const query = meanVector(await encode(queryViews(question, entries)))
+      const views = await encode(queryViews(question, entries))
+      const query = compact ? compactQuery(views) : meanVector(views)
       const hits = rerankPort
         ? await rank.rerank(question, query, k, rerankPort, AbortSignal.timeout(30000))
         : rank(question, query, k)
@@ -132,7 +134,7 @@ if (semantic) {
   const percentile = (p: number) => Number(times[Math.ceil(p * times.length) - 1]!.toFixed(2))
   const recall = (arm: 'base' | 'enhanced') => 100 * mean(semanticRows.map(row => row[arm].recall))
   console.log(JSON.stringify({
-    split, engine: mem0 ? 'Mem0 OSS' : 'MindMem', reranked: Boolean(rerankPort), n: times.length, excluded: excluded.length, indexMs: Math.round(indexMs),
+    split, engine: mem0 ? 'Mem0 OSS' : compact ? 'MindMem compact' : 'MindMem', reranked: Boolean(rerankPort), n: times.length, excluded: excluded.length, indexMs: Math.round(indexMs),
     baseline: recall('base'), recall: recall('enhanced'),
     complete: semanticRows.filter(r => r.enhanced.complete).length,
     gained: semanticRows.filter(r => r.enhanced.complete && !r.base.complete).length,

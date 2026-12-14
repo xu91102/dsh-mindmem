@@ -6,7 +6,7 @@
 
 MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Save a build command, a review convention or a lesson from a previous incident. In a fresh session, DSH can look up the original message, apply the rule to the current task and show you where it came from.
 
-[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/v4/README.md) · [MIT](LICENSE)
+[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/v5/README.md) · [MIT](LICENSE)
 
 | Client | How recall works | Get started |
 |---|---|---|
@@ -17,7 +17,9 @@ MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/
 
 The three additional clients share ranking code and use separate local databases. They never read DSH sessions. The examples, benchmarks and settings below cover DSH and its research tools.
 
-**Same-model comparison** · On 193 LoCoMo multi-hop questions, source Recall@20 was **75.83% for MindMem and 50.26% for Mem0 OSS** with the same Qwen3 embedding model and no reranking. On a separate 112-task panel, WorkBuddy DeepSeek V4.1 Flash used **154.92 and 249.50 tokens per task**, respectively. [See the full results, records and limitations](research/v4/README.md).
+**V5 holdout** · On 48 unseen LongMemEval-S questions, compact mode and Mem0 OSS achieved **92.36% and 92.19%** mean source recall. Both found 125/139 labeled turns. Compact mode cut total index time by **15.31%** and candidate tokens by **20.09%**. It reached only 67.11% on the earlier LoCoMo panel, so the original mode remains the default. [See the paired data and WorkBuddy results](research/v5/README.md).
+
+**V4 comparison** · On 193 LoCoMo multi-hop questions, source Recall@20 was **75.83% for MindMem and 50.26% for Mem0 OSS** with the same Qwen3 embedding model and no reranking. On a separate 112-task panel, WorkBuddy DeepSeek V4.1 Flash used **154.92 and 249.50 tokens per task**, respectively. [See the full results, records and limitations](research/v4/README.md).
 
 ### One project, two sessions
 
@@ -53,7 +55,7 @@ This is an independent adaptation. The paper's Mind model used supervised fine-t
 Choose MindMem when you work in DSH and want project isolation, editable keys and source checks against your session history. The plugin runs without a separate memory service. For an application serving multiple users or agents, evaluate [Mem0 Platform or self-hosted Mem0 OSS](https://docs.mem0.ai/platform/platform-vs-oss). They provide SDKs, APIs and identifiers for users, agents and runs.
 
 <a id="benchmarks"></a>
-## Same-model results
+## V4 synthetic tasks
 
 WorkBuddy DeepSeek V4.1 Flash answered all 112 synthetic tasks for each system. We compared MindMem’s bundled DSH settings with Mem0 OSS 3.3.1 using explicit writes. Both systems used the same reader prompt. Each column represents one complete run.
 
@@ -182,6 +184,7 @@ See the [example patch](src/mindmem.patch.yml).
 |---|---|
 | `modelDirectory` | Optional local BGE directory from `DSH_MINDMEM_MODEL`. With no models or services configured, the plugin uses lexical linking. |
 | `semanticPort` / `rerankPort` | Omitted by default. Enable [local Qwen3 services](research/v3/README.md) explicitly. Reranking requires embeddings. Only configure trusted loopback listeners. They receive tasks, recent context and verified candidate quotes. |
+| `compactSemantic` | Off by default. Set to `true` with `semanticPort`. Embed each distinct quote once and use neighboring scores within a session. Protect the strongest quarter of the shortlist, then apply a bounded length penalty. Returned quotes stay intact. Long evidence can fall outside the shortlist. See [holdout results and trade-offs](research/v5/README.md). |
 | `directReadLimit` | The bundled patch enables local selection for up to six verified project quotes. Omit this field to use the selector on eligible reads. |
 | `simpleCandidates` / `simpleMaxTokens` | Routine read-only tasks use at most 6 initial candidates and 1,024 selector output tokens in the example. The overall limits still apply. |
 | `maxCandidates` | Caps local search and the initial verified candidate pool at 20 in the example. |

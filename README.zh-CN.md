@@ -6,7 +6,7 @@
 
 MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的独立记忆插件。它能把用户说过的规则带到同一目录的新会话里。每条记忆都能回查原话，规则改了可以覆盖，过期了可以忘掉。
 
-[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [开发与验收](docs/development.zh-CN.md) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [逐题数据](research/v4/README.zh-CN.md) · [MIT 许可](LICENSE)
+[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [开发与验收](docs/development.zh-CN.md) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [逐题数据](research/v5/README.zh-CN.md) · [MIT 许可](LICENSE)
 
 | 客户端 | 召回方式 | 安装 |
 |---|---|---|
@@ -17,7 +17,9 @@ MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 
 新增的三个客户端共用排序代码，各用独立的本地数据库，不读取 DSH 会话。下文的示例、评测和配置针对 DSH 及其研究工具。
 
-**同模型对照**　在 193 道 LoCoMo 多跳题上，同用 Qwen3 嵌入模型且不重排，前 20 条候选的原文召回率为 **MindMem 75.83%，Mem0 OSS 50.26%**。另在 112 个场景中，WorkBuddy DeepSeek V4.1 Flash 平均每题分别用 **154.92 和 249.50 Token**。[查看完整报告、逐题数据和实验限制](research/v4/README.zh-CN.md)。
+**V5 跨会话盲测**　在 48 道未参与调参的 LongMemEval-S 题中，轻量模式和 Mem0 OSS 的原文召回率分别为 **92.36% 和 92.19%**，两边都命中 125/139 条标注。轻量模式建索引总耗时少 **15.31%**，候选 Token 少 **20.09%**。它在旧 LoCoMo 题上仅召回 67.11%，默认仍使用原模式。[查看逐题对照和 WorkBuddy 实测](research/v5/README.zh-CN.md)。
+
+**V4 历史对照**　在 193 道 LoCoMo 多跳题上，同用 Qwen3 嵌入模型且不重排，前 20 条候选的原文召回率为 **MindMem 75.83%，Mem0 OSS 50.26%**。另在 112 个场景中，WorkBuddy DeepSeek V4.1 Flash 平均每题分别用 **154.92 和 249.50 Token**。[查看完整报告、逐题数据和实验限制](research/v4/README.zh-CN.md)。
 
 ### 一个项目，两次会话
 
@@ -53,7 +55,7 @@ MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 **围绕一个本地代码库工作**，MindMem 提供 DSH 命令、自动按工作目录隔离、按会话原文回查和同名键纠错，构建插件无需另设记忆服务。**为多个应用或用户提供记忆服务**，可优先评估 [Mem0 Platform 或自托管 OSS](https://docs.mem0.ai/platform/platform-vs-oss)。它们提供 SDK、API 和按用户、智能体、运行实例区分记忆的接口。
 
 <a id="benchmarks"></a>
-## 同模型实测
+## V4 同模型实测
 
 两边各自用 WorkBuddy 的 DeepSeek V4.1 Flash 完整回答 112 道合成题，使用相同的回答提示词。MindMem 使用随包提供的 DSH 配置，Mem0 OSS 3.3.1 使用显式写入。表中每列均来自一次完整运行。
 
@@ -173,6 +175,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 |---|---|
 | `modelDirectory` | 从 `DSH_MINDMEM_MODEL` 读取可选的本地 BGE 目录。未配置模型或服务时用关键词关联检索。 |
 | `semanticPort` / `rerankPort` | 默认省略。按需启用[本机 Qwen3 服务](research/v3/README.zh-CN.md)。重排依赖嵌入服务。启用后，任务、近期上下文和核实过的候选原文会发往指定回环端口，只配置可信服务。 |
+| `compactSemantic` | 默认关闭。设为 `true` 需同时配置 `semanticPort`。每条不同原话只嵌入一次，利用同会话相邻记录的相关度。优先保留相关性最强的前四分之一，再对较长的原话适当降权。返回的原话始终完整，长证据可能被排到候选之外。见[盲测与取舍](research/v5/README.zh-CN.md)。 |
 | `directReadLimit` | 随包补丁对最多 6 条已核实的项目原话启用本地筛选。省略此项时，符合条件的读取交给模型筛选。 |
 | `simpleCandidates` / `simpleMaxTokens` | 简单只读任务默认最多 6 条初检候选、1,024 个选择输出 Token。仍受总上限约束。 |
 | `maxCandidates` | 限制本地检索和首轮已核对的原文候选数，示例为 20。 |
