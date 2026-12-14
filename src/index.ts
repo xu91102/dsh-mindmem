@@ -17,7 +17,8 @@ import { intent, optedOut } from '../plugins/mindmem/intent.ts'
 import { refine } from './evidence.ts'
 import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
-import { semanticPool } from './semantic.ts'
+import { shortLived, teamStatement } from './statements.ts'
+import { localEvidencePool, semanticPool } from './semantic.ts'
 import { directText, fingerprint, keySchema, Projects, sensitive, spec, type MindMemEntry } from './state.ts'
 
 export type {} from './reasoner.ts'
@@ -37,8 +38,12 @@ export interface Config {
   compactSemantic?: boolean
   /** Allow the selector to learn stable project statements without a durable-intent marker. */
   projectStatements?: boolean
+  /** Consider established team practices and recurring project rules. */
+  teamStatements?: boolean
   /** Opt in to a logged model pass over a wider read-only pool of verified quotes. */
   evidenceCandidates?: number
+  /** Answer standalone questions about verbatim project notes without model preselection. */
+  localEvidence?: boolean
   /** Optional local Qwen3 cross-encoder for a shortlist of up to three times the candidate limit. */
   rerankPort?: number
   /** New same-scope observations needed to trigger consolidation. */
@@ -78,7 +83,9 @@ export const Config: z<Config> = z.object({
   semanticPort: z.number(),
   compactSemantic: z.boolean(),
   projectStatements: z.boolean(),
+  teamStatements: z.boolean(),
   evidenceCandidates: z.number(),
+  localEvidence: z.boolean(),
   rerankPort: z.number(),
   consolidateEvery: z.number().required(),
   consolidationWindow: z.number().required(),
@@ -284,7 +291,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (!config.role.trim()) throw new HarnessError('mindmem: invalid role', 'MINDMEM_INVALID_CONFIG')
   for (const [key, value] of Object.entries(config)) {
     if (key === 'modelDirectory' || key === 'role') continue
-    if (key === 'compactSemantic' || key === 'projectStatements') {
+    if (key === 'compactSemantic' || key === 'projectStatements' || key === 'teamStatements' || key === 'localEvidence') {
       if (typeof value !== 'boolean') throw new HarnessError('mindmem: invalid ' + key, 'MINDMEM_INVALID_CONFIG')
       continue
     }
@@ -292,6 +299,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }
   if (config.semanticPort !== undefined && config.semanticPort > 65535) {
     throw new HarnessError('mindmem: invalid semanticPort', 'MINDMEM_INVALID_CONFIG')
+  }
+  if (config.teamStatements && !config.projectStatements) {
+    throw new HarnessError('mindmem: teamStatements requires projectStatements', 'MINDMEM_INVALID_CONFIG')
+  }
+  if (config.localEvidence && (!config.semanticPort || config.compactSemantic || config.evidenceCandidates || config.rerankPort)) {
+    throw new HarnessError('mindmem: localEvidence requires semanticPort alone', 'MINDMEM_INVALID_CONFIG')
   }
   if (config.compactSemantic && !config.semanticPort) {
     throw new HarnessError('mindmem: compactSemantic missing semanticPort', 'MINDMEM_INVALID_CONFIG')
@@ -419,10 +432,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const confirmOnly = tail && acknowledgements.some(pattern => pattern.test(tail))
       const scope = confirmOnly ? statement?.[1] ?? task : task
       const transient = declinesMemory(task)
+        || (config.teamStatements === true && shortLived(scope))
         || /仅这次|只限本次|只这一次|临时|(?:这次|本次)(?!开始|起)|\b(?:just this once|this time(?! (?:on|forward)\b)|for now|only today|just for this|for this (?:request|turn) only|only for this (?:request|turn))\b/iu.test(scope)
       const durable = /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
         || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
-      const mayWrite = !transient && (durable || (config.projectStatements === true && projectStatement(task)))
+      const mayWrite = !transient && (durable || (config.projectStatements === true
+        && (config.teamStatements ? teamStatement(task) : projectStatement(task))))
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries: Evidence[] = []
       for (const entry of entries) {
@@ -437,11 +452,16 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         maxCandidates: Math.min(config.maxCandidates, config.simpleCandidates ?? config.maxCandidates),
         maxTokens: Math.min(config.maxTokens, config.simpleMaxTokens ?? config.maxTokens),
       }
+      const originals = verifiedEntries.every(entry => entry.kind === 'project' && !entry.key.includes(':')
+        && !entry.synthesis && !entry.slot && entry.cue === entry.quote)
+      const localQuestion = config.localEvidence === true && !mayWrite && !context.length && originals && /[?？]$/u.test(task)
       const reviewWidth = mayWrite ? undefined : config.evidenceCandidates
       const query = [task, ...context].join('\n')
       const semantic = config.semanticPort && verifiedEntries.length
-        ? await semanticPool(config.semanticPort, verifiedEntries, query,
-          limits.maxCandidates, config.maxInputBytes, timer.signal, config.rerankPort, config.compactSemantic, reviewWidth).catch(() => {
+        ? await (localQuestion
+          ? localEvidencePool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes, timer.signal)
+          : semanticPool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes,
+            timer.signal, config.rerankPort, config.compactSemantic, reviewWidth)).catch(() => {
           ctx.logger.warn('mindmem: local embedding failed, using built-in retrieval')
           return undefined
         }) : undefined
@@ -463,9 +483,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const explicitRecall = /记忆|记得|回忆|之前|先前|过去|上次|保存过|\b(?:recall|remind|saved|memory|memories|previously)\b/iu.test(task)
       const local = !explicitRecall && !mayWrite && !plan.outcome && !context.length && !config.semanticPort && !encoder
         && verifiedEntries.length <= Math.min(config.directReadLimit ?? 0, limits.maxCandidates, config.maxEvidence)
-        && verifiedEntries.every(entry => entry.kind === 'project' && !entry.key.includes(':')
-          && !entry.synthesis && !entry.slot && entry.cue === entry.quote)
-      const episodes = local ? directRead(task, pool) : undefined
+        && originals
+      const episodes = localQuestion && semantic ? pool.map(entry => entry.key) : local ? directRead(task, pool) : undefined
       const choice: Choice | undefined = episodes
         ? { slots: [], episodes }
         : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, mayWrite, limits, timer.signal, plan.needs).catch(() => {

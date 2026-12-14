@@ -4,23 +4,26 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { holdout } from './holdout.ts'
+import { holdout, localTasks } from './holdout.ts'
 import { assessmentInput, readerInput } from './blind-input.ts'
 import { openGateway, model, type Cost } from './live-gateway.ts'
 
 const [path, dir, flag] = process.argv.slice(2)
-assert(!flag || flag === '--remaining')
+assert(!flag || flag === '--remaining' || flag === '--temporal' || flag === '--dev24')
+const remaining = flag === '--remaining'
 assert(path && dir && process.env.MINDMEM_HOLDOUT_LIVE === 'yes')
-const tasks = holdout(path, flag ? 'blind' : 'previous')
+const tasks = flag === '--temporal' || flag === '--dev24'
+  ? localTasks(path, flag === '--temporal' ? 'temporal' : 'dev24')
+  : holdout(path, remaining ? 'blind' : 'previous')
 const engines = ['mindmem', 'mem0'] as const
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 const read = (path: string) => readFileSync(path, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
 const inputs = engines.map(engine => {
-  const rows = read(join(dir, (flag ? 'blind-' : '') + engine + '.jsonl'))
+  const rows = read(join(dir, (remaining ? 'blind-' : '') + engine + '.jsonl'))
   assert.equal(rows.length, tasks.length)
   return tasks.map((task, i) => {
-    const row = flag ? rows.find(r => r.id === task.id) : rows[i]
-    assert(row.id === task.id && (flag ? row.arm === engine && row.split === 'blind' : row.engine === engine))
+    const row = remaining ? rows.find(r => r.id === task.id) : rows[i]
+    assert(row.id === task.id && (remaining ? row.arm === engine && row.split === 'blind' : row.engine === engine))
     const messages = readerInput(task, z.array(z.string()).parse(row.retrieved))
     return { engine, messages, requestSHA256: hash(JSON.stringify(messages)) }
   })
@@ -32,6 +35,7 @@ if (existsSync(log)) for (const { key, ...result } of read(log)) {
   cache.set(key, result)
 }
 const gateway = openGateway(join(dir, 'reader.sqlite'))
+const grading = flag === '--temporal' ? openGateway(join(dir, 'judge.sqlite')) : gateway
 async function send(id: string, stage: 'answer' | 'judge', messages: ReturnType<typeof readerInput>) {
   const key = id + '/' + stage
   const request = hash(JSON.stringify(messages))
@@ -40,7 +44,7 @@ async function send(id: string, stage: 'answer' | 'judge', messages: ReturnType<
     assert.equal(saved.request, request)
     return saved
   }
-  const reply = await gateway.send(id, stage, messages, stage === 'answer' ? 768 : 64)
+  const reply = await (stage === 'judge' ? grading : gateway).send(id, stage, messages, stage === 'answer' ? 768 : 64)
   appendFileSync(log, JSON.stringify({ key, request, ...reply }) + '\n', { mode: 0o600 })
   return reply
 }
@@ -67,5 +71,8 @@ try {
       summaries.push(...result.value)
     }
   }
-} finally { gateway.close() }
+} finally {
+  if (grading !== gateway) grading.close()
+  gateway.close()
+}
 writeFileSync(join(dir, 'reader.jsonl'), summaries.map(row => JSON.stringify(row)).join('\n') + '\n', { flag: 'wx', mode: 0o600 })

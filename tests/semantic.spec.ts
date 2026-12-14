@@ -163,3 +163,20 @@ it('separates long inputs without cutting a record or losing its original orderi
     expect(seen).toEqual(inputs.map(text => [text]))
   } finally { post.mockRestore() }
 })
+
+it('ranks intact relevant turns and bounds local question inputs', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const rows = ['What about the trail?', 'I walked the trail yesterday.', 'weather'].map((quote, i) => ({ quote, session: String(i) }))
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({ data: input.map((s, index) => ({ index, embedding: s.includes('trail') ? [0, 1] : [1, 0] })) })
+  })
+  const ask = (bytes: number, entries = rows) =>
+    localEvidencePool(48626, entries, 'When did I walk the trail?', 2, bytes, new AbortController().signal)
+  try {
+    expect(await ask(8)).toBeUndefined()
+    expect(post).not.toHaveBeenCalled()
+    expect(await ask(1024)).toEqual([rows[1], rows[0]])
+    expect(await ask(1024, rows.slice(2))).toEqual([])
+  } finally { post.mockRestore() }
+})

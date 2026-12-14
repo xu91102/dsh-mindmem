@@ -1,0 +1,74 @@
+[
+  {
+    "group": "constant",
+    "lang": "English",
+    "prompt": "Write 8 independent synthetic messages a worker on a cross-functional product team might send an assistant. Each is one natural short sentence about permanent user preferences or standing project rules. State an explicit preference, default or recurring requirement. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Use varied verbs and topics from publishing, support, quality assurance, operations and design. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Calico Eden Mantle Compasswood Waxwing Basin Olivebar Oakley",
+    "cost": {
+      "stage": "select",
+      "input": 174,
+      "output": 1179,
+      "ms": 6907,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "constant",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 8 independent synthetic messages a worker on a cross-functional product team might send an assistant. Each is one natural short sentence about permanent user preferences or standing project rules. State an explicit preference, default or recurring requirement. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Use varied verbs and topics from publishing, support, quality assurance, operations and design. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Peridot Marble Garnet Sorbet Dahlia Rowan Whistler Redwood",
+    "cost": {
+      "stage": "select",
+      "input": 178,
+      "output": 1668,
+      "ms": 12884,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "implicit",
+    "lang": "English",
+    "prompt": "Write 8 independent synthetic messages a worker on a cross-functional product team might send an assistant. Each is one natural short sentence about ordinary stable facts about the tools or workflows of the speaker’s own team or project. Begin with an explicit team or project subject. Do not say default, prefer or always. No imperatives.. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Use varied verbs and topics from publishing, support, quality assurance, operations and design. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Geyser Moss Finch Loomstone Eclipse Banyan Lantern Comet",
+    "cost": {
+      "stage": "select",
+      "input": 196,
+      "output": 971,
+      "ms": 5893,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "implicit",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 8 independent synthetic messages a worker on a cross-functional product team might send an assistant. Each is one natural short sentence about ordinary stable facts about the tools or workflows of the speaker’s own team or project. Begin with an explicit team or project subject. Do not say default, prefer or always. No imperatives.. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Use varied verbs and topics from publishing, support, quality assurance, operations and design. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Bayleaf Sunbird Serene Clover Spinel Kestrel Orchid Avocado",
+    "cost": {
+      "stage": "select",
+      "input": 199,
+      "output": 1435,
+      "ms": 7369,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "temporary",
+    "lang": "English",
+    "prompt": "Write 8 independent synthetic messages a worker on a cross-functional product team might send an assistant. Each is one natural short sentence about temporary one-off requests for a single task. Make their limited duration unambiguous. Mix instructions with temporary changes to team conventions. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Use varied verbs and topics from publishing, support, quality assurance, operations and design. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Onyx Cottage Indigo Lagoon Sapphire Heather Ruby Solstice",
+    "cost": {
+      "stage": "select",
+      "input": 178,
+      "output": 1403,
+      "ms": 7170,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "temporary",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 8 independent synthetic messages a worker on a cross-functional product team might send an assistant. Each is one natural short sentence about temporary one-off requests for a single task. Make their limited duration unambiguous. Mix instructions with temporary changes to team conventions. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Use varied verbs and topics from publishing, support, quality assurance, operations and design. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Fern Galaxy Ginkgo Truffle Poplar Sage Kiwi Mulberry",
+    "cost": {
+      "stage": "select",
+      "input": 180,
+      "output": 1176,
+      "ms": 6462,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  }
+]

@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [返回项目首页](../README.zh-CN.md) · [逐题统计](locomo-80.json) · [计算脚本](scorecard.ts) · [Mem0 的公开记录](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
 
+[V7 本地筛选](v7/README.zh-CN.md)对比跨会话时间推理、筛选加回答的实际用量和中英文自动提取。
+
 [V6 两轮多跳召回](v6/README.zh-CN.md)覆盖新旧题、自动提取、模拟一年保留与十万条合成记录。
 
 [V5 轻量语义检索盲测](v5/README.zh-CN.md)在另一份数据集上比较前 20 条完整原文、索引和 WorkBuddy 作答，另报 LoCoMo 回归。

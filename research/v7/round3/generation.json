@@ -1,0 +1,74 @@
+[
+  {
+    "group": "constant",
+    "lang": "English",
+    "prompt": "Write 12 independent synthetic messages an employee in an engineering or operations department might send an assistant. Each is one natural short sentence about permanent user preferences or standing project rules. State an explicit preference, default or recurring requirement. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as manufacturing, logistics, customer operations, testing, product reporting, scheduling and training. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Puffin Lupine Atlas Wisteria Ginger Daffodil Linenwood Copper Dandelion Moondust Limestone Camber",
+    "cost": {
+      "stage": "select",
+      "input": 197,
+      "output": 1344,
+      "ms": 11074,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "constant",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 12 independent synthetic messages an employee in an engineering or operations department might send an assistant. Each is one natural short sentence about permanent user preferences or standing project rules. State an explicit preference, default or recurring requirement. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as manufacturing, logistics, customer operations, testing, product reporting, scheduling and training. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Silverwing Pomegranate Arctic Fennel Spruce Oyster Thunder Quail Aquamarine Thistle Sycamore Ashwood",
+    "cost": {
+      "stage": "select",
+      "input": 196,
+      "output": 1297,
+      "ms": 7163,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "implicit",
+    "lang": "English",
+    "prompt": "Write 12 independent synthetic messages an employee in an engineering or operations department might send an assistant. Each is one natural short sentence about ordinary stable facts about the tools or workflows of the speaker’s own team or project. Begin with an explicit team or project subject. Do not say default, prefer or always. No imperatives.. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as manufacturing, logistics, customer operations, testing, product reporting, scheduling and training. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Trellis Laurel Koi Sunset Topaz Marigold Cotton Sundae Cosmospark Raspberry Clay Acacia",
+    "cost": {
+      "stage": "select",
+      "input": 214,
+      "output": 1350,
+      "ms": 6565,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "implicit",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 12 independent synthetic messages an employee in an engineering or operations department might send an assistant. Each is one natural short sentence about ordinary stable facts about the tools or workflows of the speaker’s own team or project. Begin with an explicit team or project subject. Do not say default, prefer or always. No imperatives.. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as manufacturing, logistics, customer operations, testing, product reporting, scheduling and training. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Petal Sprout Magnolia Birchwood Oysterbay Larch Mossbrook Twilight Redstone Sapphirebay Hummingbird Sagewood",
+    "cost": {
+      "stage": "select",
+      "input": 219,
+      "output": 2021,
+      "ms": 15909,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "temporary",
+    "lang": "English",
+    "prompt": "Write 12 independent synthetic messages an employee in an engineering or operations department might send an assistant. Each is one natural short sentence about temporary one-off requests for a single task. Make their limited duration unambiguous. Mix instructions with temporary changes to team conventions. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as manufacturing, logistics, customer operations, testing, product reporting, scheduling and training. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Pelican Indigofox Robin Tundra Olive Flintwood Willow Cobaltsea Vesper Goldfish Cardinal Lily",
+    "cost": {
+      "stage": "select",
+      "input": 198,
+      "output": 1893,
+      "ms": 10094,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "temporary",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 12 independent synthetic messages an employee in an engineering or operations department might send an assistant. Each is one natural short sentence about temporary one-off requests for a single task. Make their limited duration unambiguous. Mix instructions with temporary changes to team conventions. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as manufacturing, logistics, customer operations, testing, product reporting, scheduling and training. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Amberlake Waterfall Cinder Cranberry Starfish Rubberwood Glasshouse Greenfield Aurorafox Sandstone Honey Poppy",
+    "cost": {
+      "stage": "select",
+      "input": 202,
+      "output": 2525,
+      "ms": 11943,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  }
+]

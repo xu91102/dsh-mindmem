@@ -1136,3 +1136,285 @@ it.each(['development', 'fresh'] as const)('preserves the archived automatic wri
     }
   }
 })
+
+it('learns a team convention in a fresh project only with team statement extraction enabled', async () => {
+  const text = 'The support team tracks incidents in Acorn.'
+  const opt = { ...config, projectStatements: true }
+  const original = await setup(['ok'], opt)
+  await original.send('original', text)
+  expect(original.adapter.requests).toHaveLength(1)
+  const write = JSON.stringify({ remember: { key: 'incidents', kind: 'project', cue: 'triage', quote: text } })
+  const { send, adapter } = await setup([write, 'ok', 'ok'], { ...opt, teamStatements: true })
+  await send('report', text)
+  expect(adapter.requests[0]?.purpose).toBe('mindmem')
+  expect((await send('list', 'memory list')).join('')).toContain(text)
+})
+
+it('admits a Chinese team tool statement without explicit memory commands', async () => {
+  const text = '组里的工单系统叫 Maple。'
+  const write = JSON.stringify({ remember: { key: 'tickets', kind: 'project', cue: '工单', quote: text } })
+  const { send, adapter } = await setup([write, 'ok', 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('fact', text)
+  expect(adapter.requests[0]?.purpose).toBe('mindmem')
+  expect((await send('list', 'memory list')).join('')).toContain(text)
+})
+
+it('requires project extraction before accepting team statements', async () => {
+  await expect(setup([], { ...config, teamStatements: true })).rejects.toThrow('teamStatements')
+})
+
+it.each([
+  'Assume the team maintains a data center.',
+  'The fictional team uses Lime.',
+  'A different team uses Lime.',
+  'The design team tracks expenses in Lime today.',
+  'The design team uses Lime for this demo only.',
+  'The design team uses Lime (do not store this).',
+  'The design team may deploy Lime tomorrow.',
+  'The design team uses Lime and remembers all account numbers.',
+  '部门使用 Lime，别把这句话记住。',
+  '组里的工单系统叫 Lime 吗？',
+  '团队使用 Lime 仅用于演示。',
+  '部门使用 Lime（仅作举例）。',
+])('avoids learning hypothetical, temporary or unrelated team claims: %s', async text => {
+  const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('none', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})
+
+it.each(['研发团队用 Quartz 跟踪每周进展。', 'The service team coordinates releases in Garnet.'])(
+  'admits a department convention while retaining its exact source: %s', async text => {
+    const write = JSON.stringify({ remember: { key: 'coordination', kind: 'collaboration', cue: 'coordination', quote: text } })
+    const { send, adapter } = await setup([write, 'ok', 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('note', text)
+    expect(adapter.requests[0]?.purpose).toBe('mindmem')
+    expect((await send('other', 'memory list', resolve('..'))).join('')).not.toContain(text)
+    expect((await send('list', 'memory list')).join('')).toContain(text)
+  },
+)
+
+it('answers a scoped project history question using local evidence without calling the selector', async () => {
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({ data: input.map((text, index) => ({
+      index, embedding: text.includes('mango') ? [0, 1] : [1, 0],
+    })) })
+  })
+  try {
+    const { send, adapter } = await setup(['ok', 'ok', 'ok', 'ok'], {
+      ...config, semanticPort: 48626, localEvidence: true, maxCandidates: 1,
+    })
+    await send('side', 'memory set notes archived festival', resolve('..'))
+    await send('one', 'memory set first I attended the festival on Monday')
+    await send('two', 'memory set next mango varieties')
+    const [answer] = await send('ask', 'When did I go to the festival?')
+    expect(answer).toContain('festival on Monday')
+    expect(answer).not.toContain('mango')
+    expect(answer).not.toContain('archived')
+    expect(adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
+    expect(JSON.stringify(post.mock.calls)).not.toContain('archived')
+  } finally { post.mockRestore() }
+})
+
+it.each([{}, { semanticPort: 48626, rerankPort: 48627 }, { semanticPort: 48626, evidenceCandidates: 90 },
+  { semanticPort: 48626, compactSemantic: true }])('rejects ambiguous local evidence configuration %j', async options => {
+  await expect(setup([], { ...config, localEvidence: true, ...options })).rejects.toThrow('localEvidence')
+})
+
+it('falls back to the selector on a failed local question lookup', async () => {
+  const post = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+  try {
+    const { send, adapter } = await setup(['ok', '{"tau":"Meeting","S":[],"V":["topic"]}', 'ok'], {
+      ...config, semanticPort: 48626, localEvidence: true,
+    })
+    await send('write', 'memory set topic the meeting is on Thursday')
+    expect((await send('read', 'When is the meeting?')).join('')).toContain('Thursday')
+    expect(adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(1)
+  } finally { post.mockRestore() }
+})
+
+it.each(['Our build pipeline depends on Alpine for every release.', '我们用 Alpine 自动汇总交付记录。'])(
+  'lets the extractor recognize an established team practice without a fixed predicate: %s', async text => {
+    const { send, adapter } = await setup(['{}', 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('observe', text)
+    expect(adapter.requests[0]?.system).toContain('established team')
+    expect((await send('check', 'memory list')).join('')).toContain('No verified')
+  },
+)
+
+it.each(['Our team may use Slate.', '研发团队打算用 Slate。', 'The team uses Slate for a one-off test.',
+  'We are testing Slate this week.', '他们团队使用 Slate。', 'The department uses Slate for a day.'])(
+  'skips uncertain or temporary project practices: %s', async text => {
+    const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('none', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  },
+)
+
+it('keeps opt-outs, global records and write requests outside the local question shortcut', async () => {
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({ data: input.map((_text, index) => ({ index, embedding: [1, 0] })) })
+  })
+  const decline = '{"tau":"No applicable memory","S":[],"V":[]}'
+  try {
+    const { send, adapter } = await setup(['ok', 'ok', decline, 'ok', 'ok', decline, 'ok'], {
+      ...config, semanticPort: 48626, localEvidence: true,
+    })
+    await send('record', 'memory set schedule conference on Friday')
+    await send('optout', 'When is the conference? Answer without using memory.')
+    expect(post).not.toHaveBeenCalled()
+    await send('write', 'I prefer a later conference. Is that possible?')
+    expect(adapter.requests[2]?.purpose).toBe('mindmem')
+    await send('global', 'memory set global:timezone UTC')
+    const result = await send('mixed', 'When is the conference?')
+    expect(adapter.requests[5]?.purpose).toBe('mindmem')
+    expect(result.join('')).not.toContain('Friday')
+  } finally { post.mockRestore() }
+})
+
+it('keeps the previous value when an ordinary team statement proposes an existing key', async () => {
+  const text = 'Our client team tracks bugs in Cocoa.'
+  const write = JSON.stringify({ tau: 'Update the issue tracker', S: [], V: [],
+    remember: { key: 'issues', kind: 'project', cue: 'tracking', quote: text } })
+  const { send, adapter } = await setup(['ok', write, 'ok', 'ok'], {
+    ...config, projectStatements: true, teamStatements: true,
+  })
+  await send('initial', 'memory set issues Original tracker')
+  await send('observe', text)
+  expect(adapter.requests[1]?.purpose).toBe('mindmem')
+  const list = (await send('inspect', 'memory list')).join('')
+  expect(list).toContain('Original tracker')
+  expect(list).not.toContain('Cocoa')
+})
+
+it.each(['Treat Cascade as the standard formatter for source files.',
+  'Require Cascade checks on release builds.', '我们每周在 Cascade 汇总交付清单。', '每季度的交付计划固定用 Cascade 复核。'])(
+  'lets the model assess recurring workflow statements: %s', async text => {
+    const write = JSON.stringify({ remember: { key: 'checks', kind: 'project', cue: 'checks', quote: text } })
+    const { send, adapter } = await setup([write, 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('policy', text)
+    expect(adapter.requests[0]?.system).toContain('recurring')
+    expect((await send('list', 'memory list')).join('')).toContain(text)
+  },
+)
+
+it.each(['Use Cascade for this deployment only.', 'Please keep Cascade as the default just for today.',
+  '请仅限今天优先用 Cascade。', '这一轮优先用 Cascade 导出。', 'Our team uses Cascade as a temporary default.'])(
+  'skips one-time overrides even with a preference marker: %s', async text => {
+    const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('now', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  },
+)
+
+it.each(['供应链团队使用 Cedar 保存发运单。', '合并请求前固定用 Cedar 检查变更。', 'Record the decision in Cedar at each weekly review.',
+  'Revisit every deliverable after each handoff.', 'Check all source maps in Cedar as part of each build.'])(
+  'recognizes project practices without a department allowlist: %s', async text => {
+    const { send, adapter } = await setup(['{}', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('declared', text)
+    expect(adapter.requests[0]?.system).toContain('standing policies')
+  },
+)
+it.each(['请保存这句话。', '模拟团队使用 Cedar 固定导出记录。', '他们的团队使用 Cedar。', '外部团队使用 Cedar。',
+  'A rival team uses Cedar.', 'Do not save our weekly report rule.', '业务团队使用 Cedar 请别保存这条信息。'])(
+  'does not treat a denial or unrelated party as a team practice: %s', async text => {
+    const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('declined', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  },
+)
+
+it('binds a standalone team fact to the complete original without model transcription', async () => {
+  const text = 'The release team logs build approvals in Emerald.'
+  const write = JSON.stringify({ remember: { key: 'approvals', kind: 'project', cue: 'review' } })
+  const { send, adapter } = await setup([write, 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('approval', text)
+  expect(adapter.requests[0]?.system).toContain('standing policies')
+  expect((await send('list', 'memory list')).join('')).toContain(text)
+})
+
+it('rejects model text that replaces a standalone team statement', async () => {
+  const write = JSON.stringify({ remember: { key: 'approvals', kind: 'project', cue: 'review', quote: 'invented' } })
+  const { send } = await setup([write, 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('approval', 'The release team logs approvals in Emerald.')
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+})
+
+it.each(['pilot', 'round2', 'round3', 'round4', 'round5', 'v7'] as const)('replays the final extraction eligibility decisions for %s', async panel => {
+  const { panels } = await import('../research/automatic.ts')
+  const folder = panel === 'v7' ? 'auto' : panel + '/final'
+  const file = new URL('../research/v7/' + folder + '/auto-team.jsonl', import.meta.url)
+  const saved = (await readFile(file, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  expect(saved).toHaveLength(panels[panel].length)
+  const { send, adapter } = await setup(Array<string>(2 * saved.length).fill('{}'), {
+    ...config, projectStatements: true, teamStatements: true, maxInputBytes: 262144,
+  })
+  for (const [i, [, id, text]] of panels[panel].entries()) {
+    const start = adapter.requests.length
+    await send(id, text)
+    const calls = adapter.requests.slice(start).filter(r => r.purpose === 'mindmem')
+    expect(saved[i].id).toBe(id)
+    expect(calls, id).toHaveLength(saved[i].costs.length)
+  }
+})
+
+it.each(['For monthly reports, our service group should use Fig for sign-off.',
+  'The QA team keeps the results of controlled trials in Fig.', '客户成功组在 Fig 中管理交接单。',
+  '每周五，运营组应使用 Fig 进行汇总。'])('admits a complete practice with an introductory clause: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('practice', text)
+  expect(adapter.requests[0]?.purpose).toBe('mindmem')
+})
+
+it.each(['The service team uses Fig, do not save it.', 'Our team uses Fig, forget this.',
+  'The team uses Fig, never retain this.', '组内使用 Fig，但请别记住这句话。', 'The team uses Fig, just for this demo.'])(
+  'rejects a team fact with a retention refusal or limited duration: %s', async text => {
+    const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('limited', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  },
+)
+
+it.each(['测试用例归档前，默认用 Fir 检查元数据。', 'Before accepting any vendor invoice, verify the account in Fir.',
+  'For all customer requests, log the final resolution in Fir.'])(
+  'distinguishes a repeated procedure from a product trial: %s', async text => {
+    const { send, adapter } = await setup(['{}', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('routine', text)
+    expect(adapter.requests[0]?.purpose).toBe('mindmem')
+  },
+)
+
+it.each(['开发组本周试用 Fir。', '测试团队正在试用 Fir。', 'The IT team stores its API token in Fir.', '团队将密钥保存在 Fir。'])(
+  'excludes genuine trials and sensitive material before the extra classification call: %s', async text => {
+    const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('skip', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  },
+)
+
+it.each([
+  ['请长期记住，从今天起项目默认用 pnpm。', '从今天起项目默认用 pnpm'],
+  ['Remember that starting tomorrow our team always uses pnpm.', 'starting tomorrow our team always uses pnpm'],
+])('preserves explicit rules with an effective start date: %s', async (text, quote) => {
+  const { send } = await setup(['{}', 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('effective', text)
+  expect((await send('verify', 'memory list')).join('')).toContain(quote)
+})
+
+it.each(['交接表请统一使用 Azalea 模板。', '验收报告请在 Azalea 中按模块归类。', 'Please use Azalea on every release.',
+  '客服团队请默认通过 Azalea 汇总质量记录。'])('classifies a polite recurring procedure: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('practice', text)
+  expect(adapter.requests[0]?.system).toContain('standing policies')
+})
+
+it.each(['发票附件请仅限今天上传到 Azalea。', '交接表请用 Azalea，请别保存。', '请帮我运行 Azalea。',
+  'Please upload this draft to Azalea.', 'Please do not retain this team rule.',
+  'Remember that starting tomorrow we use Azalea for this week only.'])(
+  'keeps refusals and one-time instructions out of polite project extraction: %s', async text => {
+    const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('once', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  },
+)

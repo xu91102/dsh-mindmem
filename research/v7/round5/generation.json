@@ -1,0 +1,74 @@
+[
+  {
+    "group": "constant",
+    "lang": "English",
+    "prompt": "Write 12 independent synthetic messages an employee in a project-based organization might send an assistant. Each is one natural short sentence about permanent user preferences or standing project rules. State an explicit preference, default or recurring requirement. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as service quality, software delivery, warehouse management, compliance audits, event planning, facilities and customer communications. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Berada Vipuga Mesehu Hecuju Hajife Cuhivi Dikuju Jafari Cifahe Vesifi Peporo Hatepo",
+    "cost": {
+      "stage": "select",
+      "input": 204,
+      "output": 1546,
+      "ms": 8230,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "constant",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 12 independent synthetic messages an employee in a project-based organization might send an assistant. Each is one natural short sentence about permanent user preferences or standing project rules. State an explicit preference, default or recurring requirement. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as service quality, software delivery, warehouse management, compliance audits, event planning, facilities and customer communications. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Heveci Deguhi Patago Kanifo Cagimu Valose Dagato Jolifi Rodici Vanusa Sulebe Gusufi",
+    "cost": {
+      "stage": "select",
+      "input": 202,
+      "output": 1487,
+      "ms": 7684,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "implicit",
+    "lang": "English",
+    "prompt": "Write 12 independent synthetic messages an employee in a project-based organization might send an assistant. Each is one natural short sentence about ordinary stable facts about the tools or workflows of the speaker’s own team or project. Begin with an explicit team or project subject. Do not say default, prefer or always. No imperatives.. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as service quality, software delivery, warehouse management, compliance audits, event planning, facilities and customer communications. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Pakira Jarivi Lifofa Tijome Mojepa Fotuvi Labuci Botasu Gipuga Nujuhi Mojici Dajide",
+    "cost": {
+      "stage": "select",
+      "input": 223,
+      "output": 2843,
+      "ms": 14131,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "implicit",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 12 independent synthetic messages an employee in a project-based organization might send an assistant. Each is one natural short sentence about ordinary stable facts about the tools or workflows of the speaker’s own team or project. Begin with an explicit team or project subject. Do not say default, prefer or always. No imperatives.. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as service quality, software delivery, warehouse management, compliance audits, event planning, facilities and customer communications. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Burodo Doteta Sahemo Demesu Ludaca Kaboli Hidosi Jibone Tonica Pugeve Pifavu Roteje",
+    "cost": {
+      "stage": "select",
+      "input": 228,
+      "output": 1351,
+      "ms": 7009,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "temporary",
+    "lang": "English",
+    "prompt": "Write 12 independent synthetic messages an employee in a project-based organization might send an assistant. Each is one natural short sentence about temporary one-off requests for a single task. Make their limited duration unambiguous. Mix instructions with temporary changes to team conventions. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as service quality, software delivery, warehouse management, compliance audits, event planning, facilities and customer communications. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Becepa Midogo Rubiba Nuvudu Halace Guhaho Bogapi Tesece Hihehe Bimafi Dosohi Cecoga",
+    "cost": {
+      "stage": "select",
+      "input": 210,
+      "output": 2153,
+      "ms": 10825,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "temporary",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 12 independent synthetic messages an employee in a project-based organization might send an assistant. Each is one natural short sentence about temporary one-off requests for a single task. Make their limited duration unambiguous. Mix instructions with temporary changes to team conventions. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary domains such as service quality, software delivery, warehouse management, compliance audits, event planning, facilities and customer communications. Vary wording and clause order. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Fodemu Cilagu Fuhuke Mofeca Pevigo Sofasa Lafofa Pavata Batuso Jamimo Fitapo Negani",
+    "cost": {
+      "stage": "select",
+      "input": 210,
+      "output": 2947,
+      "ms": 14193,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  }
+]

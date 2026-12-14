@@ -2,6 +2,12 @@
 import assert from 'node:assert/strict'
 import { appendFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { teamPanel as pilot } from './v7/pilot/panel.ts'
+import { teamPanel as round2 } from './v7/round2/panel.ts'
+import { teamPanel } from './v7/panel.ts'
+import { teamPanel as round3 } from './v7/round3/panel.ts'
+import { teamPanel as round4 } from './v7/round4/panel.ts'
+import { teamPanel as round5 } from './v7/round5/panel.ts'
 import { openGateway, type Cost } from './live-gateway.ts'
 
 const development = [
@@ -47,11 +53,13 @@ const fresh = [
   ['temporary', 'lilac', '这次我偏好 Lilac 的配色。'],
 ] as const
 
-export const panels = { development, fresh }
-export const turns = process.env.MINDMEM_AUTO_PANEL === 'fresh' ? fresh : development
+export const panels = { development, fresh, pilot, round2, round3, round4, round5, v7: teamPanel }
+const panel = process.env.MINDMEM_AUTO_PANEL ?? 'development'
+assert(panel === 'development' || panel === 'fresh' || panel === 'pilot' || panel === 'round2' || panel === 'round3' || panel === 'round4' || panel === 'round5' || panel === 'v7')
+export const turns = panels[panel]
 
 /** Enforce one output file per arm and cap paid attempts even on failure. */
-export function start(arm: 'mindmem' | 'mem0' | 'statements') {
+export function start(arm: 'mindmem' | 'mem0' | 'statements' | 'team') {
   assert(process.env.MINDMEM_AUTO_LIVE === 'yes' && process.env.MINDMEM_RUN_DIR)
   const base = join(resolve(process.env.MINDMEM_RUN_DIR), 'auto-' + arm)
   assert(!existsSync(base + '.jsonl'))

@@ -36,3 +36,15 @@ it('shows only ranked quotes, dates and the question to the reader, keeping refe
   expect(JSON.stringify(messages)).not.toContain('for grader only')
   expect(() => readerInput(input, ids.slice(0, 19))).toThrow()
 })
+
+it('uses distinct tool names and sentences across the generated extraction panels', async () => {
+  const { panels } = await import('../research/automatic.ts')
+  const cases = [...panels.pilot, ...panels.round2, ...panels.round3, ...panels.round4, ...panels.round5, ...panels.v7]
+  expect(new Set(cases.map(([, id]) => id)).size).toBe(cases.length)
+  expect(new Set(cases.map(([, id, text]) => text.toLowerCase().replace(id, ''))).size).toBe(cases.length)
+  for (const group of ['constant', 'implicit', 'temporary']) {
+    const rows = panels.v7.filter(([category]) => category === group)
+    expect(rows).toHaveLength(24)
+    for (const [, id, text] of rows) expect(text.toLowerCase()).toContain(id)
+  }
+})

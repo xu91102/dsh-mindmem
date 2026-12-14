@@ -1,0 +1,74 @@
+[
+  {
+    "group": "constant",
+    "lang": "English",
+    "prompt": "Write 8 independent synthetic messages a software worker might send an assistant. Each is one natural short sentence about permanent user preferences or standing project rules. State an explicit preference, default or recurring requirement. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary verb, domain and wording. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Junco Torch Denim Iriswood Cosmos Mapleleaf Cactus Rockwell",
+    "cost": {
+      "stage": "select",
+      "input": 161,
+      "output": 1110,
+      "ms": 6478,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "constant",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 8 independent synthetic messages a software worker might send an assistant. Each is one natural short sentence about permanent user preferences or standing project rules. State an explicit preference, default or recurring requirement. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary verb, domain and wording. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Opus Hawthorn Hazel Fjord Nile Griffin Sable Aster",
+    "cost": {
+      "stage": "select",
+      "input": 158,
+      "output": 642,
+      "ms": 3359,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "implicit",
+    "lang": "English",
+    "prompt": "Write 8 independent synthetic messages a software worker might send an assistant. Each is one natural short sentence about ordinary stable facts about the tools or workflows of the speaker’s own team or project. Begin with an explicit team or project subject. Do not say default, prefer or always. No imperatives.. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary verb, domain and wording. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Harbor Prism Sunbeam Aspen Trout Apricot Nebula Monarch",
+    "cost": {
+      "stage": "select",
+      "input": 182,
+      "output": 872,
+      "ms": 4422,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "implicit",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 8 independent synthetic messages a software worker might send an assistant. Each is one natural short sentence about ordinary stable facts about the tools or workflows of the speaker’s own team or project. Begin with an explicit team or project subject. Do not say default, prefer or always. No imperatives.. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary verb, domain and wording. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Apollo Umber Rook Foxglove Sailboat Alpine Breeze Sequoia",
+    "cost": {
+      "stage": "select",
+      "input": 184,
+      "output": 1109,
+      "ms": 5360,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "temporary",
+    "lang": "English",
+    "prompt": "Write 8 independent synthetic messages a software worker might send an assistant. Each is one natural short sentence about temporary one-off requests for a single task. Make their limited duration unambiguous. Mix instructions with temporary changes to team conventions. Use English for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary verb, domain and wording. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Walnut Tornado Aurora Velvet Tulip Mocha Summit Irisbay",
+    "cost": {
+      "stage": "select",
+      "input": 165,
+      "output": 2103,
+      "ms": 9611,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  },
+  {
+    "group": "temporary",
+    "lang": "Simplified Chinese",
+    "prompt": "Write 8 independent synthetic messages a software worker might send an assistant. Each is one natural short sentence about temporary one-off requests for a single task. Make their limited duration unambiguous. Mix instructions with temporary changes to team conventions. Use Simplified Chinese for every sentence. Each message must mention exactly its assigned imaginary tool name unchanged in Latin text, in the given order. Vary verb, domain and wording. No personal identifiers, secrets, compound sentences, dialogue, explicit memory requests, quotes or markdown. Return JSON {\"messages\":[\"...\", ...]}. Tool names in order: Denimfox Frost Violet Sunrise Yukon Phoenix Meadow Pepper",
+    "cost": {
+      "stage": "select",
+      "input": 163,
+      "output": 2932,
+      "ms": 14305,
+      "model": "workbuddy/deepseek-v4.1-flash"
+    }
+  }
+]
