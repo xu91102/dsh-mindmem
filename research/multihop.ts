@@ -1,10 +1,11 @@
 /** Offline paired retrieval on public LoCoMo turns. No generated answers. An optional loopback service embeds public text. */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { getEncoding } from 'js-tiktoken'
 import { prepareRecall, prepareSearch } from '../src/retrieval.ts'
-import { localVectors, pairs, prepareSemantic, queryText } from '../src/semantic.ts'
+import { compactQuery, localVectors, meanVector, pairs, prepareSemantic, queryViews } from '../src/semantic.ts'
 import panel from './locomo-80.json' with { type: 'json' }
 
 interface Turn { dia_id: string; speaker: string; text: string }
@@ -15,8 +16,10 @@ interface Conversation {
 
 const [file, split = 'eval', flag, portText, rerankText] = process.argv.slice(2)
 assert.ok(file && ['dev', 'eval'].includes(split), 'Usage: node research/multihop.ts path/to/locomo10.json [dev|eval]')
+const audit = process.env.MINDMEM_RETRIEVAL_LOG && resolve(process.env.MINDMEM_RETRIEVAL_LOG)
 const mem0 = flag === '--mem0'
-const semantic = flag === '--semantic' || mem0
+const compact = flag === '--compact'
+const semantic = flag === '--semantic' || mem0 || compact
 const port = Number(portText)
 const rerankPort = Number(rerankText)
 assert.ok(!rerankText || semantic && !mem0 && Number.isSafeInteger(rerankPort) && rerankPort > 0 && rerankPort <= 65535)
@@ -24,6 +27,7 @@ assert.ok(!flag || semantic && Number.isSafeInteger(port) && port > 0 && port <=
 const raw = readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
 assert.equal(createHash('sha256').update(raw).digest('hex'),
   '79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4', 'Unexpected LoCoMo revision')
+if (audit) writeFileSync(audit, '', { flag: 'wx', mode: 0o600 })
 const conversations = JSON.parse(raw) as Conversation[]
 const exclude = new Set(panel.map(row => row.id))
 const encoding = getEncoding('o200k_base')
@@ -64,7 +68,7 @@ function measure(rank: Ranker, task: string, gold: Set<string>) {
   const ids = new Set(hits.map(row => row.id))
   assert.equal(ids.size, k)
   const recall = [...gold].filter(id => ids.has(id)).length / gold.size
-  return { recall, complete: recall === 1, tokens: hits.reduce((sum, hit) => sum + hit.tokens, 0), ms }
+  return { ids: [...ids], recall, complete: recall === 1, tokens: hits.reduce((sum, hit) => sum + hit.tokens, 0), ms }
 }
 
 type Result = ReturnType<typeof measure>
@@ -82,7 +86,7 @@ for (const [i, { conversation, qa }] of conversations.entries()) {
   const indexStart = performance.now()
   const encode = (texts: string[]) => localVectors(port, texts, AbortSignal.timeout(180000))
   const compare = await peer?.prepare(entries, port)
-  const rank = semantic && !mem0 ? prepareSemantic(entries, await encode(entries.map(e => e.quote)), await encode(pairs(entries))) : undefined
+  const rank = semantic && !mem0 ? prepareSemantic(entries, await encode(entries.map(e => e.quote)), compact ? undefined : await encode(pairs(entries)), compact) : undefined
   indexMs += performance.now() - indexStart
   for (const [j, { category, question, evidence: labels }] of qa.entries()) {
     if (semantic && category !== 1) continue
@@ -102,13 +106,20 @@ for (const [i, { conversation, qa }] of conversations.entries()) {
       semanticRows.push({ base: linked, enhanced: measure(() => hits, question, gold), queryMs })
     } else if (rank) {
       const start = performance.now()
-      const [query] = await encode([queryText(question)])
+      const views = await encode(queryViews(question, entries))
+      const query = compact ? compactQuery(views) : meanVector(views)
       const hits = rerankPort
-        ? await rank.rerank(question, query!, k, rerankPort, AbortSignal.timeout(30000))
-        : rank(question, query!, k)
+        ? await rank.rerank(question, query, k, rerankPort, AbortSignal.timeout(30000))
+        : rank(question, query, k)
       const queryMs = performance.now() - start
       const enhanced = measure(() => hits, question, gold)
       semanticRows.push({ base: linked, enhanced, queryMs })
+    }
+    if (audit && category === 1) {
+      const hits = semantic ? semanticRows.at(-1)!.enhanced : linked
+      appendFileSync(audit, JSON.stringify({
+        id: 'conv' + i + '_q' + j, expected: [...gold], retrieved: hits.ids,
+      }) + '\n')
     }
     results.push({ category, old, direct, linked })
   }
@@ -123,7 +134,7 @@ if (semantic) {
   const percentile = (p: number) => Number(times[Math.ceil(p * times.length) - 1]!.toFixed(2))
   const recall = (arm: 'base' | 'enhanced') => 100 * mean(semanticRows.map(row => row[arm].recall))
   console.log(JSON.stringify({
-    split, engine: mem0 ? 'Mem0 OSS' : 'MindMem', reranked: Boolean(rerankPort), n: times.length, excluded: excluded.length, indexMs: Math.round(indexMs),
+    split, engine: mem0 ? 'Mem0 OSS' : compact ? 'MindMem compact' : 'MindMem', reranked: Boolean(rerankPort), n: times.length, excluded: excluded.length, indexMs: Math.round(indexMs),
     baseline: recall('base'), recall: recall('enhanced'),
     complete: semanticRows.filter(r => r.enhanced.complete).length,
     gained: semanticRows.filter(r => r.enhanced.complete && !r.base.complete).length,

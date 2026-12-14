@@ -14,6 +14,7 @@
       config:
         modelDirectory: !!js process.env.DSH_MINDMEM_MODEL || ''
         maxCandidates: 20
+        directReadLimit: 6
         simpleCandidates: 6
         simpleMaxTokens: 1024
         maxEvidence: 16

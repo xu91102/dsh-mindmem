@@ -1,0 +1,53 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import Storage from '@deepseek-ai/dsh-storage'
+import * as sqlite from '@deepseek-ai/dsh-storage-sqlite/src/index.ts'
+import * as domains from '@deepseek-ai/dsh-storage-domain'
+import { Projects, spec, type MindMemEntry } from '../src/state.ts'
+
+it('preserves only current revisions and unexpired records across a simulated year of SQLite restarts', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mindmem-year-'))
+  const dayMs = 86400000
+  const start = Date.UTC(2024, 0, 1)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    for (let period = 0; period < 13; period++) {
+      const ctx = new Context()
+      try {
+        await ctx.plugin(Storage)
+        await ctx.plugin(sqlite, { path: join(dir, 'memory.sqlite') })
+        await ctx.plugin(domains, { backend: 'sqlite' })
+        const store = new Projects(await ctx.storageDomain.open(spec), 96, 90 * dayMs, undefined)
+        const write = async (key: string, seq: number, previous?: MindMemEntry) => {
+          const quote = 'revision ' + seq
+          return store.change('project', key, previous, { key, seq, kind: 'project', quote, cue: quote,
+            length: quote.length, start: 0, manual: true, session: 'session-' + seq, time: Date.now() })
+        }
+        try {
+          for (let day = 30 * period; day < Math.min(366, 30 * (period + 1)); day++) {
+            vi.setSystemTime(start + day * dayMs)
+            const rows = await store.read('project')
+            expect(await store.read('other')).toEqual([])
+            const daily = rows.filter(r => r.key.startsWith('day-'))
+            expect(daily.map(r => r.seq)).toEqual(Array.from({ length: Math.min(day, 90) }, (_, i) => day - i - 1))
+            const current = rows.find(r => r.key === 'policy')
+            if (day < 1 || day > 75) expect(current).toBeUndefined()
+            else expect(current?.seq).toBe(day > 35 ? 35 : 0)
+            if (day === 0 || day === 35) expect(await write('policy', day, current)).toBe(true)
+            if (day === 75) {
+              expect(await store.change('project', 'policy', current)).toBe(true)
+              expect(await write('policy', day, current)).toBe(false)
+            }
+            expect(await write('day-' + day, day)).toBe(true)
+          }
+        } finally { await store.close() }
+      } finally { await ctx.fiber.dispose() }
+    }
+  } finally {
+    vi.useRealTimers()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}, 30000)

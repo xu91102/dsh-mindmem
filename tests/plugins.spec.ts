@@ -107,6 +107,12 @@ it.each(['claude', 'codex'] as const)('expands verification intent and honors a 
   expect(run(host, 'Do not use saved memories to verify the test')).toEqual({})
 })
 
+it.each(['claude', 'codex'] as const)('keeps local DSH topic expansion out of %s prompts', host => {
+  const { run } = isolated()
+  run(host, 'mindmem set trace Debug via the monitoring dashboard')
+  expect(run(host, 'Explain log base 2')).toEqual({})
+})
+
 it('does not capture ordinary text, credentials, invalid commands or ambiguous workspaces', () => {
   const { run, cwd, other, home } = isolated()
   expect(run('codex', 'please remember that Atlas is blue')).toEqual({})

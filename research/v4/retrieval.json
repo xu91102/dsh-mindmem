@@ -1,0 +1,59 @@
+{
+  "dataset": "snap-research/locomo@3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376/data/locomo10.json",
+  "sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+  "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+  "modelSHA256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+  "server": "llama.cpp b10964 (b29c606e2)",
+  "runtime": "Node 24.22.3, Apple M5 Metal",
+  "k": 20,
+  "runs": {
+    "mindmem-retrieval.jsonl": {
+      "split": "eval",
+      "engine": "MindMem",
+      "reranked": false,
+      "n": 193,
+      "excluded": 1,
+      "indexMs": 260350,
+      "baseline": 47.84420326211981,
+      "recall": 75.83278241922912,
+      "complete": 102,
+      "gained": 58,
+      "lost": 3,
+      "meanTokens": 843,
+      "p50ms": 42.9,
+      "p95ms": 64.05
+    },
+    "mem0-retrieval.jsonl": {
+      "split": "eval",
+      "engine": "Mem0 OSS",
+      "reranked": false,
+      "n": 193,
+      "excluded": 1,
+      "indexMs": 130832,
+      "baseline": 47.84420326211981,
+      "recall": 50.263155927186475,
+      "complete": 41,
+      "gained": 11,
+      "lost": 17,
+      "meanTokens": 613,
+      "p50ms": 68.75,
+      "p95ms": 90.83
+    },
+    "mindmem-dev.jsonl": {
+      "split": "dev",
+      "engine": "MindMem",
+      "reranked": false,
+      "n": 68,
+      "excluded": 0,
+      "indexMs": 82913,
+      "baseline": 51.20098039215687,
+      "recall": 82.81862745098039,
+      "complete": 43,
+      "gained": 25,
+      "lost": 1,
+      "meanTokens": 846,
+      "p50ms": 39.07,
+      "p95ms": 59.35
+    }
+  }
+}

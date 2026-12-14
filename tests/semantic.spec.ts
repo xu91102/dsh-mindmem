@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { localVectors, prepareSemantic, pairs } from '../src/semantic.ts'
+import { compactQuery, localVectors, prepareSemantic, pairs, queryText, semanticPool } from '../src/semantic.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
 
 it('checks vector order, unit normalizes each row and rejects incomplete and non-finite results', async () => {
@@ -62,4 +62,104 @@ it('uses prior intent only for continuations and supports explicit suppression',
   expect(intent('review this', ['编译一下']).needs).toEqual(['review'])
   expect(optedOut("Don't use any saved memories")).toBe(true)
   expect(optedOut('Review memory allocation')).toBe(false)
+})
+
+it('keeps a distinctive source ahead of repeated generic replies with slightly higher cosine', () => {
+  const chat = ['Thanks for letting me know', 'Thanks for telling me that', 'Thanks for letting me know', 'We moved into the new flat']
+  const rows = chat.map((quote, i) => ({ quote, session: String(i) }))
+  const rank = prepareSemantic(rows, [[0.85, 0.527], [0.85, 0.527], [0.85, 0.527], [0.8, -0.6]])
+  expect(rank('When was relocation?', [1, 0], 1)).toEqual([rows[3]])
+})
+
+it('prefers the named speaker’s firsthand account to a follow-up about the same event', () => {
+  const rows = ['Pat: Did you attend the design workshop?', 'Pat: I attended the design workshop last Monday.']
+    .map(quote => ({ quote, speaker: 'Pat', session: 'room' }))
+  const rank = prepareSemantic(rows, [[1, 0], [1, 0]])
+  expect(rank('Which training did Pat join?', [1, 0], 1)).toEqual([rows[1]])
+})
+
+it('credits a direct project account without a speaker label', () => {
+  const rows = ['Can somebody check that again?', 'I just checked the report.']
+    .map(quote => ({ quote, session: 'project' }))
+  expect(prepareSemantic(rows, [[1], [1]])('status', [1], 1)).toEqual([rows[1]])
+})
+
+it('embeds a named question and its first-person wording without changing the retrieved quotes', async () => {
+  const rows = [
+    { quote: 'Nora: That was nice!', speaker: 'Nora', session: 'one' },
+    { quote: 'Nora: I kayaked.', speaker: 'Nora', session: 'two' },
+  ]
+  const seen: string[] = []
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    seen.push(...input)
+    return Response.json({ data: input.map((text, index) => ({
+      index, embedding: text.includes('kayaked') || text.endsWith('What was my hobby?') ? [0, 1]
+        : text.endsWith("What was Nora's hobby?") ? [0.8, 0.6] : [1, 0],
+    })) })
+  })
+  try {
+    const result = await semanticPool(48626, rows, "What was Nora's hobby?", 1, 4096, new AbortController().signal)
+    expect(seen.filter(s => s.startsWith('Instruct:'))).toEqual([
+      queryText("What was Nora's hobby?"), queryText('What was my hobby?'),
+    ])
+    expect(result).toEqual([rows[1]])
+  } finally { post.mockRestore() }
+})
+
+it('does not credit a speaker for a substring inside a different name', () => {
+  const rows = ['Jamie', 'Sam'].map(speaker => ({ speaker, session: 'same', quote: speaker + ': All clear.' }))
+  const rank = prepareSemantic(rows, [[1, 0], [0.95, 0.312]])
+  expect(rank('Did Samantha call?', [1, 0], 1)).toEqual([rows[0]])
+})
+
+it('indexes a quote once and never sends concatenated sessions in compact mode', async () => {
+  const rows = ['prior', 'now', 'now'].map(quote => ({ session: 'one', quote }))
+  const seen: string[] = []
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    seen.push(...input)
+    return Response.json({ data: input.map((_, index) => ({ index, embedding: [1, 0] })) })
+  })
+  const signal = new AbortController().signal
+  try {
+    expect(await semanticPool(48626, rows, 'task', 3, 2, signal, undefined, true)).toBeUndefined()
+    expect(seen).toEqual([])
+    const hits = await semanticPool(48626, rows, 'task', 3, 4096, signal, undefined, true)
+    expect(new Set(hits)).toEqual(new Set(rows))
+    expect(seen).toEqual(['prior', 'now', queryText('task')])
+  } finally { post.mockRestore() }
+})
+
+it('keeps strong evidence and prefers full shorter quotes at the compact cutoff', () => {
+  const rows = ['Detailed '.repeat(100), 'Survey '.repeat(90), 'Summary', 'Other']
+    .map((quote, i) => ({ session: String(i), quote }))
+  const rank = prepareSemantic(rows, [[1, 0], [0.66, 0.75], [0.65, 0.76], [0, 1]], undefined, true)
+  expect(rank('topic', [1, 0], 2)).toEqual([rows[0], rows[2]])
+})
+
+it('uses neighboring relevance only inside a compact index session', () => {
+  const rows = ['Different', 'Related', 'Topic'].map((quote, i) => ({ session: i ? 'one' : 'two', quote }))
+  const rank = prepareSemantic(rows, [[0.7, 0.714], [0.7, 0.714], [1, 0]], undefined, true)
+  expect(rank('details', [1, 0], 2)).toEqual([rows[2], rows[1]])
+})
+
+it('weights the first-person variant once and preserves an unambiguous standalone query', () => {
+  expect(compactQuery([[1, 0], [0, 1]])).toEqual([0.25, 0.75])
+  expect(compactQuery([[0, 1]])).toEqual([0, 1])
+  expect(() => compactQuery([[1], [0, 1]])).toThrow()
+})
+
+it('separates long inputs without cutting a record or losing its original ordering', async () => {
+  const inputs = ['a'.repeat(4400), 'b'.repeat(4400), 'c'.repeat(9000), 'd']
+  const seen: string[][] = []
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    seen.push(input)
+    return Response.json({ data: input.map((_, index) => ({ index, embedding: [0, 1] })) })
+  })
+  try {
+    await localVectors(48626, inputs, new AbortController().signal)
+    expect(seen).toEqual(inputs.map(text => [text]))
+  } finally { post.mockRestore() }
 })

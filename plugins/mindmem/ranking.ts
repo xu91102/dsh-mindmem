@@ -10,7 +10,8 @@ type RecordText = { key: string; cue: string; vector?: number[] }
 /** A retrieved quote with its local session identity. */
 export type Episode = RecordText & { session: string; quote: string }
 
-function terms(text: string, stemmer: (token: string) => string) {
+/** Normalized terms for lexical ranking and local project reads. */
+export function terms(text: string, stemmer: (token: string) => string) {
   return new Set([...words(text)].map(token => {
     const bare = token.replace(/['’]s$/u, '')
     return /^[a-z]{4,32}$/u.test(bare) ? stemmer(bare) : bare

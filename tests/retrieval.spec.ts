@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { loadEncoder, prepareRecall, prepareSearch } from '../src/retrieval.ts'
+import { directRead, loadEncoder, prepareRecall, prepareSearch } from '../src/retrieval.ts'
 import type { MindMemEntry } from '../src/state.ts'
 
 function rank(task: string, entries: MindMemEntry[], vector: number[] | undefined, limit: number) {
@@ -87,4 +87,20 @@ it('prefers rare query terms over repeated project vocabulary in the visible rec
   expect(rank('release report', entries, undefined, 1)).toEqual([recent])
   expect(rank('?!', entries, undefined, 1)).toEqual([recent])
   expect(rank('orchid', [], undefined, 1)).toEqual([])
+})
+
+it.each([
+  ['How can I troubleshoot the outage?', '故障定位请先看监控面板'],
+  ['安装说明写在哪？', 'Keep docs under handbook/'],
+  ['Preview schema changes', 'Run database dry runs with the local CLI'],
+  ['Clean up formatting', 'Reformat with prettier'],
+])('recognizes a project convention by topic on a direct read of %s', (task, quote) => {
+  const rows = [quote, 'Use deep blue for the logo'].map((text, i) =>
+    ({ quote: text, key: 'item' + i, cue: text, session: String(i) }))
+  expect(directRead(task, rows)).toEqual(['item0'])
+})
+
+it('does not read a debugging convention for a mathematical logarithm', () => {
+  const quote = 'Debug via the monitoring dashboard'
+  expect(directRead('Explain log base 2', [{ quote, key: 'trace', cue: quote, session: 'a' }])).toEqual([])
 })

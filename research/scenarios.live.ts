@@ -26,7 +26,7 @@ type RecordRow = Outcome & { costs: Cost[]; elapsed: number; sharedControl?: str
 
 const config = {
   modelDirectory: '', consolidateEvery: 10, consolidationWindow: 20, maxEvidence: 16, recentTurns: 10,
-  role: 'DSH coding assistant', maxCandidates: 20, simpleCandidates: 6, simpleMaxTokens: 1024,
+  role: 'DSH coding assistant', maxCandidates: 20, directReadLimit: 6, simpleCandidates: 6, simpleMaxTokens: 1024,
   maxAgeMs: 7776000000, maxEntries: 96, maxInputBytes: 262144, maxContextBytes: 16384, maxTokens: 4096, timeoutMs: 30000,
 }
 const label = (out: Outcome) => [out.host, out.id, out.variant].join('/')
@@ -75,7 +75,7 @@ async function dsh(gateway: Gateway, row: Scenario, out: RecordRow, home: string
         }
         assert(!JSON.stringify(messages).includes(JSON.stringify(home).slice(1, -1)))
         if (retrieved) assert.equal(stage, 'answer')
-        if (stage === 'answer' && !retrieved && out.variant !== 'disabled' && out.variant !== 'temporary') assert(out.selected, 'Selector did not return')
+        if (stage === 'answer' && out.selector) assert(out.selected, 'Selector did not return')
         if (stage === 'select') assert(messages.some(m => m.role === 'system' && m.content.includes('evidence for each link')))
         const result = await gateway.send(label(out), stage, messages, stage === 'select' ? options.maxTokens! : 512, options.signal)
         out.costs.push(result.cost)
@@ -137,7 +137,8 @@ async function dsh(gateway: Gateway, row: Scenario, out: RecordRow, home: string
     const start = performance.now()
     await send(prompt, queryRoot)
     out.elapsed = Math.round(performance.now() - start + (retrieved?.ms ?? 0))
-    assert(out.answer && (out.variant === 'disabled' || out.variant === 'temporary' || out.selected))
+    assert(out.answer && out.costs.at(-1)?.stage === 'answer')
+    assert.equal(out.costs.length, out.selector ? 2 : 1)
   } finally { await ctx.fiber.dispose() }
 }
 

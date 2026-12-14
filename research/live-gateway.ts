@@ -5,9 +5,9 @@ import { z } from 'zod'
 
 export const model = 'workbuddy/deepseek-v4.1-flash'
 export type Message = { role: 'system' | 'user'; content: string }
-export type Cost = { stage: 'select' | 'answer'; input: number; output: number; ms: number; model: string }
+export type Cost = { stage: 'select' | 'answer' | 'judge'; input: number; output: number; ms: number; model: string }
 const result = z.object({
-  model: z.string(),
+  model: z.literal(model),
   choices: z.tuple([z.object({ finish_reason: z.literal('stop'), message: z.object({ content: z.string().min(1) }) })]),
   usage: z.object({ prompt_tokens: z.int().positive(), completion_tokens: z.int().positive() }),
 })
@@ -32,7 +32,7 @@ export function openGateway(path: string, limit: 115 | 300 = 300) {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
         body: JSON.stringify({
           model, messages, stream: false, temperature: 0, max_tokens: maxTokens, thinking: { type: 'disabled' },
-          ...(stage === 'select' ? { response_format: { type: 'json_object' } } : {}),
+          ...(stage !== 'answer' ? { response_format: { type: 'json_object' } } : {}),
         }),
       })
       assert(response.ok, 'Local gateway returned HTTP ' + response.status)

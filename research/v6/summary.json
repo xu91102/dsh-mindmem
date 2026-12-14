@@ -1,0 +1,191 @@
+{
+  "locomo": {
+    "size": 193,
+    "baseline": {
+      "recall": 50.26,
+      "complete": 41,
+      "tokens": 612.68,
+      "wins": 0,
+      "losses": 0,
+      "ties": 193
+    },
+    "compact": {
+      "recall": 67.11,
+      "complete": 72,
+      "tokens": 604.83,
+      "wins": 94,
+      "losses": 10,
+      "ties": 89
+    },
+    "first": {
+      "recall": 83.06,
+      "complete": 120,
+      "tokens": 724.27,
+      "wins": 132,
+      "losses": 5,
+      "ties": 56,
+      "poolTokens": 4176.87,
+      "selector": 5104.11,
+      "selectorMs": 1598.21
+    },
+    "repeat": {
+      "recall": 84.15,
+      "complete": 120,
+      "tokens": 724.64,
+      "wins": 132,
+      "losses": 5,
+      "ties": 56,
+      "poolTokens": 4176.87,
+      "selector": 5103.02,
+      "selectorMs": 1313.15
+    }
+  },
+  "previous": {
+    "size": 48,
+    "baseline": {
+      "recall": 92.19,
+      "complete": 40,
+      "tokens": 1060.1,
+      "wins": 0,
+      "losses": 0,
+      "ties": 48
+    },
+    "compact": {
+      "recall": 92.36,
+      "complete": 38,
+      "tokens": 847.08,
+      "wins": 3,
+      "losses": 5,
+      "ties": 40
+    },
+    "first": {
+      "recall": 99.65,
+      "complete": 47,
+      "tokens": 808.31,
+      "wins": 7,
+      "losses": 0,
+      "ties": 41,
+      "poolTokens": 6964.94,
+      "selector": 8058.69,
+      "selectorMs": 1200.04
+    },
+    "repeat": {
+      "recall": 99.65,
+      "complete": 47,
+      "tokens": 879.85,
+      "wins": 7,
+      "losses": 0,
+      "ties": 41,
+      "poolTokens": 6964.94,
+      "selector": 8058.06,
+      "selectorMs": 1444.67
+    }
+  },
+  "blind": {
+    "size": 73,
+    "baseline": {
+      "recall": 94.02,
+      "complete": 63,
+      "tokens": 908.14,
+      "wins": 0,
+      "losses": 0,
+      "ties": 73
+    },
+    "compact": {
+      "recall": 92.65,
+      "complete": 62,
+      "tokens": 771.74,
+      "wins": 2,
+      "losses": 4,
+      "ties": 67
+    },
+    "first": {
+      "recall": 97.9,
+      "complete": 68,
+      "tokens": 803.99,
+      "wins": 7,
+      "losses": 1,
+      "ties": 65,
+      "poolTokens": 6583.78,
+      "selector": 7681.32,
+      "selectorMs": 1560.63
+    },
+    "repeat": {
+      "recall": 97.72,
+      "complete": 70,
+      "tokens": 796.45,
+      "wins": 8,
+      "losses": 1,
+      "ties": 64,
+      "poolTokens": 6583.78,
+      "selector": 7680.55,
+      "selectorMs": 1489.6
+    }
+  },
+  "reading": {
+    "mindmem": {
+      "correct": 55,
+      "reader": 1374.64,
+      "grading": 144.55
+    },
+    "mem0": {
+      "correct": 48,
+      "reader": 1486.85,
+      "grading": 148.68
+    }
+  },
+  "automatic": {
+    "development": {
+      "mindmem": {
+        "constant": 6,
+        "implicit": 0,
+        "temporary": 0,
+        "temporaryWrites": 0,
+        "calls": 8,
+        "ds": 378.17
+      },
+      "statements": {
+        "constant": 8,
+        "implicit": 4,
+        "temporary": 0,
+        "temporaryWrites": 0,
+        "calls": 12,
+        "ds": 127.5
+      },
+      "mem0": {
+        "constant": 8,
+        "implicit": 4,
+        "temporary": 4,
+        "temporaryWrites": 4,
+        "calls": 18,
+        "ds": 7855.78
+      }
+    },
+    "fresh": {
+      "mindmem": {
+        "constant": 4,
+        "implicit": 0,
+        "temporary": 0,
+        "temporaryWrites": 0,
+        "calls": 8,
+        "ds": 373.33
+      },
+      "statements": {
+        "constant": 8,
+        "implicit": 2,
+        "temporary": 0,
+        "temporaryWrites": 0,
+        "calls": 10,
+        "ds": 106.11
+      },
+      "mem0": {
+        "constant": 8,
+        "implicit": 4,
+        "temporary": 5,
+        "temporaryWrites": 5,
+        "calls": 18,
+        "ds": 7855.56
+      }
+    }
+  }
+}
