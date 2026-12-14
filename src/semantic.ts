@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { stemmer } from 'stemmer'
 import { terms } from '../plugins/mindmem/ranking.ts'
-import { structuredRead } from './structured.ts'
+import { focusedRead } from './structured.ts'
 import { adaptiveRead } from './adaptive.ts'
 import { linkedEvidence } from './links.ts'
 import { widen } from './evidence.ts'
@@ -258,7 +258,7 @@ export async function localEvidencePool<T extends Source>(
   const texts = [...entries.map(row => row.quote), queryText(task), task]
   if (Buffer.byteLength(JSON.stringify(texts)) > maxInputBytes) return
   if (structured) {
-    const local = structuredRead(entries, task, limit)
+    const local = focusedRead(entries, task, limit)
     if (local) return local
   }
   const vectors = await localVectors(port, texts, signal)

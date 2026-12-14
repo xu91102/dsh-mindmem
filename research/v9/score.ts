@@ -1,5 +1,6 @@
-/** Offline V9 and V10 reports. Missing inputs, mixed runs and unmatched ledger entries fail the run. */
+/** Offline V9–V11 reports. Missing inputs, mixed runs and unmatched ledger entries fail the run. */
 import assert from 'node:assert/strict'
+import { protocol } from './study.ts'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getEncoding } from 'js-tiktoken'
@@ -7,20 +8,14 @@ import { z } from 'zod'
 import { assessmentInput } from '../blind-input.ts'
 import { model } from '../live-gateway.ts'
 import { pairedInterval } from '../v10/interval.ts'
-import { structuredRead } from '../../src/structured.ts'
-import { conciseReader } from '../v10/reader.ts'
-import { freshOrder } from '../v10/panel.ts'
-import { reader as originalReader } from './input.ts'
 import { arms, assertStudySeeds, checked, loadRank, verdict } from './io.ts'
-import { order, type Question } from './tasks.ts'
+import type { Question } from './tasks.ts'
 import { extraction, json, ledger, mean, round, sum, tokens } from './results.ts'
 
 const [dir, auto, version = 'v9'] = process.argv.slice(2)
 assert(dir && auto, 'Usage: node research/v9/score.ts <private-run-directory> <private-extraction-directory>')
-assert(version === 'v9' || version === 'v10')
-const study = version
-const reader = study === 'v10' ? conciseReader : originalReader
 const root = resolve(dir)
+const { study, histories, reader, local } = protocol(root, version)
 const seed = readFileSync(join(root, 'seed'), 'utf8').trim()
 const extractionSeed = readFileSync(join(auto, 'seed-auto'), 'utf8').trim()
 assertStudySeeds(study, seed, extractionSeed)
@@ -39,7 +34,6 @@ function measure() {
     if (!gates.has(file)) gates.set(file, ledger(file))
     return gates.get(file)!
   }
-  const histories = study === 'v10' ? freshOrder(root) : order(root)
   const results = histories.flatMap((history, i) => {
     const ranks = loadRank(root, i, history, study)
     const lengths = history.entries.map(e => encoder.encode(e.quote, [], []).length)
@@ -48,8 +42,8 @@ function measure() {
         const key = [i, j, arm].join('-')
         const prefix = join(root, 'responses', key)
         const { selected, fixed, queryMs, structured } = ranks[arm].ranks[j]!
-        if (study === 'v10' && arm === 'mindmem') {
-          const direct = structuredRead(history.entries, question.question, 20)
+        if (local && arm === 'mindmem') {
+          const direct = local(history.entries, question.question, 20)
           assert.equal(structured, !!direct)
           if (direct) assert.deepEqual(selected, direct.map(item => item.index))
         }
@@ -86,7 +80,7 @@ function measure() {
         selectorDS: 0, selectAnswerDS: mean(rows.map(r => r.ds)), judgeDS: mean(rows.map(r => r.grading)),
         meanAnswerMs: mean(ms), p50AnswerMs: percentile(ms, 0.5), p95AnswerMs: percentile(ms, 0.95),
         p50SearchMs: round(percentile(query, 0.5)), p95SearchMs: round(percentile(query, 0.95)),
-        ...(study === 'v10' ? {
+        ...(study !== 'v9' ? {
           localSubjectReads: rows.filter(r => r.structured).length, meanSearchMs: mean(query),
           meanSearchPlusAnswerMs: mean(total), p95SearchPlusAnswerMs: round(percentile(total, 0.95)),
         } : {}),
@@ -94,7 +88,7 @@ function measure() {
     }
     return {
       questions: questions.length, mindmem: aggregate('mindmem'), mem0: aggregate('mem0'),
-      ...(study === 'v10' ? {
+      ...(study !== 'v9' ? {
         accuracyGapPoints95: pairedInterval(questions, q => 100 * (Number(q.mindmem.correct) - Number(q.mem0.correct))),
         recallGapPoints95: pairedInterval(questions, q => 100 * (q.mindmem.recall - q.mem0.recall)),
         answerGapMs95: pairedInterval(questions, q => q.mindmem.answerMs - q.mem0.answerMs),

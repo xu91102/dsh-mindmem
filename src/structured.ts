@@ -68,6 +68,15 @@ function related<T extends Note>(entries: T[], task: string, limit: number) {
 
 /** Prefer explicit subject links and the first description of a subject over isolated mentions. */
 export function structuredRead<T extends Note>(entries: T[], task: string, limit: number): T[] | undefined {
+  return read(entries, task, limit, false)
+}
+
+/** Keep intact records about the requested subjects and their references. */
+export function focusedRead<T extends Note>(entries: T[], task: string, limit: number): T[] | undefined {
+  return read(entries, task, limit, true)
+}
+
+function read<T extends Note>(entries: T[], task: string, limit: number, focused: boolean): T[] | undefined {
   if (!entries.length || entries.length > 256 || limit < 2) return
   const labels = new Map<string, { name: string; count: number }>()
   const rows = entries.map((item, index) => {
@@ -100,8 +109,36 @@ export function structuredRead<T extends Note>(entries: T[], task: string, limit
   for (const row of rows) {
     const score = overlap[row.index]!.reduce((v, word) =>
       v + Math.log((entries.length + 1) / (documentFrequency.get(word)! + 0.5)), 0)
-    row.score = score / (1 + row.body.length / 800)
-    subjects.set(row.label, Math.max(row.score, subjects.get(row.label) ?? 0))
+    const normalized = score / (1 + row.body.length / 800)
+    row.score = focused ? score : normalized
+    subjects.set(row.label, Math.max(normalized, subjects.get(row.label) ?? 0))
+  }
+  if (focused) {
+    // Each reference supports its destination more strongly than its source. Propagate only
+    // direct matches once, so cycles and repeated mentions cannot amplify the score.
+    for (const label of roots) subjects.set(label, subjects.get(label)! + 7)
+    const peer = new Map<string, number>()
+    const bridges = new Set<number>()
+    for (const row of rows) {
+      for (const [label, { name }] of labels) {
+        if (label === row.label || name.length < 3 || stop.has(name) || aliases.get(name)! > 1) continue
+        if (!mentions(row.body, name)) continue
+        peer.set(label, Math.max(peer.get(label) ?? 0, 0.8 * subjects.get(row.label)!))
+        peer.set(row.label, Math.max(peer.get(row.label) ?? 0, 0.2 * subjects.get(label)!))
+        bridges.add(row.index)
+      }
+    }
+    for (const [label, score] of subjects) subjects.set(label, Math.min(12, score + (peer.get(label) ?? 0)))
+    // Use the weaker side of a possible pair as a cutoff. A single very strong match should
+    // not suppress evidence for the other subject or let one long article dominate.
+    const second = [...subjects.values()].sort((a, b) => b - a)[1]!
+    const cutoff = Math.min(11, second) - 4
+    for (const row of rows) {
+      row.score += subjects.get(row.label)! + (bridges.has(row.index) ? 4 : 0)
+        + (row.position ? -4 * Math.log1p(row.position) : 1)
+    }
+    return rows.filter(row => subjects.get(row.label)! > 0 && row.score > cutoff)
+      .sort((a, b) => b.score - a.score).slice(0, Math.min(19, limit)).map(row => row.item)
   }
   if (!roots.size) {
     const best = [...subjects.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2)

@@ -4,19 +4,27 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
 import { openGateway } from '../live-gateway.ts'
+import { assertStudySeeds } from './io.ts'
 import { requests, panel, shardCount } from './auto.ts'
 
 const [root, seed, study = 'v9'] = process.argv.slice(2)
-assert(study === 'v9' || study === 'v10')
+assert(study === 'v9' || study === 'v10' || study === 'v11')
 const sectors = study === 'v10' ? [
   'furniture showrooms, product demonstrations and retail service',
   'dance academies, public technique demonstrations and class scheduling',
   'rail freight, cargo terminals and dispatch operations',
   'architecture studios, planning permission and drawings',
   'sports broadcasting, program editing and rights management',
+] : study === 'v11' ? [
+  'cross-platform mobile engineering, build pipelines and app store release checks',
+  'on-call engineering, incident response and service recovery reviews',
+  'science centers, live educational demonstrations and group visits',
+  'book publishing, translation permissions, reproduction rights and editorial approval',
+  'grocery distribution, warehouse inventory and dispatch coordination',
 ] : []
 assert(root && seed && /^[a-f0-9]{32}$/u.test(seed) && process.env.MINDMEM_AUTO_LIVE === 'yes')
 const base = resolve(root)
+assertStudySeeds(study, readFileSync(join(base, 'seed'), 'utf8').trim(), seed)
 const save = (file: string, value: unknown) => writeFileSync(file, JSON.stringify(value) + '\n', { flag: 'wx', mode: 0o600 })
 const gateway = openGateway(join(base, 'generation.sqlite'), 115)
 try {
@@ -35,10 +43,11 @@ try {
       const response = z.object({ content: z.string() }).parse(JSON.parse(readFileSync(file, 'utf8')))
       return z.object({ messages: z.array(z.string()) }).parse(JSON.parse(response.content)).messages
     }
-    const drafts = []
-    for (let i = 0; i < batches.length; i += 2) {
-      const pair = await Promise.allSettled([generate(i), generate(i + 1)])
-      for (const row of pair) {
+    const drafts: string[][] = []
+    const width: number = study === 'v11' ? 3 : 2
+    for (let i = 0; i < batches.length; i += width) {
+      const group = await Promise.allSettled(batches.slice(i, i + width).map((_, offset) => generate(i + offset)))
+      for (const row of group) {
         if (row.status === 'rejected') throw row.reason
         drafts.push(row.value)
       }

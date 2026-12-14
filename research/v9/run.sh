@@ -7,7 +7,8 @@ study=${1:-v9}
 case "$study" in
   v9) active=${MINDMEM_V9_LIVE:-}; workers=5; export MINDMEM_WORKFLOW_STATEMENTS=no;;
   v10) active=${MINDMEM_V10_LIVE:-}; workers=4; export MINDMEM_WORKFLOW_STATEMENTS=yes;;
-  *) echo 'Expected v9 or v10' >&2; exit 1;;
+  v11) active=${MINDMEM_V11_LIVE:-}; workers=4; export MINDMEM_WORKFLOW_STATEMENTS=yes;;
+  *) echo 'Expected v9, v10 or v11' >&2; exit 1;;
 esac
 : "${RUN:?Set RUN to a new directory outside the checkout}"
 : "${HOT:?Set HOT to the pinned validation parquet file}"

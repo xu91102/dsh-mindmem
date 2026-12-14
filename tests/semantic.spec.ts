@@ -286,3 +286,21 @@ it('keeps introductions of subjects with distinct qualifiers even when they shar
     .map(quote => ({ quote }))
   expect(new Set(structuredRead(rows, 'Where are the two Aster locations?', 2))).toEqual(new Set([rows[0], rows[2]]))
 })
+
+it('keeps both sides of a titled handoff intact without filling the budget with unrelated subjects', async () => {
+  const { focusedRead, structuredRead } = await import('../src/structured.ts')
+  const rows = ['Mallow: dispatch moved to Crane Point.', 'Crane Point: arrivals use gate 4, by the west pier.',
+    ...Array.from({ length: 24 }, (_, i) => 'Mallowfield ' + i + ': holiday schedule.')].map((quote, id) => ({ quote, id }))
+  const task = 'Which gate does Mallow dispatch use?'
+  expect(structuredRead(rows, task, 20)).toHaveLength(19)
+  const hits = focusedRead(rows, task, 20)
+  expect(new Set(hits)).toEqual(new Set(rows.slice(0, 2)))
+})
+
+it('keeps every distinct reference from a single handoff, including a later title with no matching terms', async () => {
+  const { focusedRead } = await import('../src/structured.ts')
+  const rows = ['Kestrel: pass the parcel to North Dock or Maple Pier.', 'North Dock: afternoon collections.',
+    'Maple Pier: mornings only.', 'Parcel Hall: a former sorting station.'].map(quote => ({ quote }))
+  const hits = focusedRead(rows, 'Where can Kestrel send a parcel?', 3)
+  expect(new Set(hits)).toEqual(new Set(rows.slice(0, 3)))
+})

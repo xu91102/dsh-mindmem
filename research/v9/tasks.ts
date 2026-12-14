@@ -13,7 +13,7 @@ export function shuffle<T>(rows: T[], key: string) {
   return rows.map((row, i) => ({ row, hash: sha(key + '/' + i) })).sort((a, b) => a.hash.localeCompare(b.hash)).map(r => r.row)
 }
 
-export function publicSet(root: string, seed: string, excludeSeed?: string): History[] {
+export function publicSet(root: string, seed: string, excludeSeed?: string, previousSeed?: string): History[] {
   const file = readFileSync(join(root, 'hot.jsonl'), 'utf8')
   assert.equal(sha(file), '2b505c3bc6f6351e8356a36eb5f70d70eb93a469144ad20e922ca8e6db26e37d')
   // The first block was used for development. Exclude its questions even if an ID differs.
@@ -21,7 +21,11 @@ export function publicSet(root: string, seed: string, excludeSeed?: string): His
   const shuffled = shuffle(all, excludeSeed ?? seed)
   const excluded = new Set<string>(shuffled.slice(0, 200).map(line => JSON.parse(line).question))
   const holdout = shuffled.slice(200).filter(line => !excluded.has(JSON.parse(line).question)).slice(0, 200)
-  const lines = excludeSeed ? freshPublic(shuffle(all, seed), [...shuffled.slice(0, 200), ...holdout]) : holdout
+  const previous = [...shuffled.slice(0, 200), ...holdout]
+  // Both blocks from the prior study are excluded, including the block used for tuning.
+  if (previousSeed) previous.push(...freshPublic(shuffle(all, previousSeed), previous, 400))
+  const lines = previousSeed ? freshPublic(shuffle(all, seed), previous, 200)
+    : excludeSeed ? freshPublic(shuffle(all, seed), previous, 400).slice(200) : holdout
   return lines.map(line => {
     const { id, question, answer, entries, expected }: {
       id: string; question: string; answer: string; entries: { quote: string; date: string }[]; expected: number[]
@@ -34,7 +38,7 @@ export function publicSet(root: string, seed: string, excludeSeed?: string): His
 }
 
 /** Exclude earlier question texts, IDs and exact labeled source sentences before sampling. */
-function freshPublic(shuffled: string[], previous: string[]) {
+function freshPublic(shuffled: string[], previous: string[], count: number) {
   const questions = new Set<string>()
   const ids = new Set<string>()
   const evidence = new Set<string>()
@@ -49,11 +53,10 @@ function freshPublic(shuffled: string[], previous: string[]) {
     questions.add(question)
     ids.add(id)
     for (const label of labels) evidence.add(label)
-    if (selected.length === 400) break
+    if (selected.length === count) break
   }
-  // Reserve the first disjoint block for development before reading any new evaluation examples.
-  assert.equal(selected.length, 400)
-  return selected.slice(200)
+  assert.equal(selected.length, count)
+  return selected
 }
 
 const names = 'Aquila Boreal Cobalt Deneb Ember Fjord Galena Helix Indigo Jasper Karst Lagoon Marble Nectar Orion Poppy Raven Sierra Topaz Umber Vega Zephyr'.split(' ')
