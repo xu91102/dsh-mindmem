@@ -72,14 +72,15 @@ it('uses distinct V14 domains and seeds with the same paired extraction protocol
   }
 })
 
-it('reserves independent V15 and V16 domains and seeds with the original bilingual prompts', async () => {
+it('reserves independent V15–V17 domains and seeds with the original bilingual prompts', async () => {
   const { semantic, studyReport } = await import('../research/v13/requests.ts')
   const { v14 } = await import('../research/v14/requests.ts')
   const { v15 } = await import('../research/v15/requests.ts')
   const { v16 } = await import('../research/v16/requests.ts')
+  const { v17 } = await import('../research/v17/requests.ts')
   const domains = new Set([...confirmation, ...sectors, ...semantic.ordinary, ...semantic.direct, ...v14.ordinary, ...v14.direct])
   const seeds = new Set<string>()
-  for (const name of ['intent', 'semantic', 'v14', 'v15', 'v16']) {
+  for (const name of ['intent', 'semantic', 'v14', 'v15', 'v16', 'v17']) {
     const { seeds: values } = JSON.parse(readFileSync(studyReport(name), 'utf8'))
     for (const mode of ['ordinary', 'direct'] as const) {
       expect(values[mode]).toMatch(/^[a-f0-9]{32}$/u)
@@ -87,7 +88,7 @@ it('reserves independent V15 and V16 domains and seeds with the original bilingu
       seeds.add(values[mode])
     }
   }
-  for (const version of [v15, v16]) for (const mode of ['ordinary', 'direct'] as const) {
+  for (const version of [v15, v16, v17]) for (const mode of ['ordinary', 'direct'] as const) {
     expect(version[mode]).toHaveLength(shardCount)
     for (const [i, sector] of version[mode].entries()) {
       expect(domains.has(sector)).toBe(false)
@@ -98,4 +99,10 @@ it('reserves independent V15 and V16 domains and seeds with the original bilingu
     }
   }
   expect(() => studyReport('../v15')).toThrow()
+})
+
+it('only accepts the exact V17 study name', async () => {
+  const { studyReport } = await import('../research/v13/requests.ts')
+  expect(() => studyReport('v17/..')).toThrow()
+  expect(studyReport('v17')).toEqual(new URL('../research/v17/summary.json', import.meta.url))
 })
