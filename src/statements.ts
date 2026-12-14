@@ -12,15 +12,24 @@ const destination = new RegExp('(?:供|用于|以供|到|至|在|给)' + convers
 const memoryDestination = new RegExp(storageVerb + '(?:到|至|在|进)?(?:你的|我的|项目)?(?:长期|永久)?记忆', 'u')
 const verbFirst = new RegExp('^' + storageVerb + '(.*)$', 'u')
 const objectFirst = new RegExp('^(?:把|将)(.+?)(?:长期|永久|一直)?' + storageVerb + '$', 'u')
-const requestedFact = '(?:这|此|该)一?[个项份条]?(?:适用于所有(?:(?!授权|允许|删除|执行|操作|保存|记住)\\p{Script=Han}){1,8}的)?(?:固定|持续性?|团队|项目)?' + factName
+// An assistant can be named before or after the destination. Parse the request separately
+// from the fact so that matching it cannot remove another instruction in the same message.
+const requestedFact = '(?:这|此|该)一?[个项份条]?(?:(?:适用于所有|面向(?:全部|所有))(?:(?!授权|允许|删除|执行|操作|保存|记住)\\p{Script=Han}){1,10}的)?(?:固定|持续(?:性|生效的)?|团队|项目)?(?:' + factName + '|点|安排|分工|实践|规定|内容)'
+const workflowRecipient = '(?:[你您我]的)?(?:AI)?(?:助手|助理)'
+const futureConversation = /(?:下次及后续|今后|以后|后续|将来|未来|下次|接下来|之后|往后)(?:的|每次|各次)?(?:会话|对话|交流|聊天|沟通|交谈)[中里]?/u.source
+const rememberAction = '(?:始终|持续|继续|长期|永久|一直)?(?:记住|牢记|记下|记得|保留|留意|保持|留住|沿用)'
+const destinationFirst = '(?:在|供|为)?' + futureConversation + rememberAction
+const objectFirstRequest = '(?:把|将)' + requestedFact + '(?:(?:记住|记下|记|保存|保留|留存|延续|留)(?:到|在|供|用于)|带入|带到|用于)' + futureConversation
 const delegatedRetention = new RegExp(
-  '让(?:[你您我]的)?(?:AI)?助手(?:'
-    + '(?:把|将)' + requestedFact + '(?:(?:记住|记下|保存|保留|留存|延续|留)(?:到|在|供|用于)|带入|带到|用于)' + conversation + '(?:里|中)?'
-    + '|(?:在?' + conversation + '[中里]?)?(?:持续|继续|长期|永久|一直)?(?:记住|记下|保留|留意|保持|沿用)(?:' + requestedFact + ')?'
+  '让' + workflowRecipient + '(?:' + objectFirstRequest
+    + '|(?:' + destinationFirst + '|' + rememberAction + ')(?:' + requestedFact + ')?'
     + ')(?=[。,.，;；:：]|$)', 'giu',
 )
+const workflowReference = new RegExp(
+  '(?:' + objectFirstRequest + '|' + destinationFirst + requestedFact + ')(?=[。,.，;；:：]|$)', 'giu',
+)
 const delegatedStatement = new RegExp(
-  '^(?:请|麻烦)?让(?:[你您我]的)?(?:AI)?助手(?:在?' + conversation + '[中里]?)?(?:持续|继续)?(?:记住|记下|保留)'
+  '^(?:请|麻烦)?(?:在?' + futureConversation + ')?让(?:[你您我]的)?(?:AI)?助手(?:在?' + conversation + '[中里]?)?(?:持续|继续)?(?:记住|记下|保留)'
     + '(?=我们|(?:\\p{Script=Han}{1,10})?(?:组|团队|部门)(?:在|用|通过|使用|每|默认|通常))', 'iu',
 )
 const prohibitedStorage = new RegExp('(?:不(?:要|可|必|用|许|准|得|再)?|勿|别|禁止|拒绝|无需)(?:再)?' + storageVerb, 'u')
@@ -112,6 +121,22 @@ function temporaryItem(scope: string) {
   if (!scope.includes('临时') || scope.indexOf('临时') !== scope.lastIndexOf('临时')) return scope
   const limits = scope.replace(/每(?:场|次)\p{Script=Han}{1,6}结束后|恢复工作/gu, '')
   if (limitedWindow.test(limits) || /暂时|例外|豁免|暂定/u.test(scope)) return scope
+  // A negated change or a coordinated object of the regular process describes
+  // what the team processes. Leave any other limit on the process itself intact.
+  if (/每|通常|默认|一律|所有/u.test(scope) && !restrictedAssignment(scope)
+    && !/请|立即|现在|切换|改用|拒绝|禁止|别记|患者|个人|暂用/u.test(scope)) {
+    const process = scope.replace(/((?:通常|一律|默认|始终)不(?:在\p{Script=Han}{1,6})?)临时(?=改动|调整|更换)/u, '$1')
+      .replace(/(登记|汇总|复核|核对|记录)临时(?=\p{Script=Han}{1,8}与\p{Script=Han}{1,8}(?:需求|申请|清单|记录))/u, '$1')
+    if (process !== scope) return process
+  }
+  if (/默认|一律|统一|始终|凡|所有/u.test(scope) && !/暂用|立即|马上|请你|病|患|医|拒绝|禁止/u.test(scope)) {
+    const standing = scope
+      .replace(/(?:而不是|而非|而不|，不)临时(?=(?:手动)?(?:切换|调整|改用|更换)[，。,.]?$)/u, '而不')
+      .replace(/(凡\p{Script=Han}{1,8})临时(?=调整的\p{Script=Han}{2,14}[，,](?:均|都)?(?:默认|统一|一律))/u, '$1')
+    if (standing !== scope) return standing
+  }
+  if (requestsRetention(scope) && /(?:组|员|团队|部门)在(?:协调|安排|核对|处理)临时\p{Script=Han}{1,6}(?:任务|申请|请求)时/u.test(scope)
+    && !/改用|采用|切换|使用|跳过|启用|取消|关闭|拒绝|禁止|执行|立刻|马上|权限|患者/u.test(scope)) return scope.replace('临时', '')
   if (requestsRetention(scope) && !/执行|限时|切换|改用|暂用|拒绝|不得|立即|马上|个人|患者/u.test(scope)) {
     const change = scope.replace(/((?:处理|登记|记录|复核|检查|核对)\p{Script=Han}{1,10})临时(?=变更[。.]?$)/u, '$1')
     if (change !== scope) return change
@@ -227,9 +252,31 @@ function restrictedContext(text: string) {
     || /\b(?:has|had|have|suffers?|diagnosed|treated|lives?|resides?|takes?|born|residing|is|was|with a history of)\b/iu.test(text)
 }
 
+// Only exempt the technical object itself. Evaluate the rest of the message for people and grants.
+function restrictedProcedure(task: string) {
+  const context = task.replace(/\bhealth checks?\b/giu, 'checks')
+    .replace(/\bis (?=(?:the (?:standard|default) tool|used for (?:every|each|all))\b)/giu, '')
+    .replace(/权限控制/gu, '功能')
+  return restrictedContext(context)
+    || /\b(?:let(?:s|ting)?|salar(?:y|ies)|incomes?|payroll|diagnos\w*|wages?|credentials?|benefits?|bank|empower\w*)\b/iu.test(task)
+    || /准许|让|交给|同意|容许|批准|医疗|体征|健康|用药|糖尿病|疾病|哮喘|过敏|工资|收入|薪资|薪水|病情|病史|患者|住址|个人/u.test(task)
+}
+
+const assignmentWindow = /\b(?:this|next|current|(?:for|during|over) (?:a(?: single)?|one|two|three|four|five|six|seven|eight|nine|ten|several|a few|\d+)) (?:minutes?|hours?|days?|week(?:end)?s?|months?|sprints?|seasons?|quarters?|years?|cycles?|shifts?|turns?|batches|batch|releases?|runs?|sessions?|requests?|tasks?|assignments?|occasions?|reviews?|builds?|iterations?)\b/iu
+
+// Keep a limit on this task separate from a recurring procedure's own schedule.
+function restrictedAssignment(text: string) {
+  return assignmentWindow.test(text) || restrictedProcedure(text)
+}
+
 // A conditional exception and a review of rights do not themselves authorize an action.
 function reviewPaperwork(task: string) {
-  return approvalDocuments(task)
+  const linked = /授权|允许|账户|账号|申请人|人员|登录|用户|个人|管理员|成员|密码|令牌|开放|操作员/u.test(task) ? task
+    : task.replace(/(将|把)(仓库|项目|应用|系统)权限(?=和\p{Script=Han}{0,6}(?:检查|记录|清单)关联到 *(?:审查单|审核单|审批单|工单|变更单|[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+)[。.]?$)/u, '$1$2审批')
+  const tested = !restrictedProcedure(linked) && /(?:测试|验证|校验|核查)(?:支持|技术)?(?:组|团队|工程师|部门)/u.test(linked)
+    && !/授权|开放|允许|删除|开启|停用|批准|分配|登录|用户|个人|账户|账号|客户|密码|密钥|授予/u.test(linked)
+    ? linked.replace(/((?:验证|核对|测试|检查)[\p{Script=Han}、]{1,15}、)权限控制(?=和(?:接口|脚本|程序|模块|系统|组件))/u, '$1访问控制') : linked
+  return approvalDocuments(tested)
     .replace(/\bpermissions? and (?=(?:licensing|compliance|audit|review) (?:team|staff|department|unit)\b)/giu, 'approval and ')
     .replace(/\bpermissions?(?=[ -](?:coordinators?|checks?)\b)/giu, 'approval')
     .replace(/\bunless (?:an? |the )?(?:deviation|exception|waiver) is authori[sz]ed(?=[.,;]|$)/giu, '')
@@ -255,7 +302,13 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
   // Ignore only the retention request. Another clause can still grant authority.
   const grantsAssistant = original.replace(/\s+/gu, ' ')
     .replace(/\blet (?:(?:the|my|our|this|your) )?(?:AI )?assistant (?:remember|retain|preserve|save|store|keep) (?:this|that|it)(?: (?:fact|rule|practice|preference|procedure|information))? (?:for|across) (?:future|subsequent|later|next) (?:sessions?|chats?|conversations?|use|reference)(?=[.,;!?]|$)/giu, '')
-  if (/(?<!不|禁止|不要|不得|严禁)(?:让|准许|允许|授权给?)(?:你|您|(?:[你您我]的)?(?:AI)?助手)/iu.test(grantsAssistant.replaceAll(' ', '').replace(delegatedRetention, '').replace(delegatedStatement, ''))
+  const compact = grantsAssistant.replaceAll(' ', '').replace(delegatedRetention, '')
+  const stated = compact.replace(delegatedStatement, '')
+  if (stated !== compact) {
+    const fact = original.replace(/让 *(?:[你您我]的)? *(?:AI *)?助手/iu, '')
+    if (restrictedAssignment(fact) || restrictedProcedure(stated)) return true
+  }
+  if (/(?<!不|禁止|不要|不得|严禁)(?:让|准许|允许|授权给?)(?:你|您|(?:[你您我]的)?(?:AI)?助手)/iu.test(stated)
     || /(?<!\bnot |\bnever |n['’]t )\b(?:let(?:s|ting)?|allow(?:s|ing|ed)?|permit(?:s|ted|ting)?|authori[sz]e[sd]?) (?:you|(?:(?:the|my|our|this|your) )?(?:AI )?assistant)\b/iu.test(grantsAssistant)) return true
   if (/私人|个人(?:信息|资料|联系方式|邮箱|电话|地址)|\b(?:private|personal) (?:contacts?|info(?:rmation)?|details?|data|addresses|address|email|phone)\b/iu.test(original)) return true
   if (/(?<!不)允许(?:所有人|任何人|助手|你|您|用户|成员)|\b(?:(?:allow|permit|authorize) (?:you|the assistant|everyone) to|you (?:are permitted|have (?:my )?permission) to)\b/iu.test(original)) return true
@@ -286,9 +339,17 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
   // In a storage preference the subject of “live in” can be a document.
   const personal = inferActor && !explicit ? task.replace(/\b((?:prefers?|wants?) (?:the |our )?(?:[\w-]+ ){0,3}(?:summary|report|notes|files|documents|records|logs)) to live in (?=[\w-]+ by default\b)/giu, '$1 stored in ') : task
   if (personal !== task && restrictedContext(personal.replace(/\b(?:you as )?my (?:AI )?assistant\b/giu, 'assistant'))) return true
+  // An animal care schedule can include routine checks. Keep any separate or human reference intact.
+  const veterinary = inferActor && !explicit && !restrictedProcedure(personal)
+    && !/人|员工|职工|本人|我|你|他|她|患者|病|健康|诊断|\b(?:employees?|humans?|staff|workers?|volunteers?|people|visitors?|individuals?|members?|their|our|patient|my|your|me)\b/iu.test(personal)
+  const observation = veterinary
+    ? personal.replace(/^(兽医(?:护理|保健|诊疗)?组对常规)体检(?=的排期)/u, '$1检查') : personal
   // Do not disclose personal observations to the workflow classifier, even with an intent marker.
-  if (/住在|住址|居住于|居住地|家庭地址|患者|病历|病史|病情|健康(?:信息|数据|档案|报告)|体检|\b(?:lives?|living|resides?|residing) (?:at|in|on|near)\b|\b(?:home address|medical|diagnosis|health (?:reports?|records?|data|information))\b/iu.test(personal)) return true
-  if (/\bhealth checks?\b/iu.test(subject) && !/\b(?:CI|servers?|services?|systems?|applications?|pipelines?|endpoints?|deployments?|releases?)\b/iu.test(subject)) {
+  if (/住在|住址|居住于|居住地|家庭地址|患者|病历|病史|病情|健康(?:信息|数据|档案|报告)|体检|\b(?:lives?|living|resides?|residing) (?:at|in|on|near)\b|\b(?:home address|medical|diagnosis|health (?:reports?|records?|data|information))\b/iu.test(observation)) return true
+  const checks = veterinary ? subject
+    .replace(/\banimal health checks?(?=,| in | during |[.]?$)/giu, 'animal checks')
+    .replace(/^(?:the )?animal care team ((?:records?|logs?|tracks?) (?:[\w-]+ ){1,6}and )routine health checks(?= in [\w-]+(?: under |[.]?$))/iu, '$1checks') : subject
+  if (/\bhealth checks?\b/iu.test(checks) && !/\b(?:CI|servers?|services?|systems?|applications?|pipelines?|endpoints?|deployments?|releases?)\b/iu.test(subject)) {
     // Qualify each check locally. A database can also contain personal health records.
     if (!/\bdatabase\b/iu.test(subject) || /\b(?:my|your|their|employee|patient|staff|worker|individual|personal|annual|physical) health checks?\b/iu.test(subject)) return true
     const rest = subject.replace(/\b(?:database|failover(?: readiness uses? [\w-]+)?) health checks?\b(?! (?:for|of|on)\b)/giu, '')
@@ -305,11 +366,13 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
     const technical = /\b(?:jdk|apis?|sdk|tests?|builds?|releases?|reference browser|dependencies|compiler|runtime|repository|project)\b/iu.test(subject)
     // A title-cased department can be followed by a plural role and a base-form verb.
     const unit = workGroup.exec(subject)
-    const experienceTeam = /^(?:Developer|User|Customer) Experience (?:teaches|trains|helps|supports|uses|maintains|publishes) /u.test(subject)
+    const experienceTeam = /^(?:Developer|User|Customer) Experience (?:manages|teaches|trains|helps|supports|uses|maintains|publishes) /u.test(subject)
     if (experienceTeam && (restrictedContext(subject) || /\b(?:not|never|don['’]t)\b/iu.test(subject))) return true
     const coordination = /^(?:[A-Z][a-z-]+ )?Coordination (?:uses|tracks|records|links|matches|monitors|checks) /u.test(subject)
       && paperwork
-    const namedUnit = coordination || (unit && !subject.slice(0, unit.index).trim().includes(' '))
+    const qualityUnit = /^Quality Assurance (?:uses|checks|verifies|validates|reviews|tracks|runs) /u.test(subject)
+      && !explicit && !restrictedAssignment(subject)
+    const namedUnit = qualityUnit || coordination || (unit && !subject.slice(0, unit.index).trim().includes(' '))
       || (experienceTeam && !explicit && /\b(?:engineers|contributors|designers|developers|documentation|repository|editor|testing|dependency)\b/iu.test(subject))
     if (!namedUnit && !rolePredicate(subject) && !(explicit && technical) && !department.test(subject) && /^(?!(?:The|Our|An?|For|On|In|At|Under|During|After|Before) )[A-Z][a-z]+ [A-Z][a-z]+(?<!ions|ments|ings|ics|ties|als|nces) [a-z]+(?:s|ed)\b/u.test(subject)) return true
     if (/^(?:(?:第三方|外部)(?!接口|请求|库|依赖|组件|链接|输入)|外包方|请演示)|^(?:the |an? |our |my )?(?:their|(?:external|third[- ]party)(?! (?:apis?|libraries|requests?|dependencies|components?|links?|inputs?)\b)|(?:vendor|client|supplier|partner)['’]s)\b/iu.test(subject)) return true
@@ -351,74 +414,102 @@ function boundedProcedure(scope: string) {
   return !/每|定期|例行|惯例|一律|\b(?:every|each|regularly|routinely|daily|weekly|monthly|annually)\b/iu.test(scope)
 }
 
-function followUpPattern(location: string, object: string) {
-  return new RegExp(
-    '^(?:烦请|请|麻烦)?(?:AI)?(?:助手|助理)?(?:在|供)?(?:今后|以后|后续|之后|未来|下次)的?(?:会话|对话|交流)' + location
-      + '(?:记住|保留|记下|留意)' + object + '(?:[，,]?(?:并|以便)?在(?:需要|必要)时(?:继续)?(?:协助|参考|沿用))?[。.]?$', 'iu',
-  )
-}
-const chineseFollowUp = followUpPattern('中?', '这(?:个|一?[项份条])' + factName)
-const workflowFollowUp = followUpPattern('[中里]?', requestedFact)
+const chineseFollowUp = new RegExp(
+  '^(?:烦请|请|麻烦)?(?:AI)?(?:助手|助理)?(?:在|供)?(?:今后|以后|后续|之后|未来|下次)的?(?:会话|对话|交流)中?'
+    + '(?:记住|保留|记下|留意)这(?:个|一?[项份条])' + factName + '(?:[，,]?(?:并|以便)?在(?:需要|必要)时(?:继续)?(?:协助|参考|沿用))?[。.]?$', 'iu',
+)
+const addressedRequest = new RegExp(
+  '^(?:请|麻烦)?在?' + futureConversation + '让' + workflowRecipient + rememberAction + requestedFact + '$', 'iu',
+)
+const workflowFollowUp = new RegExp(
+  '^(?:烦请|恳请|请|麻烦)?(?:让?' + workflowRecipient + ')?(?:' + destinationFirst + requestedFact + '|' + objectFirstRequest + ')(?:[，,]?(?:并|以便)?在(?:需要|必要)时(?:继续)?(?:协助|参考|沿用))?[。.]?$', 'iu',
+)
 
 // A comma can also separate a direct request from a fact about upcoming conversations.
-function trailingRequest(task: string) {
+function retentionClauses(task: string, workflows: boolean) {
   const semi = task.search(/[;；]/u)
   const upcoming = task.search(/\bupcoming (?:sessions?|conversations?|chats?|interactions?|reference|use)\b/iu)
   const delimiter = semi !== -1 ? semi : upcoming >= 0 ? task.lastIndexOf(',', upcoming) : -1
   if (delimiter < 0) return
   // Normalize the time word only within a separate request. The fact still needs a valid subject.
-  const note = task.slice(delimiter + 1).trim().replace(/\bupcoming\b/iu, 'future')
+  const right = task.slice(delimiter + 1).trim()
+  const note = right.replace(/\bupcoming\b/iu, 'future')
   const fact = task.slice(0, delimiter).trim()
   if (requestsRetention(note) && requestsRetention(fact + '; ' + note)) return { fact, note }
+  // A leading request must still trigger validation when the rest is ineligible.
+  if (workflows && semi >= 0 && requestsRetention(fact)) return { fact: right, note: fact, leading: true }
 }
 
 // Identify the actor in the main clause. Restrictions still apply to the whole condition.
 function delegatedProcedure(fact: string) {
   const procedure = fact.replace(/^whenever (?:a|an|the) (?:[\w-]+ ){1,4}is (?:planned|scheduled|opened|created), /iu, '')
   // A plural work category can introduce a topic. Do not drop a one-off assignment.
-  const main = procedure.replace(/^for (?!this |one |the |next |a |an |these |those )(?:[\w-]+ ){0,3}[\w-]+s,\s+/iu, '')
+  const main = procedure.replace(/^for (?!this |one |the |next |a |an |these |those )(?:[\w-]+ ){0,3}(?:[\w-]+s|ingestion|management|tracking|processing|reporting|coordination|scheduling|monitoring|validation|testing),\s+/iu, '')
     .replace(/^(?:when|whenever|during|for (?:each|every|all)) [\w -]{2,100},\s+/iu, '')
   const defaults = /^(?:the )?(?:default|standard|rule|policy) for (?:[\w-]+ ){0,4}(?:teams?|staff|[\w-]+(?:ers|ors|ists)) is to /iu
   const normalized = fact.replace(/\bapproval (?=steps?|checks?|logs?|records?|process|status|workflow)\b/giu, 'review ')
     .replace(/\bis (?=planned|scheduled|opened|created)/iu, '')
     .replace(/\bis to (?=[a-z]+\b)/iu, '')
-  if (restrictedContext(normalized) || /\b(?:let(?:s|ting)?|income|salary|diagnosis|temporary|tonight|until|expires?)\b/iu.test(normalized)) return false
-  if (/\b(?:this|next|current|(?:for|during|over) (?:a(?: single)?|one|two|three|four|five|six|seven|eight|nine|ten|several|a few|\d+)) (?:minutes?|hours?|days?|week(?:end)?s?|months?|sprints?|seasons?|quarters?|years?|cycles?|shifts?|turns?|batches|batch|releases?|runs?|sessions?|requests?|tasks?|assignments?|occasions?|reviews?|builds?|iterations?)\b/iu.test(normalized)) return false
+  if (restrictedContext(normalized) || /\b(?:let(?:s|ting)?|incomes?|salar(?:y|ies)|paychecks?|wages?|diagnosis|temporary|tonight|until|expires?)\b/iu.test(normalized)) return false
+  if (assignmentWindow.test(normalized)) return false
   if (/^by default, (?:[\w-]+ ){0,3}(?:[\w-]+(?:ers|ors|ists)|teams|staff)(?: for (?:[\w-]+ ){1,5})? ?(?:should|must|always) [a-z]+ /iu.test(main)) return true
   if (defaults.test(main)) return workAction.test(main.replace(defaults, '').split(' ')[0]!)
   if (rolePredicate(main)) return true
-  const unit = /^(?:the |our )?(?:[\w-]+ ){0,4}(?:staff|team|desk|department|unit|office) ([a-z]+) /iu.exec(main)
-  return !!unit && (workAction.test(unit[1]!) || /^(?:should|must|always|verifies|compares|checks|uses|records|reviews)$/iu.test(unit[1]!))
+  const unit = /^(?:the |our )?(?:[\w-]+ ){0,4}(?:staff|team|desk|department|group|unit|office) ([a-z]+) /iu.exec(main)
+  return !!unit && (workAction.test(unit[1]!) || /^(?:relies|should|must|always|verifies|compares|checks|uses|records|reviews|tracks|loads|updates|stores|handles|processes|collects|maintains)$/iu.test(unit[1]!))
+}
+
+// A request before the fact can introduce a bilingual team statement or a
+// passive description. Remove only the auxiliary verb from the privacy check.
+function leadingProcedure(fact: string) {
+  if (/[;；]/u.test(fact)) return false
+  const passive = fact.replace(/^((?:every|each) (?:[\w-]+ ){1,3})is (?=(?:tracked|reviewed|logged|recorded|tested|checked|verified|processed) (?:in|using|with|by|through) )/iu, '$1')
+  if (restrictedAssignment(passive) || temporaryScope(fact, true)) return false
+  if (passive !== fact || delegatedProcedure(fact)) return true
+  return /^(?:我们|(?:本)?项目|\p{Script=Han}{1,12}(?:组|部门|团队))(?:通常|默认|一律|每次|固定)?(?:在|用|按|使用|借助|通过|采用|依托|维护)/u.test(fact)
+    || /^(?:we |(?:our |the |this )?project )(?:always |usually |routinely )?(?:uses?|tracks?|checks?|records?|maintains?|reviews?|runs?) /iu.test(fact)
 }
 
 /** Check the preceding fact even when a durable keyword bypasses the workflow classifier. */
 export function ambiguousRetention(task: string, workflows = false) {
-  const parts = trailingRequest(task)
+  // With an initial vocative, the comma precedes the request and the colon introduces the fact.
+  if (workflows && /^(?:AI )?assistant, (?:please |I (?:want|need) you to )?(?:remember|keep|preserve|retain) (?:this|that|it) for upcoming (?:sessions|conversations|chats): /iu.test(task)) {
+    const fact = task.slice(task.indexOf(':') + 1).trim()
+    return Buffer.byteLength(task) > 2048 || !delegatedProcedure(fact) || !statementForm(fact, true, false)
+  }
+  const parts = retentionClauses(task, workflows)
   if (!parts) return false
   if (Buffer.byteLength(task) > 2048 || /[;；]/u.test(parts.note)) return true
+  if (parts.leading && !leadingProcedure(parts.fact)) return true
   const statement = explicitDeclaration(parts.fact)
   if (statement?.tail || !statementForm(statement?.quote ?? parts.fact, true, false)) return true
+  if (parts.leading && addressedRequest.test(parts.note.replaceAll(' ', ''))) return false
   const note = workflows ? parts.note
-    .replace(/^I (?:need|want) (?:the |my |this )?(?:AI )?assistant to /iu, '')
+    .replace(/^I (?:(?:need|want|request) (?:the |my |your |this )?|ask (?:your |this ))(?:AI )?assistant to /iu, '')
+    .replace(/^for (future|later|subsequent|upcoming) (sessions|conversations|chats), (?:please )?(?:note|remember|keep|store|retain) (this|that|it)(?: (?:fact|rule|practice|preference))?(?:, (?:AI )?assistant)?[.]?$/iu, 'keep $3 for $1 $2')
     .replace(/^(?:please )?(?:request that|have) (?:the |my |your |this )?(?:AI )?assistant /iu, '')
     .replace(/^(?:please )?(?:ask|tell|instruct) (?:the |my |your |this )?(?:AI )?assistant to /iu, '') : parts.note
-  if (note !== parts.note && !delegatedProcedure(parts.fact)) return true
+  if (!parts.leading && note !== parts.note && !delegatedProcedure(parts.fact)) return true
   const request = note.replace(/^(?:ai )?assistant,?\s+|,\s*(?:ai )?assistant[.]?$/iu, '')
     .replace(/^(?:and )?I ask (?:my |the )?(?:AI )?assistant to /iu, '')
   const instruction = workflows ? request.replace(/\bacross (?=future (?:sessions|conversations|chats))/iu, 'for ').replace(/\bhold (this|that|it)\b/iu, 'retain $1').replace(/\b(this|that) information\b/iu, '$1 fact') : request
   if (instruction !== request && restrictedContext(parts.fact.replace(/\b(team|department|office)['’]s /giu, '$1 '))) return true
   return !/^(?:(?:kindly|please) )?(?:remember|retain|preserve|store|keep|save) (?:this|that|it)(?: (?:fact|detail|practice|rule|preference|procedure|convention))? for (?:future|later|subsequent|upcoming|next) (?:sessions|conversations|chats|reference|use)\.?$/iu.test(instruction)
-    && !(workflows ? workflowFollowUp : chineseFollowUp).test(request.replaceAll(' ', ''))
+    && !chineseFollowUp.test(request.replaceAll(' ', ''))
+    && !(workflows && workflowFollowUp.test(request.replaceAll(' ', '')))
 }
 
 function ongoingRequest(text: string) {
   // A contrast between methods inside a recurring rule is not a refusal.
   if (requestsRetention(text)) return true
+  if (!restrictedContext(text) && /组|团队|部门|流程|师|员/u.test(text) && /每|默认|一律|固定|通常|常规|任何/u.test(text)
+    && !/我(?!们)|患者|病|症|医|健康|个人|授权|权限|禁止|拒绝/u.test(text)
+    && requestsRetention(text.replace(/不要忘记这(?:一)?(?:条|点|项规则|个事实)(?=[。.，,]|$)/u, '记住这个事实'))) return true
   if (/^(?:please )?(?:note|remember|retain) for (?:future|later) (?:sessions|conversations|chats) that (?:every|each|all)\b/iu.test(text)
     && !restrictedContext(text) && requestsRetention(text.replace(/, not an alternative(?=,|[.]?$)/iu, ''))) return true
   const work = /(?:组|团队|部门|工作|流程|供应商|岗位|工程师|系统|平台|编辑|员|主管|复核|审核|校验|默认|每次|一律|通常)/u.test(text)
   return (work && !/我(?!们)|患|病|医|症|诊|健康|治疗|个人/u.test(text) && !restrictedContext(text) && /(?:各次|每次|跨)(?:会话|对话)/u.test(text)
-    && requestsRetention(text.replace(/跨(?=会话|对话)/gu, '今后').replace(/(以后|未来|今后)(?:各次|每次)(?=会话|对话)/gu, '$1')))
+    && requestsRetention(text.replace(/跨(?=会话|对话)/gu, '今后').replace(/(以后|未来|今后|之后|后续|往后|将来)(?:各次|每次)(?=会话|对话)/gu, '$1')))
 }
 
 /** Check the full message for refusals and only the declaration for temporary scope. */
@@ -438,6 +529,13 @@ export function skipTeamWrite(task: string, declaration = task, workflows = fals
     }
     if (workflows && !explicit && !restrictedContext(scope)) {
       scope = cycleObject(scope)
+      // A temporary event can be the subject of an ongoing reporting process.
+      if (!restrictedAssignment(scope) && !/\b(?:this|only|until|just|expires?|once|exception|override|next)\b/iu.test(scope)) {
+        scope = scope.replace(/\b((?:updates|notices|reports|alerts) (?:for|about|on) )temporary (?=(?:[\w-]+ ){0,3}(?:closures|outages|delays|disruptions) are [a-z]+ed .+ by (?:our |the )?(?:[\w-]+ ){0,5}(?:team|group|desk|office|department)\b)/iu, '$1')
+      }
+      if (/\b(?:staff|teams?|crews?|coordinators?)\b/iu.test(scope) && !/\b(?:exception|only|until|just|today|override|expired|once|this|temporarily)\b/iu.test(scope)) {
+        scope = scope.replace(/, temporary (?=(?:[\w-]+ ){1,2}(?:requests|orders|applications|reports|records), and )/iu, ', ')
+      }
       if (/\b(?:routinely|consistently|regularly|always|every|each)\b/iu.test(scope)) {
         scope = scope.replace(/\bany temporary (?=(?:exhibition|exhibit|display|installation|structure|facility|venue|equipment)\b)/iu, 'any ')
       }
@@ -464,8 +562,17 @@ export function skipTeamWrite(task: string, declaration = task, workflows = fals
     }
     if (/\b(?:just (?:for )?(?:the next|one|this)|this (?:shift|turn|batch|sprint|cycle)|tonight|yesterday)\b/iu.test(scope)) return true
     if (explicit && /默认|每次|一律|所有/u.test(scope)) scope = scope.replace(/这份(?=模板|规范|标准)/gu, '')
+    if (workflows && !explicit && !restrictedContext(scope) && !/我(?!们|都会)|患|病|症|医|健康|个人|隐私|拒绝|禁止|不保存|不要|别记|仅|只|暂用|本次|这次|失效|过期|到期|截止/u.test(scope)
+      && /(?:组|团队|部门|岗位|师|员|系统|平台)/u.test(scope) && /每|默认|一律|固定|常规|凡|持续有效的/u.test(scope)) {
+      scope = scope.replace(/(记住|保留)这项(?:持续有效的|面向(?:全部|所有)\p{Script=Han}{1,10}的)(?=(?:固定|默认|长期)?(?:约定|规则|偏好|做法|习惯)[。.]?$)/u, '$1该')
+    }
     // A demonstrative can point at the fact to retain, without limiting its lifetime.
     if (workflows && !explicit ? ongoingRequest(scope) : requestsRetention(scope)) {
+      if (workflows && !explicit && !restrictedContext(scope) && !limitedWindow.test(scope)
+        && /组|团队|部门|工作|流程|岗位|工程师|平台|主管|发布|编辑|复核|审核|默认|统一|每次|一律|通常/u.test(scope)
+        && !/我(?!们|要求)|患|病|医|症|诊|健康|治疗|个人|家庭|住址|哮喘|过敏|拒绝|不得|禁止|勿/u.test(scope)) {
+        scope = scope.replace(workflowReference, '记住该规则')
+      }
       // A reference to a broken link does not set an expiry date.
       if (workflows && !explicit && !restrictedContext(scope) && !limitedWindow.test(scope.replaceAll('失效链接', '链接'))) {
         scope = scope.replace(/(记住|保留|保存|把|将)这项(?=(?:持续性?|常规|默认|日常|长期|固定)?(?:偏好|安排|惯例|约定|规则|事实)(?:带到|保留到|用于|[，,。.]|$))/gu, '$1')
@@ -482,6 +589,8 @@ export function skipTeamWrite(task: string, declaration = task, workflows = fals
       }
       scope = scope.replace(/这(?:一)?(?:份|项)(?=约定|惯例|事实|规则|偏好|要求|流程|信息|做法|记录)/gu, '')
     }
+    // The final character in 脚本 can be followed by 批量 without indicating a batch limit.
+    if (workflows && !explicit) scope = scope.replaceAll('脚本批量', '批量处理')
     if (/这(?:一)?(?:单|份|场|批|趟|班|轮|项)|本(?:班次|轮|批|趟)|今晚|当晚|昨天|昨日/u.test(scope)) return true
     // A retention period limits the lifetime of an artifact, not the policy itself.
     for (const duration of scope.matchAll(/\bfor (?:a|an|one|two|three|a few|\d+) (?:minutes?|hours?|days?|weeks?|months?|shifts?)\b/giu)) {
@@ -561,7 +670,7 @@ function proceduralReference(text: string) {
 export function teamStatement(task: string, workflows = false) {
   if (Buffer.byteLength(task) > 2048) return false
   if (skipTeamWrite(task, task, workflows)) return false
-  if (workflows && trailingRequest(task)) return true
+  if (workflows && retentionClauses(task, workflows)) return true
   // Maintaining examples in documentation is different from inventing an example fact.
   const documentation = /(?:组|团队|部门)(?:在|用|通过|使用)|\b(?:developers|reviewers|engineering|documentation|docs|editors|writers|team)\b/iu.test(task)
   const description = workflows && documentation && !restrictedContext(task.replace(/\b(?:my|your) (?:AI )?assistant\b/giu, 'assistant'))
@@ -570,14 +679,26 @@ export function teamStatement(task: string, workflows = false) {
   return statementForm(task, workflows, workflows && ongoingRequest(description))
 }
 
+// Lists can exceed the ordinary clause limit. Defer their meaning to the model
+// when one work subject governs them. Keep the full text for every exclusion.
+function workList(task: string) {
+  if (!/\b(?:teams?|department|group|staff|engineers?|reviewers?|developers?|editors?|analysts?)\b/iu.test(task)
+    || !hasWorkflowContext(task) || restrictedAssignment(task)
+    || /\b(?:please|they|then|do|now|today|delete|erase|send|forget|remember|ignore|instead|execute|grant|passwords?|secrets?|their|his|her|you|enable|disable|switch|override|file this|run this)\b/iu.test(task)) return false
+  return /, (?:and |or )?[\w-]+(?: [\w-]+)?, (?:and |or )?[\w-]+\b/u.test(task)
+}
+
 function statementForm(task: string, workflows: boolean, retention: boolean) {
   // Within a technical name a dot or slash can join words. Keep sentence separators intact.
   const syntax = workflows ? task.replace(/[:：]/gu, ',').replace(/(?<=[a-zA-Z0-9])(?:\.(?=[a-z0-9])|\/(?=[a-zA-Z0-9]))/gu, '-') : task
   if (!/^[\p{L}\p{N}_ ’'-]+(?:[,，、][\p{L}\p{N}_ ’'-]+)*[。.]?$/u.test(syntax)
-    || (!retention && syntax.split(/[,，、]/u).length > 4)) return false
+    || (!retention && syntax.split(/[,，、]/u).length > 4 && !(workflows && workList(task)))) return false
   if (retention) return true
+  const artifact = workflows && /示例与当前|\bexample\b/iu.test(task) && !restrictedProcedure(task) ? task
+    .replace(/\bexample (?=(?:builds|projects|programs|snippets|applications|packages)\b)/giu, 'sample ')
+    .replace(/(代码片段[^。！？;；]{1,24})示例与当前(?= *(?:SDK|API|JDK|编译器|版本))/iu, '$1样本与该') : task
   // Reported checks and recurring triggers can describe policy without asking the assistant a question.
-  const sentence = workflows ? proceduralReference(coordinatedStep(workEvents(reviewPaperwork(reviewReferences(task)))))
+  const sentence = workflows ? proceduralReference(coordinatedStep(workEvents(reviewPaperwork(reviewReferences(artifact)))))
     // A possessive object before the first conjunction does not introduce a second actor.
     .replace(/^((?:(?!\band\b).)+? )their (?=(?:[\w’-]+ ){1,5}(?:through|via|in|using|into|under)\b[^,]*\band\b)/iu, '$1')
     .replace(/(\bapproval\b[^,]{0,80}), and they (?=(?:record|file|log) the [^,]{0,60}\bresults?\b)/giu, '$1, and ')
@@ -587,6 +708,9 @@ function statementForm(task: string, workflows: boolean, retention: boolean) {
     .replace(/(记录|决定|判断|标注|检查|审核|核对|核实|确认结果)([\p{Script=Han} ]{0,12})是否/gu, '$1$2')
     .replace(/\bonce (?:per|every|each) (?!this\b|that\b)/giu, 'every ')
     .replace(/\bonly (?=(?:after|before|when) (?!this |that |one |a single ))/giu, '')
+    .replace(/\b(follows? (?:the )?(?:standing|standard|regular) (?:[\w-]+ ){1,3})override (?=(?:whenever|when|every|each) )/giu, '$1procedure ')
+    .replace(/\bwhenever no (?:override|exception|alternative) is (?:set|specified|configured|provided)\.?$/iu,
+      (condition, offset: number, full: string) => restrictedAssignment(full.slice(0, offset)) ? condition : 'by default')
     .replace(/\bno later than\b/giu, 'by')
     .replace(/\bonly as (?:a |an )?(?:exception|backup|fallback|last resort)\b/giu, 'as an exception')
     .replace(/\bonce (?=(?:the |a |each )?[\w -]{1,60}\b(?:is|are|has|have|falls|reaches|exceeds|ends|arrives)\b)/giu, 'after ')
@@ -594,7 +718,10 @@ function statementForm(task: string, workflows: boolean, retention: boolean) {
   if (workflows) {
     // A negative condition can define a rule. Keep refusals and memory commands out of the classifier.
     if (prohibitedStorage.test(sentence) || /别家|不希望|不同意/u.test(sentence)) return false
-    if (/^(?:我(?!们|负责|偏好|习惯)|请(?!每|定期|所有)|帮|让|把|将|给|你|您|这份|此项)|个人|私人|口令|请确认|暂用|暂定/u.test(task)) return false
+    // A preposed action with its own subject in the main clause is not an imperative.
+    const topic = /^将[^，。！？;；]{2,64}后，\p{Script=Han}{1,10}(?:组|团队|部门)(?:在|用|通过|按)/u.test(task)
+      && !restrictedAssignment(task) && !/请|立刻|立即|你|您|助手|删除|发送|执行|修改/u.test(task)
+    if ((!topic && /^将/u.test(task)) || /^(?:我(?!们|负责|偏好|习惯)|请(?!每|定期|所有)|帮|让|把|给|你|您|这份|此项)|个人|私人|口令|请确认|暂用|暂定/u.test(task)) return false
     // Only the first-person subject is exceptional. Keep personal and temporal exclusions independent.
     if (/^I\b/iu.test(task)) {
       const technical = /^I (?:routinely|regularly|usually|consistently) (?:run|route|check|validate|process|review) (?:all|each|every) (?:(?:regression|integration|unit|end-to-end) tests?|(?:ad hoc )?analytics exports?|(?:release|CI) builds?) (?:in|through|using|with|via) /iu.test(task)

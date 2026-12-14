@@ -9,7 +9,7 @@ import { extraction, round } from '../v9/results.ts'
 const [root, study = 'intent'] = process.argv.slice(2)
 assert(root)
 const { seeds } = JSON.parse(readFileSync(studyReport(study), 'utf8'))
-const totals = study === 'v14' || study === 'v15'
+const totals = study === 'v14' || study === 'v15' || study === 'v16'
 const seen = new Set<string>()
 function check(mode: 'ordinary' | 'direct') {
   const dir = join(root!, mode)
@@ -34,7 +34,7 @@ function pooled(arm: 'mindmem' | 'mem0') {
   const totalDS = a.totalDS + b.totalDS
   const calls = a.calls + b.calls
   return {
-    ...(study === 'v15' ? { correct: a.correct + b.correct } : {}),
+    ...(study === 'v15' || study === 'v16' ? { correct: a.correct + b.correct } : {}),
     durable: a.durable + b.durable, directed: b.durable, temporaryWrites: a.temporaryWrites + b.temporaryWrites,
     calls, totalDS, meanDS: round(totalDS / (ordinary.total + direct.total)), perCall: calls ? round(totalDS / calls) : null,
   }

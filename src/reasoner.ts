@@ -97,7 +97,7 @@ const workflowExtract = [
   workflowPolicy,
   'For a lasting fact return {"remember":{"key":"topic-in-ascii","kind":"project","cue":"short topic in original language"}}.',
   '“仓储组在交接表里更新临时货架的分区。” describes a procedure. Return {"remember":{"key":"storage","kind":"project","cue":"货架分区"}}.',
-  'Use letters and hyphens for key. We keep the original conditions. Return {} only for excluded or unsupported cases.',
+  'Name the activity using a verb-object key like track-orders. Omit people and roles. Use only ASCII letters and hyphens. Return {} for excluded or unsupported cases.',
 ].join('\n')
 
 const teamDecision = factSchema.pick({ key: true, kind: true, cue: true }).extend({ quote: z.string().optional() })

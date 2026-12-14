@@ -6,12 +6,13 @@ import { z } from 'zod'
 import { openGateway } from '../live-gateway.ts'
 import { confirmation, sectors as followup, semantic, studyReport } from '../v13/requests.ts'
 import { v14 } from '../v14/requests.ts'
+import { v16 } from '../v16/requests.ts'
 import { v15 } from '../v15/requests.ts'
 import { assertStudySeeds } from './io.ts'
 import { requests, panel, shardCount } from './auto.ts'
 
 const [root, seed, study = 'v9', mode] = process.argv.slice(2)
-const paired = study === 'intent' || study === 'semantic' || study === 'v14' || study === 'v15'
+const paired = study === 'intent' || study === 'semantic' || study === 'v14' || study === 'v15' || study === 'v16'
 assert(study === 'v9' || study === 'v10' || study === 'v11' || study === 'v12' || study === 'v13' || paired)
 const sectors = study === 'v10' ? [
   'furniture showrooms, product demonstrations and retail service',
@@ -37,7 +38,8 @@ const sectors = study === 'v10' ? [
   'public libraries, circulation workflows, collection transfers and event bookings',
   'professional education, course authors, instructor scheduling and peer evaluation',
   'packaging design, typography, production proofs, supplier liaison and order fulfillment',
-] : study === 'v15' ? (mode === 'ordinary' ? v15.ordinary : v15.direct)
+] : study === 'v16' ? v16[mode === 'ordinary' ? 'ordinary' : 'direct']
+  : study === 'v15' ? (mode === 'ordinary' ? v15.ordinary : v15.direct)
   : study === 'v14' ? (mode === 'ordinary' ? v14.ordinary : v14.direct)
   : study === 'semantic' ? (mode === 'ordinary' ? semantic.ordinary : semantic.direct)
   : study === 'intent' ? (mode === 'ordinary' ? confirmation : followup) : []
