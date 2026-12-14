@@ -1383,6 +1383,28 @@ function routineEn(fact: string) {
   return isolatedPractice(statement, true) && !temporaryScope(statement, true) && teamStatement(statement, true)
 }
 
+// A negated request to forget is positive only when the whole clause
+// refers back to a single work practice and names a future conversation.
+function reminder(text: string) {
+  if (!text.includes('不要忘记')) return false
+  const parts = text.replace(/[。.]$/u, '').split(/[，,；;：:]/u)
+  if (parts.length !== 2) return false
+  const note = parts.find(part => part.includes('不要忘记'))
+  if (!note || !crossSessionRequest(note.replace('不要忘记', '记住'))) return false
+  const fact = parts[0] === note ? parts[1]! : parts[0]!
+  if (!/^[\p{Script=Han}\w -]+$/u.test(fact) || !isolatedPractice(fact, true) || temporaryScope(fact, true)) return false
+  if (calendarLimit(fact) || !referenceWords(fact) || /[\w-] +[\w-]/u.test(fact)) return false
+  if (/\b(?:(?:early|late|last|this|next|mid)?(?:weekends?|day|week|month|quarter|year|summer|spring|winter|fall|autumn)|mon|tue|wed|thu|fri|sat|sun)\b/iu.test(fact)) return false
+  const compact = fact.replaceAll(' ', '')
+  const team = /^(?:开发|发布|测试|验收|产品|质量|交付|运维|生产|项目|工程|材料|设备|样品|流转|审核|设计|运营){1,2}(?:组|团队|部门)/u.exec(compact)
+  if (!team || privateDetail.test(compact) || unrelatedAction.test(compact) || directedRisk.test(compact) || limitedPeriod.test(compact)) return false
+  const work = compact.slice(team[0].length)
+  const action = work.replace(/^在(?:批量验收时|每次(?:验收|发布|上线|交付|构建)前|(?:材料|设备|样品|产品|文件|[矿岩水土]样)交接环节)(?=通过|使用|用)/u, '')
+  const object = action.replace(/^(?:在|使用|通过|用)[A-Za-z]{2,}(?:上|中|里)?(?:核对|维护|复核|检查|跟踪|记录|汇总|整理|更新|验证)/u, '')
+  if (action === object || !/^(?:(?=[A-Z0-9-]*\d)[A-Z][A-Z0-9]*-[A-Z0-9-]+流程的)?(?:发布|项目|产品|项目变更|变更|构建|版本|设备|订单|送样|测试|交付|任务|验收|流程|工作)(?:报告|状态|记录|清单|结果|日志)$/u.test(object)) return false
+  return teamStatement(fact, true)
+}
+
 function reviewProcedure(text: string) {
   const body = procedureBody(text)
   if (!body) return false
@@ -1396,6 +1418,7 @@ function reviewProcedure(text: string) {
 /** Recognize a full recurring procedure for a request already admitted as a durable statement. */
 export function requestedCycle(text: string) {
   if (Buffer.byteLength(text) > 2048) return false
+  if (reminder(text)) return true
   const body = procedureBody(text)
   return !!body?.directed && (describedCycle(body.fact) || completionNotice(body.fact) || workDescriptionForReview(body.fact))
 }
@@ -1429,7 +1452,7 @@ export function reviewablePractice(source: string) {
     return dutyVocabulary(compact, true) && !directedRisk.test(practice) && !unrelatedAction.test(practice) && !limitedPeriod.test(practice)
       && isolatedPractice(practice) && !temporaryScope(practice, true) && teamStatement(practice, true)
   }
-  if (reviewProcedure(text) || framedPolicy(text)) return true
+  if (reminder(text) || reviewProcedure(text) || framedPolicy(text)) return true
   if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
   if (/\p{Script=Han}/u.test(text) ? processDescription(text, false) : linkedProcedure(text)) return true
   if (resourcePractice(text) || engineeringCheck(text) || settingPolicy(text)) return true

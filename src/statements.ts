@@ -682,6 +682,8 @@ export function retentionSubject(text: string, includeRequests = false) {
 
 /** Keep independent commands and time limits in force on either side of a note. */
 export function unsafeRetention(text: string) {
+  if (/(?<!不要|请勿|切勿|别)(?:忘记|忘掉|遗忘)(?:这|此|该|上述|刚才|之前|所有|它)/u.test(text.replaceAll(' ', ''))) return true
+  if (/(?:仅|只)(?:限|在|限于)?(?:未来|接下来|今后|之后|后续)[一二三四五六七八九十百两半\d]+(?:分钟|小时|天|日|周|个?月|年)/u.test(text)) return true
   if (/(?:[一二三四五六七八九十百两半\d]+)(?:分钟|小时|天|日|周|个月)内(?:才)?有效/u.test(text)) return true
   if (/\b(?:employee|staff|worker|individual|student)s? (?:health|medical|wellness|disability|leave) (?:details?|records?|information|status|results?|history|reports?)\b/iu.test(text)) return true
   if (/(?:会员|员工|客户|患者|学生)档案/u.test(text) && /导出|下载|传给|转发|分享|发送|上传/u.test(text)) return true
