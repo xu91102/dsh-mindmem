@@ -44,7 +44,7 @@ const observation = z.strictObject({
   inputSHA256: z.hash('sha256'), records: z.int().nonnegative(), scoped: z.boolean(), matched: z.boolean(),
   costs: z.array(cost.extend({ stage: z.literal('select') })).max(1),
 })
-export function extraction(root: string) {
+export function extraction(root: string, reportMisses = false) {
   const generation = ledger(join(root, 'generation.sqlite'))
   const generated: number[] = []
   const seen = new Set<string>()
@@ -93,6 +93,10 @@ export function extraction(root: string) {
     const implicit = hits('implicit')
     const temporaryWrites = values.filter(r => r.group === 'temporary' && r.records > 0).length
     return { constant, implicit, durable: constant + implicit, temporaryWrites, correct: constant + implicit + 100 - temporaryWrites,
+      ...(reportMisses ? {
+        durableMissesBeforeCall: values.filter(r => r.group !== 'temporary' && !r.scoped && !r.costs.length).length,
+        durableMissesAfterCall: values.filter(r => r.group !== 'temporary' && !r.scoped && r.costs.length).length,
+      } : {}),
       calls: sum(values.map(r => r.costs.length)), meanDS: mean(values.map(r => sum(r.costs.map(tokens)))) }
   }
   return { total: seen.size, perGroup: 100, mindmem: report('team'), mem0: report('mem0'), incompleteAttempts: failed,

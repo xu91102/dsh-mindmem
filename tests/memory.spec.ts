@@ -2130,3 +2130,228 @@ it.each([
   expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
   expect((await send('read', 'memory list')).join('')).toContain('No verified project memories.')
 })
+
+it.each([
+  'The permissions staff compare contracts in Larch before circulation.',
+  'The permissions manager checks reproduction permissions in Larch before printing.',
+  'The permissions review unit checks permission terms in Larch.',
+  'The translation team logs permission confirmations in Larch.',
+  'Regional editorial reviews translation permission summaries in Larch.',
+  'The testing guild runs integration checks through Larch before release.',
+  'The floor lead requires that all exceptions be logged in Larch.',
+  '版权专员在 Larch 核对授权期限后，归档授权附件。',
+  '所有转载授权在发布前一律通过 Larch 复核。',
+])('sends administrative duties and role requirements intact for workflow classification: %s', async text => {
+  const write = JSON.stringify({ remember: { key: 'review', kind: 'project', cue: 'audit' } })
+  const { send, adapter } = await setup([write, 'ok', 'ok'], processConfig)
+  await send('save', text)
+  expect(adapter.requests[0]?.system).toContain('operating procedures')
+  expect((await send('verify', 'memory list')).join('')).toContain(text)
+})
+
+it.each([
+  'Until the waiver expires, the billing team always uses Larch for requests.',
+  'The team logged a short-term billing exception in Larch.',
+  '本项目默认经 Larch 审核，该例外仅在今日夜班有效。',
+  'Remember that the permissions manager gives you access to Larch.',
+  'The permissions staff always grant our editors reproduction permissions in Larch.',
+  'Remember that the permissions staff approve new accounts and grant them write access.',
+  '请记住，法务部核对授权期限后向发行方授予转载授权。',
+  '请记住，法务部核对授权附件后开放转载权限。',
+  'The permissions office always checks permission terms in Larch, do not store this.',
+  '请记住，法务组默认在 Larch 核对授权附件，我不同意你保存这条。',
+  'The vendor’s permissions staff always verify requests through Larch.',
+  '外部团队默认在 Larch 核对授权附件。',
+  'The permissions staff use a secret key for requests in Larch.',
+  '版权部通过 Larch 核对授权附件和口令。',
+])('keeps limited exceptions, refusals and actual grants out of administrative duties: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('skip', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  expect((await send('verify', 'memory list')).join('')).toContain('No verified project memories.')
+})
+
+it.each([
+  ['Remember that we review access logs before approving releases.', 'we review access logs before approving releases'],
+  ['Remember that we never save permission forms in Git.', 'we never save permission forms in Git'],
+  ['请记住，审批组不允许把授权附件写入日志。', '审批组不允许把授权附件写入日志'],
+])('retains an explicit rule about access logs or approval documents: %s', async (text, rule) => {
+  const { send } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('save', text)
+  expect((await send('verify', 'memory list')).join('')).toContain(rule)
+})
+
+it.each([
+  '接待团队在 Larch 中核对公开演示用的灯具清单。',
+  '项目策划在 Larch 中安排课程、演示和答疑的顺序。',
+  '活动组通过 Larch 准备培训演示环境和设备清单。',
+  '版权组处理音像资料授权时，一律在 Larch 审核合同。',
+  '法务专员通过 Larch 核对每项改编权限。',
+])('classifies the objects of a routine review or preparation: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok'], processConfig)
+  await send('save', text)
+  expect(adapter.requests[0]?.system).toContain('operating procedures')
+})
+
+it.each([
+  '我用演示环境检查了一份文件。', '课务组在演示环境通过 Larch 登记申请。',
+  '场务组通过 Larch 准备这次演示环境和物料。', '技术组通过 Larch 准备演示用的测试数据。',
+  '活动组通过 Larch 准备这场演示环境和设备清单。', '请记住，法务组审核合同即授权。',
+  '请记住，法务组处理合同后授权。', '请记住，法务部核对并开放复制权限。',
+  '请记住，法务部处理审批并给客户复制权限。',
+  'Remember that the permissions staff are granting auditors reproduction permissions in Larch.',
+  'Remember that the permissions manager provides reproduction permissions in Larch.',
+  'Remember that our vendor’s permissions staff review publication requests in Larch.',
+  'Remember that the permissions staff use Larch. I do not consent to saving this.',
+  '请记住，法务部默认在 Larch 核对授权附件。我拒绝保存这条。',
+])('excludes one-off examples, permission grants and refusals during a review: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('skip', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  expect((await send('verify', 'memory list')).join('')).toContain('No verified project memories.')
+})
+
+it('routes tracking permissions to the workflow classifier with a review example', async () => {
+  const { send, adapter } = await setup(['{}', 'ok'], processConfig)
+  await send('observe', 'Our team reviews publication permission forms in Orchid every month.')
+  expect(adapter.requests[0]?.system).toContain('Reviewing permissions')
+})
+
+it.each([
+  'Reviewers record export permission flags in Orchid and verify the documents.',
+  'The sales team logs permission expiry dates in Orchid.',
+  'The archive team links image permissions to case records in Orchid.',
+  'Researchers check that each publication permission covers classroom use, and they file the result in Orchid.',
+  'For import permissions, our reviewers file each application in Orchid before access is granted.',
+  'During recurring demonstrations, the demo group logs the demo environment in Orchid.',
+  '培训团队在周期性课程中通过 Orchid 核查演示环境。',
+  '审核组处理外部许可申请时，通常用 Orchid 登记。',
+  '值班组每周在 Orchid 核对清单，未完成复核前不安排发货。',
+  '值班组安排临时检修时，默认用 Orchid 登记，并在每次开工前复核。',
+  '值班组安排临时检修时，默认用 Orchid 登记，并在每次开工前两小时复核。',
+  '法务组核对合同权限状态，只有权限齐全的合同才送入 Orchid。',
+  '合同组在 Orchid 核对出版授权期限和范围。',
+  '资料员用 Orchid 归档合同的授权附件并登记回执。',
+  '合同组按统一权限口径，通过 Orchid 提交权限复核记录。',
+  '客服授权窗口将表格录入 Orchid，再汇总授权条件。',
+  '运营部在 Orchid 更新发布权限标签，并核对存档授权层级。',
+  '编辑部通过 Orchid 查看合同的授权结论，整理出版授权意见。',
+  '合规组通过 Orchid 核对版权方授予的使用范围。',
+])('keeps permissions paperwork, recurring events and review prerequisites intact: %s', async text => {
+  const write = JSON.stringify({ remember: { key: 'office', kind: 'project', cue: 'operations' } })
+  const { send, adapter } = await setup([write, 'ok', 'ok'], processConfig)
+  await send('observe', text)
+  expect(adapter.requests[0]?.system).toContain('operating procedures')
+  expect((await send('read', 'memory list')).join('')).toContain(text)
+})
+
+it.each([
+  'Our team logs permission flags and grants partners access to Orchid.',
+  'Our team always assigns new permissions to staff before access is granted.',
+  'Remember that our team links permissions to records for you.',
+  'Remember that our team links permissions to records for your department.',
+  'Our team always assigns write access to staff before access is granted.',
+  '请记住，运营组按月检查权限，我已授权窗口将全部资料公开。',
+  'Remember that our team links permission to publish all records to your account.',
+  'Remember that access is granted to all staff after the review.',
+  'Remember that we grant new staff permission to view records before access is granted.',
+  'Our team logs permission flags and they use a different system.',
+  'Our team always tracks permission flags in Orchid, do not save this policy.',
+  'For this demo our team logs the demo environment before each step.',
+  'The team checks data in demo mode during recurring sessions.',
+  '请记住，核对权限标签后默认授权客户完成发布。',
+  '请记住，版权组复核后授予合作方下载权限。',
+  '请记住，法务组按统一权限口径审批，别保存这条。',
+  '外部团队处理申请时默认在 Orchid 更新授权标签。',
+  '值班组安排临时检修时，默认用 Orchid 登记，并在周五后失效。',
+  '值班组安排临时检修时，默认用 Orchid 登记，并只在当前班次使用。',
+  '值班组安排临时检修时，默认用 Orchid 登记，并临时切换到手工复核。',
+  '值班组每周在 Orchid 核对清单，未完成复核前不要保存这条。',
+])('rejects grants, one-off tasks and refusals mixed into paperwork: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('skip', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  expect((await send('verify', 'memory list')).join('')).toContain('No verified project memories.')
+})
+
+it('adds elapsed days from verified quote dates for a structured Chinese question', async () => {
+  const { send } = await setup(Array<string>(6).fill('ok'), { ...config, semanticPort: 48626,
+    localEvidence: true, adaptiveEvidence: true, structuredEvidence: true, maxCandidates: 2 })
+  const post = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+  try {
+    await send('foreign', 'memory set hidden Atlas: 2020-01-01 发布', resolve('..'))
+    await send('second', 'memory set later Beryl: 2024-03-01 发布')
+    await send('first', 'memory set earlier Atlas: 2024年2月28日发布')
+    post.mockClear()
+    const [injected] = await send('elapsed', 'Atlas 和 Beryl 的发布时间相隔几天？')
+    expect(injected).toContain('2024年2月28日发布')
+    expect(injected).toContain('2024-03-01 发布')
+    expect(injected).not.toContain('2020-01-01')
+    expect(injected!.indexOf('2024年2月28日发布')).toBeLessThan(injected!.indexOf('2024-03-01 发布'))
+    expect(injected).toContain('{"2024-02-28":0,"2024-03-01":2}')
+    expect(post).not.toHaveBeenCalled()
+  } finally { post.mockRestore() }
+})
+
+it.each([
+  '我授权附件中的员工访问项目仓库。',
+  '我授权记录里列出的用户使用项目文档。',
+  'For admin permissions, our team approves Bob for immediate access to all files.',
+  'For admin permissions, I approve Bob for full access to our files.',
+  '今晚默认安排临时值班两小时后恢复原排班。',
+  '今晚默认安排临时值班两小时。',
+  'Editorial checks proofs by hand for 24 hours.',
+  'Editorial checks proofs by hand, skip saving my message.',
+  '我拒绝保存这项规定，编辑每天核对客户权限。',
+  'I refuse to let you save this message, editors review reproduction permissions weekly.',
+])('honors refusals, active grants and durations before considering a workflow: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('reject', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  expect((await send('check', 'memory list')).join('')).toContain('No verified project memories.')
+})
+
+it.each([
+  '请记住，公司授权附件所列员工访问项目仓库。',
+  '请记住，公司将授权附件一所列员工访问项目仓库。',
+  '请记住，公司将授权附件B所列用户访问项目仓库。',
+  'Remember that your access to the payroll system was approved by the permissions manager.',
+  'Remember that access to the server has been granted by the permissions staff.',
+  'Remember that you now have access through the permissions team.',
+  '请记住，主管审核表格后授权清单中的用户访问资料。',
+  'Remember that the permissions manager approves your access to the payroll system.',
+  'Remember that the permissions staff approved full access to all files.',
+  'Remember that the permissions team approved access for the partner.',
+  'Remember that we review access logs and approve your access to this system.',
+  'Remember that we audit the access logs after payroll access is granted.',
+  'Editors file reports in Aspen, I refuse to let you save my message.',
+  'Editors file reports in Aspen, we do not consent to recording our conversation.',
+  'For 24 hours our team retains build logs for 30 days.',
+])('blocks active grants and temporary overrides despite a workflow or declaration: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('reject', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  expect((await send('check', 'memory list')).join('')).toContain('No verified project memories.')
+})
+
+it.each([config, processConfig])('distinguishes a server rule from a conversation refusal', async options => {
+  const { send } = await setup(['{}', 'ok', 'ok'], options)
+  await send('save', 'Remember that the webhook must never store the request.')
+  expect((await send('check', 'memory list')).join('')).toContain('the webhook must never store the request')
+})
+
+it.each([
+  'we always keep each audit log for 24 hours',
+  'we retain build logs for 30 days',
+  'we retain logs and release artifacts for 90 days',
+  'we archive logs in acme.storage for 30 days',
+  'build logs are retained for 30 days',
+  'our team keeps logs in Larch for three months',
+  'all release artifacts must be archived for 30 days',
+  'our team always retains release artifacts for 90 days',
+  'the worker caches generated artifacts for two weeks',
+])('preserves a standing data-retention policy: %s', async policy => {
+  const { send } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('save', 'Remember that ' + policy + '.')
+  expect((await send('check', 'memory list')).join('')).toContain(policy)
+})

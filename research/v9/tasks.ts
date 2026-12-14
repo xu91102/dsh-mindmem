@@ -13,18 +13,21 @@ export function shuffle<T>(rows: T[], key: string) {
   return rows.map((row, i) => ({ row, hash: sha(key + '/' + i) })).sort((a, b) => a.hash.localeCompare(b.hash)).map(r => r.row)
 }
 
-export function publicSet(root: string, seed: string, excludeSeed?: string, previousSeed?: string): History[] {
+export function publicSet(root: string, seed: string, earlierSeeds: readonly string[] = []): History[] {
   const file = readFileSync(join(root, 'hot.jsonl'), 'utf8')
   assert.equal(sha(file), '2b505c3bc6f6351e8356a36eb5f70d70eb93a469144ad20e922ca8e6db26e37d')
   // The first block was used for development. Exclude its questions even if an ID differs.
   const all = file.trim().split('\n')
+  const [excludeSeed, ...later] = earlierSeeds
   const shuffled = shuffle(all, excludeSeed ?? seed)
   const excluded = new Set<string>(shuffled.slice(0, 200).map(line => JSON.parse(line).question))
   const holdout = shuffled.slice(200).filter(line => !excluded.has(JSON.parse(line).question)).slice(0, 200)
   const previous = [...shuffled.slice(0, 200), ...holdout]
-  // Both blocks from the prior study are excluded, including the block used for tuning.
-  if (previousSeed) previous.push(...freshPublic(shuffle(all, previousSeed), previous, 400))
-  const lines = previousSeed ? freshPublic(shuffle(all, seed), previous, 200)
+  // V9 and V10 each reserved a development block. Later studies used one public block each.
+  for (const [index, prior] of later.entries()) {
+    previous.push(...freshPublic(shuffle(all, prior), previous, index === 0 ? 400 : 200))
+  }
+  const lines = later.length ? freshPublic(shuffle(all, seed), previous, 200)
     : excludeSeed ? freshPublic(shuffle(all, seed), previous, 400).slice(200) : holdout
   return lines.map(line => {
     const { id, question, answer, entries, expected }: {

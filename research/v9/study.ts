@@ -1,20 +1,28 @@
 /** Choose a frozen panel, local ranking policy and shared reader together. */
 import assert from 'node:assert/strict'
-import { focusedRead, structuredRead } from '../../src/structured.ts'
+import { efficientRead, focusedRead, structuredRead } from '../../src/structured.ts'
 import { freshOrder } from '../v10/panel.ts'
 import { conciseReader } from '../v10/reader.ts'
 import { compactReader } from '../v11/reader.ts'
+import { preciseReader } from '../v12/reader.ts'
 import { reader } from './input.ts'
 import { order } from './tasks.ts'
 
-export type Study = 'v9' | 'v10' | 'v11'
+const protocols = {
+  v9: { reader, local: undefined },
+  v10: { reader: conciseReader, local: structuredRead },
+  v11: { reader: compactReader, local: focusedRead },
+  v12: { reader: preciseReader, local: efficientRead },
+}
 
-export function protocol(root: string, study: string) {
-  assert(study === 'v9' || study === 'v10' || study === 'v11')
+export type Study = keyof typeof protocols
+
+export function protocol(root: string, version: string) {
+  assert(Object.hasOwn(protocols, version))
+  const study = version as Study
   return {
-    study: study as Study,
+    study,
     histories: study === 'v9' ? order(root) : freshOrder(root, study),
-    reader: study === 'v11' ? compactReader : study === 'v10' ? conciseReader : reader,
-    local: study === 'v11' ? focusedRead : study === 'v10' ? structuredRead : undefined,
+    ...protocols[study],
   }
 }

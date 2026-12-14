@@ -6,7 +6,7 @@
 
 MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的独立记忆插件。它能把用户说过的规则带到同一目录的新会话里。每条记忆都能回查原话，规则改了可以覆盖，过期了可以忘掉。
 
-[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [开发与验收](docs/development.zh-CN.md) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [结果与复现](research/v11/README.md) · [MIT 许可](LICENSE)
+[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [开发与验收](docs/development.zh-CN.md) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [结果与复现](research/v12/README.md) · [MIT 许可](LICENSE)
 
 | 客户端 | 召回方式 | 安装 |
 |---|---|---|
@@ -16,6 +16,8 @@ MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 | Cursor | 会话开始时加载近期记录，早期记录可手动搜索。 | [安装本地插件](plugins/mindmem/README.zh-CN.md) |
 
 新增的三个客户端共用排序代码，各用独立的本地数据库，不读取 DSH 会话。下文的示例、评测和配置针对 DSH 及其研究工具。
+
+**V12 新题盲测**　500 题中 MindMem 答对 463 题，Mem0 OSS 3.3.1 答对 419 题。MindMem 筛选加回答平均 268.45 Token，比 Mem0 少 51.33%。公开题答对 181/200，中文时间题答对 63/75，回答 p95 为 3,388 毫秒。[查看分项、自动提取和复现步骤](research/v12/README.md)。
 
 **V11 新题盲测**　500 道题上，MindMem 答对 459 题，Mem0 OSS 3.3.1 答对 418 题。MindMem 筛选加回答平均少用 43.13% Token。公开题多答对 8 题，差异仍不确定，总体回答 p95 慢 610 毫秒。[查看公开题召回、自动提取和复现步骤](research/v11/README.md)。
 
@@ -190,9 +192,9 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | `compactSemantic` | 默认关闭。设为 `true` 需同时配置 `semanticPort`。每条不同原话只嵌入一次，利用同会话相邻记录的相关度。优先保留相关性最强的前四分之一，再对较长的原话适当降权。返回的原话始终完整，长证据可能被排到候选之外。见[盲测与取舍](research/v5/README.zh-CN.md)。 |
 | `localEvidence` | 可选。须设置 `semanticPort`，不能同时开启 `compactSemantic`、`evidenceCandidates` 或 `rerankPort`。无近期上下文、无写入意图、仅含可核验项目原话且以问号结尾时，本地选取原话给回答模型。可按稀有字母数字编号关联最多三层记录，最多占候选名额的一半。可能多带无关原文。嵌入失败或超出输入上限时回到常规选择流程。 |
 | `adaptiveEvidence` | 可选，默认关闭。须开启 `localEvidence`。根据“名称：原文”关联记录，按问题选取最多 6 条普通记录、10 条时间相关记录或 18 条带名称或变更线索的记录。名称也可从排名靠前的原文推断。仍受候选和上下文上限约束。相同名称可能误关联，缩小候选可能漏掉证据。 |
-| `structuredEvidence` | 可选，默认关闭。须开启 `adaptiveEvidence`。在不超过 256 条的已核验原文中，先按标题间的双向引用或重复的英文专名筛选，未命中时沿用向量检索。标题模式参考第二个高分主题设定筛选门槛，最多取 19 条，仍受候选和上下文上限约束。重名或词义相近可能误选、漏选。 |
+| `structuredEvidence` | 可选，默认关闭。须开启 `adaptiveEvidence`。在不超过 256 条的已核验原文中，先按标题间的双向引用或重复的英文专名筛选，未命中时沿用向量检索。标题模式降低重复匹配和较长原文的权重，最多取 19 条。时间问题可按原文日期补充相对天数。每条原文均有唯一明确日期且预算足够时，按日期先后展示。重名或词义相近可能误选、漏选。 |
 | `teamStatements` | 可选。须同时开启 `projectStatements`。允许模型从中英文团队实践、部门分工、岗位职责、多步工作流程和常规要求中提取项目事实，附加识别部分短期例外。可能把更多消息发给模型并写入会话日志，仍可能误记。无长期意图标记时不能覆盖同名记录。 |
-| `workflowStatements` | 可选，默认关闭。须开启 `teamStatements`。允许模型判断没有团队代词的岗位流程、条件触发的常规操作是否值得长期记录。支持 CI/CD 等技术术语，并区分日常审批手续与授予权限。更多原文可能进入模型请求和日志，可能误记。无长期意图标记时不能覆盖同名记录。 |
+| `workflowStatements` | 可选，默认关闭。须开启 `teamStatements`。允许模型判断没有团队代词的岗位流程、条件触发的常规操作是否值得长期记录。支持 CI/CD 等技术术语和例行演示，区分授权资料复核与授予权限。更多原文可能进入模型请求和日志，可能误记。无长期意图标记时不能覆盖同名记录。 |
 | `evidenceCandidates` | 可选。只读轮次多调用一次当前模型，在同一时间预算内对已核验原话排序。需开启 `compactSemantic`，数值须大于 `maxCandidates`，与 `rerankPort` 互斥。V6 研究用 112 选 20。实际数量受可见记录和字节上限约束。更多原话会发给模型并写入会话日志。 |
 | `projectStatements` | 可选。设为 `true` 可从部分中英文第一人称项目陈述中学习长期事实。无长期意图词的新增路径不能覆盖同名记录。首轮无可用记忆或上下文时，改用短提取提示。保存仍须原话核验且本轮成功。 |
 | `directReadLimit` | 随包补丁对最多 6 条已核实的项目原话启用本地筛选。省略此项时，符合条件的读取交给模型筛选。 |

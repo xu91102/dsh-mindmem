@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [返回项目首页](../README.zh-CN.md) · [题集划分](locomo-split.ts) · [计算脚本](scorecard.ts) · [Mem0 的公开记录](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
 
+[V12 新题盲测与复现](v12/README.md)报告 200 道公开题、300 道中英文时间和变更题的分项结果，并对 300 条新消息区分模型调用前后漏记。
+
 [V11 新题盲测与复现](v11/README.md)比较按标题筛选的证据、多跳回答和 300 条新工作流消息。
 
 [V10 新题盲测与复现](v10/README.md)涵盖 500 道题、300 条自动提取消息、检索及回答耗时。请将 `RUN` 设为仓库外尚未创建的目录。

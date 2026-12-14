@@ -29,30 +29,40 @@ async function call(i: number, key: string, stage: 'answer' | 'judge', messages:
   return checked(path, stage, messages).content
 }
 
-let next = 0
-let stopped = false
 const tasks = histories.flatMap((h, i) => h.questions.map((task, j) => ({ h, i, j, task })))
-async function run() {
-  while (!stopped && next < tasks.length) {
-    const n = next++
-    const { h, i, j, task } = tasks[n]!
-    const start = Date.now()
-    while (!existsSync(join(root, 'ranks', i + '.json'))) {
-      if (stopped) return
-      assert(Date.now() - start < 600000, 'Rank not available. Resume after ranking.')
-      await delay(500)
-    }
-    const ranks = loadRank(root, i, h, study)
-    for (const engine of n % 2 ? arms.toReversed() : arms) {
-      const key = [i, j, engine].join('-')
-      const answer = await call(i, key, 'answer', reader(h, task, ranks[engine].ranks[j]!.selected))
-      const grade = await call(i, key, 'judge', assessmentInput(task, answer))
-      verdict.parse(JSON.parse(grade))
+async function phase(stage: 'answer' | 'judge' | 'both', count: number) {
+  let next = 0
+  let stopped = false
+  async function run() {
+    while (!stopped && next < tasks.length) {
+      const n = next++
+      const { h, i, j, task } = tasks[n]!
+      const start = Date.now()
+      while (!existsSync(join(root, 'ranks', i + '.json'))) {
+        if (stopped) return
+        assert(Date.now() - start < 600000, 'Rank not available. Resume after ranking.')
+        await delay(500)
+      }
+      const ranks = loadRank(root, i, h, study)
+      for (const engine of n % 2 ? arms.toReversed() : arms) {
+        const key = [i, j, engine].join('-')
+        if (stage === 'judge') assert(existsSync(join(out, key + '-answer.json')))
+        const answer = await call(i, key, 'answer', reader(h, task, ranks[engine].ranks[j]!.selected))
+        if (stage === 'answer') continue
+        const grade = await call(i, key, 'judge', assessmentInput(task, answer))
+        verdict.parse(JSON.parse(grade))
+      }
     }
   }
-}
-try {
-  const jobs = Array.from({ length: Number(workers) }, () => run().catch(error => { stopped = true; throw error }))
+  const jobs = Array.from({ length: count }, () => run().catch(error => { stopped = true; throw error }))
   const results = await Promise.allSettled(jobs)
   for (const r of results) if (r.status === 'rejected') throw r.reason
+}
+
+try {
+  if (study === 'v12') {
+    // Isolate answer latency from grading traffic. A restart reuses only verified responses.
+    await phase('answer', Number(workers))
+    await phase('judge', 5)
+  } else await phase('both', Number(workers))
 } finally { for (const gateway of gates.values()) gateway.close() }

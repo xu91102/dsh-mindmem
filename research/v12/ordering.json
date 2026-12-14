@@ -1,0 +1,56 @@
+{
+  "model": "workbuddy/deepseek-v4.1-flash",
+  "seed": "2216bb502aa27a7eac7feee88f20d124",
+  "zh": {
+    "questions": 50,
+    "grouped": {
+      "correct": 33,
+      "exact": 18,
+      "meanDS": 223.78,
+      "judgeDS": 102.76
+    },
+    "chronological": {
+      "correct": 43,
+      "exact": 43,
+      "meanDS": 204.8,
+      "judgeDS": 96.42
+    },
+    "onlyGrouped": 1,
+    "onlyChronological": 11
+  },
+  "en": {
+    "questions": 50,
+    "grouped": {
+      "correct": 49,
+      "exact": 48,
+      "meanDS": 242.1,
+      "judgeDS": 95.3
+    },
+    "chronological": {
+      "correct": 50,
+      "exact": 50,
+      "meanDS": 196.38,
+      "judgeDS": 94.94
+    },
+    "onlyGrouped": 0,
+    "onlyChronological": 1
+  },
+  "combined": {
+    "questions": 100,
+    "grouped": {
+      "correct": 82,
+      "exact": 66,
+      "meanDS": 232.94,
+      "judgeDS": 99.03
+    },
+    "chronological": {
+      "correct": 93,
+      "exact": 93,
+      "meanDS": 200.59,
+      "judgeDS": 95.68
+    },
+    "onlyGrouped": 1,
+    "onlyChronological": 12
+  },
+  "incompleteAttempts": 0
+}

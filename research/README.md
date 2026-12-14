@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Question split](locomo-split.ts) · [Mem0 results](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
 
+[V12 results and reproduction](v12/README.md) separate 200 public questions from 300 bilingual time and revision questions and report missed writes before and after model calls on 300 fresh messages.
+
 [V11 results and reproduction](v11/README.md) cover 500 new questions and automatic extraction on 300 fresh workflow messages.
 
 [V10 results and reproduction](v10/README.md) cover 500 new questions, 300 extraction messages and search and answer latency. Use a new, absent directory outside the checkout for `RUN`.

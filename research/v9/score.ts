@@ -1,4 +1,4 @@
-/** Offline V9–V11 reports. Missing inputs, mixed runs and unmatched ledger entries fail the run. */
+/** Offline V9–V12 reports. Missing inputs, mixed runs and unmatched ledger entries fail the run. */
 import assert from 'node:assert/strict'
 import { protocol } from './study.ts'
 import { readFileSync } from 'node:fs'
@@ -60,7 +60,7 @@ function measure() {
           structured, queryMs, indexMs: j ? 0 : ranks[arm].indexMs,
         }
       }
-      return { i, group: question.group, mindmem: get('mindmem'), mem0: get('mem0') }
+      return { i, group: question.group, chinese: /\p{Script=Han}/u.test(question.question), mindmem: get('mindmem'), mem0: get('mem0') }
     })
   })
   assert.equal(results.length, 500)
@@ -97,9 +97,19 @@ function measure() {
       onlyMem0: questions.filter(r => r.mem0.correct && !r.mindmem.correct).length,
     }
   }
+  function timeAnswers(chinese: boolean) {
+    const rows = results.filter(row => row.group === 'time' && row.chinese === chinese)
+    assert.equal(rows.length, 75)
+    return {
+      questions: rows.length,
+      mindmem: rows.filter(row => row.mindmem.correct).length,
+      mem0: rows.filter(row => row.mem0.correct).length,
+    }
+  }
   const index = (arm: Arm) => round(sum(results.map(row => row[arm].indexMs)))
   return {
     public: section('public'), temporal: section('time'), updates: section('updates'), combined: section(),
+    ...(study === 'v12' ? { temporalCorrect: { zh: timeAnswers(true), en: timeAnswers(false) } } : {}),
     coldIndexMs: { histories: histories.length, turns: sum(histories.map(h => h.entries.length)),
       mindmem: index('mindmem'), mem0: index('mem0'), reductionPct: round((1 - index('mindmem') / index('mem0')) * 100) },
     incompleteAttempts,
@@ -124,7 +134,7 @@ const scale = () => [10000, 100000, 1000000].map(size => {
 })
 
 console.log(JSON.stringify({
-  model, mem0: '3.3.1', seed, extractionSeed, ...measure(), automatic: extraction(auto),
+  model, mem0: '3.3.1', seed, extractionSeed, ...measure(), automatic: extraction(auto, study === 'v12'),
   ...(study === 'v9' ? {
     year: { mindmem: year.parse(json(join(root, 'year-mindmem.json'))), mem0: year.parse(json(join(root, 'year-mem0.json'))) },
     scale: scale(),

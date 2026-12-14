@@ -304,3 +304,14 @@ it('keeps every distinct reference from a single handoff, including a later titl
   const hits = focusedRead(rows, 'Where can Kestrel send a parcel?', 3)
   expect(new Set(hits)).toEqual(new Set(rows.slice(0, 3)))
 })
+
+it('keeps the dispatch and destination originals without reading a long list of same-title updates', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const { focusedRead } = await import('../src/structured.ts')
+  const rows = ['Mallow: dispatch moved to Crane Point.', 'Crane Point: arrivals use gate 4, by the west pier.',
+    ...Array.from({ length: 20 }, (_, i) => 'Mallow: ' + 'packaging guidelines '.repeat(30) + i)].map(quote => ({ quote, session: 'team' }))
+  const task = 'Which gate does Mallow dispatch use?'
+  expect(focusedRead(rows, task, 20)).toEqual(rows.slice(0, 3))
+  const selected = await localEvidencePool(48626, rows, task, 20, 16384, AbortSignal.timeout(1000), true, true)
+  expect(selected).toEqual(rows.slice(0, 2))
+})
