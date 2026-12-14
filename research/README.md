@@ -43,7 +43,7 @@ node research/multihop.ts /path/to/locomo10.json eval
 | Open-domain (59) | 13 | 17 | 18 | 6 | 1 |
 | Single-hop (626) | 426 | 471 | 519 | 103 | 10 |
 
-The last two columns compare linked and old results question by question. Multi-hop recall was 28.87%, 43.95% and 47.84% respectively. Links contributed 3.89 percentage points over direct matching. See the [full retrieval results](../README.md#benchmarks) for token and timing data.
+The last two columns compare linked and old results question by question. Multi-hop recall was 28.87%, 43.95% and 47.84% respectively. Links contributed 3.89 percentage points over direct matching. See the [full retrieval results](early-results.md#benchmarks) for token and timing data.
 
 ## Earlier question-answering experiment
 
@@ -88,7 +88,7 @@ On 19 labeled multi-hop questions, `bounded` recalled 82.28% versus 74.21% for d
 3. Measure writes, consolidation, retrieval, selection and generation separately. Compare accuracy, cost and end-to-end p50 and p95 at matching budgets. Test whether routing can match direct reading at equal or lower input cost.
 4. Test real coding tasks for appropriate recall, inappropriate application, stale rules, abstention and faithfulness. Include corrections, forgetting, missing sessions and same-key rules in other projects. Require zero cross-project injections and zero reuse of forgotten entries in those tests.
 
-[Full benchmark availability](../README.md#benchmarks) is reported separately. [BEAM](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b#beam) uses mean scores, which differ from pass rates.
+[Full benchmark availability](early-results.md#benchmarks) is reported separately. [BEAM](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b#beam) uses mean scores, which differ from pass rates.
 
 ## Why some research scripts use Python
 
