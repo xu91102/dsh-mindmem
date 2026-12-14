@@ -124,4 +124,4 @@ Use a private DSH home and one writing host at a time. The plugin screens common
 
 The public QA scripts run separately from the desktop plugin. The repository includes split definitions, reproduction scripts and aggregate results. Per-question logs stay local. User sessions, weights and credentials stay outside the repository.
 
-The test adapter in `tests/fixtures/mock-adapter.ts` comes from [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/core/agent-loop/tests/mock-adapter.ts) under the [MIT license](../LICENSE).
+The test adapter in `tests/fixtures/mock-adapter.ts` comes from [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/core/agent-loop/tests/mock-adapter.ts) under the [MIT license](../LICENSES/DeepSeek-MIT.txt).

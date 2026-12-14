@@ -124,4 +124,4 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 公开问答脚本与桌面插件分开，仓库提供题集划分、复现脚本和实测汇总，逐题记录只留在本地。用户会话、模型权重和运行凭据不在仓库内。
 
-测试适配器 `tests/fixtures/mock-adapter.ts` 取自 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/core/agent-loop/tests/mock-adapter.ts)，保留其 [MIT 许可](../LICENSE)。
+测试适配器 `tests/fixtures/mock-adapter.ts` 取自 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/core/agent-loop/tests/mock-adapter.ts)，保留其 [MIT 许可](../LICENSES/DeepSeek-MIT.txt)。

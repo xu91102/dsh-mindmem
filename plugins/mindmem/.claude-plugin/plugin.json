@@ -6,9 +6,10 @@
     "name": "MindMem"
   },
   "repository": "https://github.com/xu91102/dsh-mindmem",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": [
     "memory",
     "development"
-  ]
+  ],
+  "icon": "./assets/icon.png"
 }

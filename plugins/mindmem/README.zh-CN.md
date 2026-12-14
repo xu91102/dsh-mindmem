@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="assets/icon.png" width="160" height="160" alt="MindMem 记忆关联龙娘">
+</p>
+
 # MindMem 编程助手插件
 
 Claude Code 和 Codex 的提交钩子支持中英文任务提示和本次停用记忆。Cursor 在会话开始时加载最近记录，不能按后续问题过滤这批内容。见[各客户端的独立结果](../../research/v3/README.zh-CN.md)。
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** · [Apache 2.0](LICENSE)
 
 在一个会话里保存项目约定，新会话可以继续用。此目录包含完整的 Claude Code、Codex 和 Cursor 插件。三个客户端各自读取清单，共用 TypeScript 排序代码，各自保存本地记录。需要客户端能在 PATH 找到 Node.js 22.19 及以上的 22.x 或 24 及以上版本，使用内置 TypeScript 和 SQLite。无需安装 npm 依赖、Python、向量模型或 API Key。
 
