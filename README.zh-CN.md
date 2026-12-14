@@ -1,10 +1,14 @@
+<p align="center">
+  <img src="plugins/mindmem/assets/icon.png" width="160" height="160" alt="MindMem 记忆关联龙娘">
+</p>
+
 # MindMem
 
 [English](README.md) · **简体中文**
 
 **给 AI 编程助手的本地项目记忆插件。** 把测试命令、发布流程和踩过的坑留在项目里。下次打开新会话，助手可以找到相关约定，你也能查看原话、纠正旧规则，或让它忘掉某条记忆。
 
-[快速开始](#quick-start) · [支持的客户端](#clients) · [与 Mem0 实测对比](#comparison) · [论文与实现](#paper) · [MIT 许可](LICENSE)
+[快速开始](#quick-start) · [支持的客户端](#clients) · [与 Mem0 实测对比](#comparison) · [论文与实现](#paper) · [Apache 2.0](LICENSE)
 
 ## 换个会话，接着做同一个项目
 
@@ -100,3 +104,7 @@ Zhicheng Jia 等人在 2026 年的预印本 [*We Are What We Remember: Mental-St
 这是面向编程助手的独立实现，使用 DSH 当前配置的模型，未使用论文作者的训练权重。V12 是本项目独立进行的评测，未复现论文的 MemReal-Bench 成绩。
 
 [DSH 实现细节](docs/dsh.zh-CN.md#understand-the-implementation) · [开发与验收](docs/development.zh-CN.md) · [早期实验](research/early-results.zh-CN.md)
+
+## 许可
+
+MindMem 采用 [Apache License 2.0](LICENSE)。第三方组件保留各自的许可，DeepSeek Harness 测试适配器沿用 [MIT 许可](LICENSES/DeepSeek-MIT.txt)。此前按 MIT 发布的版本仍可按原许可使用。

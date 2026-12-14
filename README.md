@@ -1,10 +1,14 @@
+<p align="center">
+  <img src="plugins/mindmem/assets/icon.png" width="160" height="160" alt="MindMem dragon linking memories">
+</p>
+
 # MindMem
 
 **English** · [简体中文](README.zh-CN.md)
 
 **Local-first project memory for AI coding assistants.** Save a test command, a release procedure or a lesson from an incident. When you start a new session, your assistant can find the relevant rule. You can inspect the original wording, correct it or forget it.
 
-[Quick start](#quick-start) · [Supported clients](#clients) · [Comparison with Mem0](#comparison) · [Paper and implementation](#paper) · [MIT license](LICENSE)
+[Quick start](#quick-start) · [Supported clients](#clients) · [Comparison with Mem0](#comparison) · [Paper and implementation](#paper) · [Apache 2.0](LICENSE)
 
 ## Pick up a project in a fresh session
 
@@ -100,3 +104,7 @@ In the 2026 preprint [*We Are What We Remember: Mental-State-Driven Memory for L
 This independent implementation uses your configured DSH model. It includes no trained weights from the authors. V12 is our own evaluation and does not reproduce the paper's MemReal-Bench results.
 
 [DSH internals](docs/dsh.md#understand-the-implementation) · [Development and testing](docs/development.md) · [Earlier experiments](research/early-results.md)
+
+## License
+
+MindMem is available under the [Apache License 2.0](LICENSE). Third-party components retain their original licenses. The DeepSeek Harness test adapter retains its [MIT license](LICENSES/DeepSeek-MIT.txt). Earlier copies released under MIT remain available under those terms.

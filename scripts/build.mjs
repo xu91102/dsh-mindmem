@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const outdir = join(root, 'dist')
 await mkdir(outdir, { recursive: true })
+await copyFile(join(root, 'plugins/mindmem/assets/icon.png'), join(outdir, 'icon.png'))
+await copyFile(join(root, 'LICENSE'), join(outdir, 'LICENSE'))
+await copyFile(join(root, 'LICENSES/DeepSeek-MIT.txt'), join(outdir, 'DeepSeek-MIT.txt'))
 await bundle({ mindmem: 'src/index.ts', sqlite: '@deepseek-ai/dsh-storage-sqlite' }, outdir)
 const runtime = dirname(fileURLToPath(import.meta.resolve('onnxruntime-web')))
 for (const file of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {

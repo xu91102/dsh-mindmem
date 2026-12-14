@@ -1,6 +1,7 @@
 {
   "name": "mindmem-mem0-benchmark",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
     "compromise": "14.21.0",

@@ -22,9 +22,15 @@ it('publishes one self-contained package in each supported marketplace', () => {
     expect(plugins).toEqual([expect.objectContaining({ name: 'mindmem', source })])
     if (dir === '.cursor-plugin') expect(plugins).not.toHaveProperty('0.version')
   }
+  expect(json(join(root, 'package.json')).license).toBe('Apache-2.0')
+  expect(readFileSync(join(root, 'LICENSE'), 'utf8')).toBe(readFileSync('LICENSE', 'utf8'))
   for (const host of clients) {
     const manifest = json(join(root, '.' + host + '-plugin', 'plugin.json'))
-    expect(manifest).toMatchObject({ name: 'mindmem', version: '0.1.0' })
+    expect(manifest).toMatchObject({ name: 'mindmem', version: '0.1.0', license: 'Apache-2.0' })
+    const icon = './assets/icon.png'
+    if (host === 'codex') expect(manifest.interface).toMatchObject({ logo: icon, composerIcon: icon })
+    else expect(manifest[host === 'claude' ? 'icon' : 'logo']).toBe(icon)
+    expect(existsSync(join(root, icon))).toBe(true)
     expect(existsSync(join(root, String(manifest.skills ?? 'skills'), 'mindmem/SKILL.md'))).toBe(true)
     expect(json(join(root, String(manifest.hooks ?? 'hooks/hooks.json'))).hooks).toBeTruthy()
   }
