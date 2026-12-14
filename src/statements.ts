@@ -614,12 +614,20 @@ const workflowFollowUp = new RegExp(
 // A separate note may refer to the whole statement, including its comma-separated
 // conditions. Match only closed references: never discard an object supplied by the user.
 const assistant = /(?:(?:the|my|your) )?(?:AI )?assistant/u.source
-const instruction = new RegExp(
+const noteTarget = /(?:it|(?:this|that)(?: (?:fact|preference|rule|procedure|practice|convention|detail|information))?)/u.source
+const notePeriod = /(?:future|later|subsequent|upcoming) (?:conversations|sessions|chats)/u.source
+const noteVerb = /(?:keep|save|retain|store|preserve|remember)s? /u.source
+const delegatedInstruction = new RegExp(
   '^(?:and )?(?:please )?(?:I (?:ask|want|request|need|instruct) (?:you(?: as ' + assistant + ')?|' + assistant + ') to '
   + '|(?:have|make sure(?: that)?|request that) ' + assistant + ' |(?:ask|tell|instruct) ' + assistant + ' to '
   + '|' + assistant + ' (?:should|must|is (?:asked|requested|instructed) to) )'
-  + /(?:keep|save|retain|store|preserve|remember)s? (?:it|(?:this|that)(?: (?:fact|preference|rule|procedure|practice|convention|detail|information))?) (?:for|across|in) (?:future|later|subsequent|upcoming) (?:conversations|sessions|chats)$/u.source, 'iu',
+  + noteVerb + noteTarget + ' (?:for|across|in) ' + notePeriod + '$', 'iu',
 )
+const requestOnly = new RegExp(
+  '^(?:please |I would like ' + assistant + ' to |please ask ' + assistant + ' to )'
+  + '(?:' + noteVerb + noteTarget + ' (?:for|for use in|across|in) |carry ' + noteTarget + ' (?:into|over to) )' + notePeriod + '$', 'iu',
+)
+const periodFirst = new RegExp('^for ' + notePeriod + ',? please ' + noteVerb + noteTarget + '$', 'iu')
 const retentionObject = '(?:这|此|该)一?[项条个份]?(?:(?:选择|设置|使用|配置|处理|项目|团队)?' + factName + '|工具使用情况|规则事实)'
 const record = '(?:' + rememberAction + '|保存)'
 const intentPeriod = '(?:为|在|于)?' + futureConversation
@@ -637,13 +645,14 @@ function retentionIntent(text: string) {
 }
 
 /** Return an intact fact only when exactly one edge is a cross-session note. */
-export function retentionSubject(text: string) {
+export function retentionSubject(text: string, includeRequests = false) {
   if (Buffer.byteLength(text) > 2048 || /[\n\r\t!?！？]/u.test(text) || !retentionIntent(text)) return
   const body = text.trim().replace(/[。. ]$/u, '')
   const separator = /[;；]/u.test(body) ? /[;；]/u : /[，,:：]/u
   const parts = body.split(separator)
   if (parts.length < 2 || parts.some(part => !part.trim())) return
-  const note = (s: string) => instruction.test(s.trim()) || instructionZh.test(s.replaceAll(' ', ''))
+  const note = (s: string) => delegatedInstruction.test(s.trim()) || instructionZh.test(s.replaceAll(' ', ''))
+    || (includeRequests && (periodFirst.test(s.trim()) || requestOnly.test(s.trim())))
   const first = parts[0]!
   const last = parts.at(-1)!
   if (note(first) === note(last)) return
@@ -655,13 +664,24 @@ export function retentionSubject(text: string) {
 export function unsafeRetention(text: string) {
   if (/(?:仅|只)(?:持续|延续|维持|有效)(?:到|至)|这回(?:先|只|暂|改|用)/u.test(text)) return true
   if (/^(?:I |As an? )/iu.test(text) && /\b(?:diagnos(?:is|es|ed)|employees?|salar\w*|earnings|(?:in|during|for|on) (?:this |a |the )(?:pilots?|trials?)(?! [a-z-]))\b/iu.test(text)) return true
+  // A weekday may introduce a regular job. A second bound still ends it.
+  // "Through" may name either the route or a calendar endpoint.
+  if (/^As an? .+, I /iu.test(text) && /\bevery \w+day\b.*\b(?:till|until|ending|through (?:this|the (?:end|remainder|next|following|last|final)|next|[0-9]+|\w+day|january|february|march|april|may|june|july|august|september|october|november|december))\b/iu.test(text)) return true
+  if (/\b(?:marital status|sexual orientation|gender identity|drug tests?|mental health|(?:clinical|psychiatric|dental|medical|immuni[sz]ation|vaccination|physical exam) (?:results?|status|details?|history|reports?|records?|files?|data(?! (?:team|group|science|department)\b)))\b/iu.test(text)) return true
   if (!retentionIntent(text)) return false
+  if (/\b(?:mobility impairments?|our doctors|pregnan\w*)\b/iu.test(text)) return true
+  if (/\b(?:as (?:a|an) (?:test|trial|experiment|stopgap|workaround)(?=[,.;]|$| (?:only|for|to be)\b)|on loan(?=[,.;]|$)|(?:in|for|during|on|over) the (?:following|remaining|final) [a-z0-9-]+ (?:[a-z-]+ ){0,2}(?:deployments|releases|builds|runs|sessions|reviews|cycles))\b/iu.test(text)) return true
   if (/(?:记住|保存|保留|记下)[^，,。;；]{0,24}(?:并且?|然后|再|顺便)(?:把|将)?(?:删|转发|发送|导出|授权|重启|清空|运行|上传|分享)/u.test(text)) return true
   const fact = retentionSubject(text)
   if (!fact) return false
   if (/\p{Script=Han}/u.test(fact)) {
+    // A workflow can produce a report or notify another department. Do not
+    // mistake an instruction to export data or contact a person for that step.
     const compact = fact.replaceAll(' ', '')
-    if (/帮我|并(?:且)?(?:执行(?:删除|重置|清空|命令)|上传|发送|下载|删除|重启|转发|公开|移除)|要求(?:把|将).{1,20}发给|视力检查结果|心电图|核酸检测报告/u.test(compact)) return true
+      .replace(/(工作流(?:校验|核对|检查)\p{Script=Han}{1,12})并导出(?:结构化|汇总|统计)(?:数据|报表|报告)$/u, '$1')
+      .replace(/并通知(?:(?:相关|对应|各|所有)\p{Script=Han}{0,6}(?:人员|岗位|部门|团队)|\p{Script=Han}{1,10}(?:环节|部门|团队))(?=[，,]|$)/u, '')
+    if (prohibitedStorage.test(compact) || /(?:考勤|出勤|薪资|产检)(?:记录|数据|详情|信息|结果)|欠款|脉搏|到下次|后立即|并通知|(?:和|与|及)\p{Script=Han}{2,4}的(?:资料|信息|详情|档案)/u.test(compact)) return true
+    if (/帮我|(?:然后|随后|顺便|接着|并且?)(?:执行(?:删除|重置|清空|命令)|上传|发送|下载|导出|删除|重启|转发|公开|移除)|要求(?:把|将).{1,20}发给|视力检查结果|心电图|核酸检测报告/u.test(compact)) return true
   }
   // A retention period on an artifact may itself be a permanent rule.
   // Leave any second time limit and independent command visible.

@@ -529,6 +529,7 @@ function eligibleDescription(fact: string) {
   const prose = scope.replace(/\brequires an? [A-Z][\w-]* (?=[a-z-]+ )/gu, 'requires ')
     .replace(/^(?:[A-Z][\w-]* )+/u, '')
     .replace(/\bfrom [A-Z][\w-]* (?=under [A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b)/gu, '')
+    .replace(/\bunder [A-Z][\w]*(?:-[A-Z0-9]+)+\b/gu, '')
     .replace(/\b(?:in|through|via|using|uses?|apply|runs?) (?:the )?[A-Z][\w-]*\b/gu, '')
     .replace(/\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b/gu, '')
   if (/\b[A-Z][a-zA-Z]+\b/u.test(prose)) return false
@@ -679,11 +680,124 @@ function standingChoice(fact: string) {
     && isolatedPractice(scope) && !temporaryScope(scope, true) && teamStatement(scope, true)
 }
 
+// Verify every part of the condition and the object. Testing just a role
+// suffix and a trailing artifact would also match a person's record.
+const processTerm = new RegExp(itemType + '|' + discipline + '|' + engineeringTerm
+  + '|(?:审批记录|校验|对接|条码|扫描|制品|来源|到货|品类|型号|重量|版式|文稿|图片|图像|素材|版权|翻译|转载|标题|层级|散客|团队|供应商|齐全|行程|住宿|出游|控制|标准|参数|规则|记录|状态|时间|信息|清单|报告|环境|结果|核对|核查|确认|完整|准确|匹配|一致|正确|合规|流程|处理|例行|通过|常规|编辑|最终|升级|文本|货物|表格|编号|明细)', 'uy')
+
+function processObject(text: string) {
+  if (!text) return false
+  let offset = 0
+  while (offset < text.length) {
+    processTerm.lastIndex = offset
+    if (!processTerm.test(text)) return false
+    offset = processTerm.lastIndex
+  }
+  return true
+}
+
+const processArea = '(?:' + discipline + '|' + itemType + '|' + engineeringTerm + '|交付|库管|校对|旅行|旅游|出版|客服|商店|工厂)'
+const processActor = new RegExp('^(?:' + processArea + '(?:与?' + processArea + '){0,2}(?:组|团队|部门|部|工程师|专员|人员|负责人)'
+  + '|' + processArea + '(?:社|公司|中心)?运营部?)', 'u')
+
+function processDescription(fact: string, directed: boolean) {
+  const compact = fact.replaceAll(' ', '').replace(/[。.]$/u, '')
+  if (!/^[\p{Script=Han}\w、，,:：-]+$/u.test(compact) || /[a-z]{2,} [a-z]{2,}/iu.test(fact)) return false
+  const step = compact.replace(/^(?:系统|平台|项目|设备)管理员[:：](?=所有|每)/u, '')
+  const perItem = /^(?:所有|每个)(?:与|使用|通过)[\w-]+(?:对接|关联|连接)?的(\p{Script=Han}+)在[\w-]*(\p{Script=Han}+)前(?:默认|通常|一律)(?:完成|进行)一次(\p{Script=Han}+)$/u.exec(step)
+  let scope: string
+  if (perItem && perItem.slice(1).every(processObject) && /(?:检查|复核|测试|验证|校验)$/u.test(perItem[3]!)) {
+    scope = step.replace('一次', '')
+  } else {
+    const actor = processActor.exec(compact)?.[0]
+    if (!actor) return false
+    const condition = /^(?:在)?(?:每[周月季年次轮批天日])?(\p{Script=Han}{1,24}?)(?:时|前|后)[，,]?/u.exec(compact.slice(actor.length))
+    if (condition && !processObject(condition[1]!)) return false
+    const main = compact.slice(actor.length + (condition?.[0].length ?? 0))
+    const use = /^(?:每[周月季年次轮批天日])?(?:通常|一律|默认|都会|都)?(?:使用|用|在|通过|依据|按)[\w-]+(?:(?:的|按|对照)[\w-]+)?(?:里|中|上|流程)?(?:检查|核对|核查|确认|复核|校验|验证|记录|整理|跟踪|汇总)(.+)$/u.exec(main)
+    if (!use) return false
+    const [items, followUp, ...rest] = use[1]!.split(/[,，]?(?=并)/u)
+    if (!items || rest.length || (followUp !== undefined && !completion(followUp))) return false
+    const list = items.replace(/是否(?=齐全$|完整$|一致$|匹配$|准确$|正确$|合规$)/u, '')
+    const object = list.replace(/(图片|图像|音频|视频|音乐|素材|版权|翻译|转载)授权(?=[、和与及]|$)/u, '$1审批记录')
+    if (!directed && (object === items || !object.includes('、'))) return false
+    if (!object.split(/[、和与及]/u).every(processObject)) return false
+    scope = compact.slice(0, -use[1]!.length) + object + (followUp ?? '')
+  }
+  return !privateDetail.test(scope) && !unrelatedAction.test(scope) && !limitedPeriod.test(scope)
+    && !uncertainSubject.test(scope) && !directedRisk.test(scope) && isolatedPractice(scope)
+    && !temporaryScope(scope, true) && teamStatement(scope, true)
+}
+
+// A second action cannot inherit the first one's validation. Require
+// a complete work object and tool relation in each clause. This also
+// limits requests that omit the assistant or put the destination first.
+const workItem = /^(?:(?:the|a|all|new|incoming|pending|submitted|unresolved|review|build|merge|test|inventory|draft|stock|equipment|release|project|reviewed|inspection|verification|validation|service|support|delivery|order|regression|quality|document|audit|technical|shipping|integration|deployment|product|maintenance|application|code|status|tracking|work|routing|change|sampled|nightly|daily|weekly|compliance|billing|purchase|performance|automated) ){0,4}(?:plans|reports|templates|results|branches|defects|edits|tickets?|forms|items|shipments|dependencies|files|changes|builds|records|failures|exceptions|outcomes|levels|orders?|status|reviews|issues|requests?|checks|stock|evidence|logs|tests|tasks|releases)$/iu
+const checkStep = /^(?:checks?|tracks?|reviews?|records?|logs?|documents?|archives?|compares?|validates?|verif(?:y|ies)|process(?:es)?|inspects?|monitors?) (.+?) (?:using|in|via|under) [\w-]+(?: (?:under|using|in|via) [\w-]+)?$/iu
+
+function checkedOperation(step: string) {
+  const item = checkStep.exec(step)?.[1]
+  return !!item && workItem.test(item.replace(/\b[A-Z]\w*-[A-Z0-9]+ /u, ''))
+}
+
+function requestedSteps(text: string) {
+  const fact = retentionSubject(text, true)
+  if (!fact || !isolatedPractice(fact, true) || temporaryScope(fact, true)) return false
+  const actor = teamStep.exec(fact)?.[0] ?? /^(?:[a-z-]+ ){0,2}[a-z-]+(?:ers|ors|ists|ians) /iu.exec(fact)?.[0]
+  if (!actor) return false
+  const steps = fact.slice(actor.length).split(/,? and /iu)
+  if (steps.length > 2 || (steps.length > 1 && !teamStep.test(actor))) return false
+  return steps.every(step => {
+    if (!checkedOperation(step) || (steps.length > 1 && !/^[a-z]+s /iu.test(step))) return false
+    return eligibleDescription(actor + step.replace(/ pending /iu, ' queued '))
+  })
+}
+
+// A coordinated subject still governs a single action. In a sequence of
+// steps, validate each complete clause, even across a retention request.
+function linkedProcedure(text: string) {
+  if (requestedSteps(text)) return true
+  const continuation = /, and (the (?:team|department|group) (?:logs|records|documents|tracks) (?:the )?(?:review|check|result|decision|outcome|change|status) (?:through|via|in|using) [\w-]+)\.?$/iu.exec(text)
+  if (continuation) {
+    const first = retentionSubject(text.slice(0, continuation.index))
+    if (!first || !/^(?:the|our) (?:[a-z-]+ ){0,4}(?:(?:department|group|team)['’]s (?:[a-z-]+ ){0,3})?(?:team|group|department) (?:reviews|checks|tracks|records|validates|verifies|processes) /iu.test(first)) return false
+    const actor = first.replace(/(department|group|team)['’]s /iu, '$1 ')
+    return checkedOperation(actor.replace(teamStep, '')) && eligibleDescription(actor)
+      && eligibleDescription(continuation[1]!.replace(' through ', ' via '))
+  }
+  const sentence = text.replace(/\.$/u, '')
+  const pair = /^((?:[a-z-]+ ){0,2}[a-z-]+(?:ers|ors|ists|ians)) and their ([a-z-]+(?:ers|ors|ists|ians)) (.+)$/iu.exec(sentence)
+  if (pair) {
+    const task = pair[3]!.replace(/ to keep (?:[a-z-]+ )?(?:assignments|revisions|changes|reports|records|results|versions) (?:auditable|visible|traceable|consistent|current|organized)$/iu, '')
+    if (!checkedOperation(task)) return false
+    return eligibleDescription(sentence.replace(' and their ', ' ').replace(/\bassignments (?=[a-z]+$)/iu, 'tasks '))
+  }
+  // A comparison can cite an existing standard. The entire comparison
+  // must be accounted for, including anything after the tool name.
+  const quality = /^Quality (?:Control|Assurance) (.+)$/u.exec(sentence)?.[1]
+  if (quality) {
+    const task = quality.replace(/ (?:against|to (?:confirm|check|verify) that (?:response |report |test |review )?(?:templates|records|reports|results) (?:match|follow|meet)) the approved (?:(?:inspection|quality|support|design|test|review|project|product) )?(?:language|wording|templates?|protocols?|standards?|formats?|designs?|guidelines?)$/iu, '')
+    return checkedOperation(task) && eligibleDescription('Quality team ' + quality.replace(/ approved /iu, ' standard '))
+  }
+  const setup = /^As an? (?:(?:senior|junior|lead|software|product|systems?|reporting|data|test|automation|quality|build|release|integration|security|operations|support|platform) ){0,3}(?:analyst|engineer|developer|operator|reviewer|specialist|architect|manager|technician), I (?:configure|schedule|set|arrange) (?:all|each|every) /iu.exec(sentence)
+  if (setup) {
+    const job = /^([\w -]+?) (?:in|via|using|under) [\w-]+ to (?:run|refresh|update|start|finish|sync|build) (every (?:mon|tues|wednes|thurs|fri|satur|sun)day(?: morning| afternoon| evening)?)(?: and to include only (?:modules|tickets|entries|branches|items|builds|files|changes|requests|orders|reports) with a (?:verified|completed|validated|successful|reviewed) (?:routing |review |build |test |validation )?(?:checksum|check|origin|step|build|status|review|test|scan))?$/iu.exec(sentence.slice(setup[0].length))
+    if (!job || !workItem.test(job[1]!.replace(/^[A-Z][\w]*-[A-Z0-9]+ /u, ''))) return false
+    return eligibleDescription(sentence.slice(sentence.indexOf(', I ') + 2).replace(/^I /u, 'We ')
+      .replace(job[2]!, 'weekly').replace(' and to include only ', ' including '))
+  }
+  const alternative = / unless the (?:customer|requester|operator|user) (?:explicitly )?(?:chooses|selects|requests) a different (?:(?:delivery|shipping|service|routing|product|output|processing) )?(?:method|option|line|category|route|format|channel|product)$/iu
+  if (!alternative.test(sentence)) return false
+  const route = sentence.replace(alternative, '')
+  const item = /^[a-z-]+(?: [a-z-]+){0,2}(?:ers|ors|ists|ians) route (?:every|each|all) ([\w -]+?) to the (?:(?:level|tier) \d+ )?queue (?:in|via|using) [\w-]+(?: under [\w-]+)?$/iu.exec(route)?.[1]
+  return !!item && workItem.test(item) && eligibleDescription(route.replace(/ the (?:level|tier) \d+ queue /iu, ' the queue '))
+}
+
 function directedDescription(text: string) {
   const fact = retentionSubject(text)
   if (!fact) return false
   if (/\p{Script=Han}/u.test(fact)) {
-    if (standingChoice(fact)) return true
+    if (standingChoice(fact) || processDescription(fact, true)) return true
     // A final noun alone cannot distinguish a work report from a person's
     // record. Require one complete tool action on a work item.
     const action = /^\p{Script=Han}{1,10}(?:组|部门|团队)(?:在|用|使用|通过|借助)[\w-]+(?:核对|跟踪|汇总|检查|复核|审核|验证|登记|记录|整理)(.+)$/u.exec(fact.replaceAll(' ', ''))
@@ -707,6 +821,7 @@ export function reviewablePractice(text: string) {
   if (/\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu.test(topic)) return false
   if (unsafeRetention(text)) return false
   if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
+  if (/\p{Script=Han}/u.test(text) ? processDescription(text, false) : linkedProcedure(text)) return true
   if (resourcePractice(text) || engineeringCheck(text) || settingPolicy(text)) return true
   const note = separateRequest(text)
   const fact = note ? note.replace(/^(作为\p{Script=Han}{1,10}(?:工|师|员))，(?=所有\p{Script=Han}{1,10}在每)/u, '$1') : text
