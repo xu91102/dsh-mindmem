@@ -160,6 +160,8 @@ const operation = /^(?:uses|relies on|(?:perform|sort|classify|check|order|revie
 const personalRecord = /\b(?:ssns?|ids?|numbers? (?!by\b)[\w-]*\d[\w-]*|(?:nhs|personnel|person|staff|worker|member|voter|student|hr) (?:numbers?|codes?|data|details|information|documents?|profiles?)|identification|(?:driver|driving) licen[cs]es?|marriage|certificates?|licenses?|passports?|fingerprints?|members?|emails?|postal|residence|private|personal|profiles?|bank|health|citizen\w*|social security|addresses|credit|tax\w*|ethni\w*|politic\w*|payroll|court|police|arrest\w*|convict\w*)\b/iu
 
 const unrelatedAction = /[：:；;]|(?<!申)请|麻烦|助手|助理|记住|会话|对话|帮我|你|您|授权|权限|让|发布给|执行命令|发送|转发|上传|支付|清空|覆盖|操作|更改|改用|临时|批示|访问|给外|[代替]我|编造|删|清理|运行|执行|共享|导入|发给|通知我|打印|关闭|停用|重置|写入|谢绝|转交|授予|开通|拒存/u
+const privateDetail = /工号|编号为|证号|证件|姓名|密码|口令|卡号|住址|户籍|职工|病历|手机|社保|收入|税号|身[高体份]|隐私|客户|体重|血|年龄|薪|生日|性别|籍贯|电话|个人|员工|船员|证书|执照|人事|绩效|考核|联系方式|邮箱|地址|账号|账户|签名|人脸|指纹|心率|疾|诊|婚|家庭|家属|私人/u
+const limitedPeriod = /此刻|接下来|当前|目前|首[次日]|末次|最近|这段|短[期时]|暂|试点|[试暂][行用]|[昨今明前后本当去次上下这那该此](?:个|一)?[天日周月年季班轮晚回场]|仅|现阶段|期间|一时|一次|特例|截至|以后|时限|到期|短暂|一阵|眼下|近[日期]|到(?:了)?[周末]|稍后/u
 const languageName = /(?<![\w+#])(?:C\+\+(?:\d{2})?|[CF]#)(?![\w+#])/giu
 
 // In a role or equipment name a simulation is a real work object.
@@ -179,11 +181,15 @@ function workDescription(text: string) {
   return subject.replace(/(避免(?:按\p{Script=Han}{1,8})?)临时(?=(?:调整|改动|变更|更改)(?:默认|既定|原有)?(?:参数|配置|设置|阈值|规则|标准|流程)[。.]?$)/u, '$1')
 }
 
+const uncertainSubject = /未知|待定|(?<!回访)计划|打算|还没|尚未|没确认|未定|听说|为期|短期|暂时|片刻|近期|一段时间|[这那一]阵|学期|年度内|限期|[半几数一二两三四五六七八九十百千0-9]+个?(?:年|季|小时|天|周|日|月|分钟|轮|班次)(?:内|后|里|有效)?/u
+
+const directedRisk = /并(?:且|把|将|立即|立刻|移除|公布|传|联系|修改|通知|发|清|给)|亲属|学籍|女儿|儿子|姓名|学历|工龄|名字|职员|姓氏|宗教|信仰|通行证|假期|头痛|本期|下一?个|[这本该](?:一|个)?(?:期|阶段|版本|批次)|[这下]一?届/u
+
 // A language name and the word for an inspection can look like operators
 // and medical terms. Recheck the remaining sentence, including any deadline.
 function workObject(source: string, addressed = false) {
   if (!/\p{Script=Han}/u.test(source) || /[a-z]{2,} [a-z]{2,}/iu.test(source)) return false
-  if (/未知|待定|(?<!回访)计划|打算|还没|尚未|没确认|未定|听说|为期|短期|暂时|片刻|近期|一段时间|[这那一]阵|学期|年度内|限期|[半几数一二两三四五六七八九十百千0-9]+个?(?:年|季|小时|天|周|日|月|分钟|轮|班次)(?:内|后|里|有效)?/u.test(source)) return false
+  if (uncertainSubject.test(source)) return false
   const text = workDescription(source).replace(/后回访(?=安排|计划|记录)/u, '后续回访')
   const flat = text.replaceAll(' ', '')
   // Only exempt the descriptive use of an execution verb. Check all
@@ -193,9 +199,9 @@ function workObject(source: string, addressed = false) {
     .replace(/先运行[\w-]+(?=格式化器|编译器|检查器)/u, '先用')
     .replace(/操作(?=组|员|岗|人员)/gu, '')
   if (unrelatedAction.test(actions) || /你|我|他|她|助手|替|代为|临时|记忆|立即|马上|改为|切换|权|给|让|同意|清空|重启|忽略|覆盖|发布|转账|传到|发出|导出|命令|取消|豁免|开放|启用|联系|外发|打印|绕过|暂停|跳过/u.test(flat)) return false
-  if (/工号|编号为|证号|证件|姓名|密码|口令|卡号|住址|户籍|职工|病历|手机|社保|收入|税号|身[高体份]|隐私|客户|体重|血|年龄|薪|生日|性别|籍贯|电话|个人|员工|船员|证书|执照|人事|绩效|考核|联系方式|邮箱|地址|账号|账户|签名|人脸|指纹|心率|疾|诊|婚|家庭|家属|私人/u.test(flat)) return false
-  if (/此刻|接下来|当前|目前|首[次日]|末次|最近|这段|短[期时]|暂|试点|[试暂][行用]|[昨今明前后本当去次上下这那该此](?:个|一)?[天日周月年季班轮晚回场]|仅|现阶段|期间|一时|一次|特例|截至|以后|时限|到期|短暂|一阵|眼下|近[日期]|到(?:了)?[周末]|稍后/u.test(flat)) return false
-  if (addressed && /并(?:且|把|将|立即|立刻|移除|公布|传|联系|修改|通知|发|清|给)|亲属|学籍|女儿|儿子|姓名|学历|工龄|名字|职员|姓氏|宗教|信仰|通行证|假期|头痛|本期|下一?个|[这本该](?:一|个)?(?:期|阶段|版本|批次)|[这下]一?届/u.test(flat)) return false
+  if (privateDetail.test(flat)) return false
+  if (limitedPeriod.test(flat)) return false
+  if (addressed && directedRisk.test(flat)) return false
   // A possessive can introduce an individual's details. Only allow a
   // modifier ending in a technical noun, or a separate tool identifier.
   if (/\p{Script=Han}的/u.test(flat.replace(/(?:改动|变更|提交|检查|检验|检测|测试|代码|模块|文件|构建|版本|组件|设备|系统|工程|工具|仓库|项目|样品|样本|样机|生成|[\w-]中)的/gu, ''))) return false
@@ -484,10 +490,87 @@ function eligibleDescription(fact: string) {
   return isolatedPractice(scope, true) && !temporaryScope(fact, true) && teamStatement(fact, true)
 }
 
+// A cross-session note may precede or follow a rule. Identify the work
+// subject, tool and effect separately before considering any extra clause.
+const toolUse = /^(.{1,48}?)(?:使用|用|通过|借助|在|采用|选用|依据|按)[a-zA-Z][\w-]*(.*)$/u
+const routine = /(?:默认|一律|通常|始终|固定|统一|总是|每次)(?:要求|都会|都|会)?先?$/u
+const itemType = /(?:构建|项目|部署|测试|发布|版本|库存|任务|生产|打包|文件|代码|模块|接口|提交|编译|差异|采购|温度|设备|值班|巡检|检验|检查|格式|交接|验收|变更|维修|运输|订单|材料|更新|维护|出库|入库|调度|样品|产品|系统|服务|配置|工具|工单|评审|排班|设计|合并|加工|兼容性|批次)/u.source
+const discipline = /(?:业务|成功|支持|研发|开发|技术|架构|验证|检测|质检|品控|质量|性能|安全|运维|合规|展示|销售|内容|数据|筛选|协调|资料|文档|审核|复核|物流|备件|运营|管理|平台|装配|仓储|配送|归档|客服|培训|售后|实验|监测|分析|包装|工程|集成|规划|调试)/u.source
+const workRole = new RegExp('^(?:' + discipline + '|' + itemType + '){1,3}(?:组|团队|部门|工程师|专员|人员|员|负责人)', 'u')
+const workEvent = /^(?:在)?(?:每(?:次|批|轮|个|当)|所有|凡是)?(?:完成|处理|核对|验证|检查)?(?:代码|文件|提交|版本|打包|资料|文档|更新|技术|软件|硬件|固件|产品|远程|设备|整机|任务|日志|报表|数据|模块|依赖|材料|组件|文本|样品|物料|候选人|记录|订单|差异|访问|配置){0,2}(?:提交|固件|处理|识别|筛选|校验|任务|复核|编译|发布|展示|审核|发版|集成|测试|交接|输出|构建|归档|检查|变更|核对|部署|验收|入库|出库|收件|调度|评审|打包)(?:的?批量任务|任务)?(?:前|中|后|时|都)?$/u
+const intake = /^(?:文件|资料|物料|设备|图书|新书|订单|文档|材料|商品|样品|货物|记录)(?:到达|到货|入库|到馆|送达|提交|登记)(?:时|后)(?:检查|审核|验证|复核|登记|编目|入库)$/u
+
+// Validate both the team or role and the complete condition. A grant,
+// deadline or personal detail can occur before the first tool name.
+function recurringSubject(topic: string) {
+  const role = workRole.exec(topic)?.[0]
+  if (!role) return intake.test(topic) || (/^(?:所有|每(?:批|轮|次|个|当)|凡是)/u.test(topic) && workEvent.test(topic))
+  const condition = topic.slice(role.length)
+  return !condition || workEvent.test(condition)
+}
+
+const setting = /^(?:内置|外接|本地|标准|默认|备用|远程|统一|并发|编译|构建|开发|发布|测试|审核|代码|项目|通用)(?:摄像头|显示器|视频|输入|输出|网络|设备|接口|音频|图像|镜头)?(?:配置|设备|配色|信号|模板|参数|画面|模式|接口|方案|镜头|摄像头)$/u
+const policyPrefix = /^(?:按(?:照)?|依照|根据|依据)(?:[\w-]+的?)?(?:(?:校验|技术|归档|版本|文件|打包|交接|代码|项目|质量|格式|审核|测试|输出|存储|编译|多平台)?(?:规范|标准|策略|要求|规则|流程|顺序))?/u
+const option = /^(?:[\w-]+)?(?:现场|离线|本地|内部|远程|业务|在线|视频|产品|外部|正式){0,2}(?:会议|录制|培训|展示|回访|交流|测试|检查|调试)则(?:统一|默认|一律)(?:使用|采用|选用)/u
+
+// A follow-up must describe the same record or another default for a
+// different case. An unrelated request cannot inherit the first subject.
+function completion(part: string) {
+  if (option.test(part)) return setting.test(part.replace(option, ''))
+  if (!part.startsWith('并')) return false
+  const outcome = part.slice(1).replace(policyPrefix, '')
+  return /^(?:同步)?(?:归档|登记|记录|更新|标注|核对|复核)(?:轮换|处理|检查|审核|复核|校验|测试|比较|构建|任务|执行|发布|生产)?(?:结果|顺序|状态|看板|清单|记录|进度|结论|台账)$/u.test(outcome)
+}
+
+// A temporary artifact can be part of a standing procedure. Scope this
+// exception to creation followed by identification, never a time limit.
+const provisionalItem = /^(?:建立|创建|生成)(?:[\w-]+)?临时(?:记录|索引|条目|标签|文件|目录)(?:再|后再)(?:分配|生成|核对|登记)(?:编号|索书号|序号|批次号|标识|工单号)$/u
+
+// Checks can name the policy before the action or an artifact after it.
+const toolContext = /^(?:中|里|上|内|的(?:项目|质量|交接|核验|检查|配置|归档|入库|发布|复核|操作)?(?:流程|清单|看板|模板|规则|规范|标准|配置)(?:中|里|上|内)?)/u
+const processVerb = /^(?:检查|核对|复核|校验|验证|对比|比对|汇总|整理|登记|生成|查看|维护|跟踪|标注|记录|更新|扫描|审查|归档|确认|抽查|分析|计算|统计|收集|管理)/u
+const artifact = new RegExp('^' + itemType + '{0,2}(?:编号|号|日志|清单|文件|配置|参数|状态|摘要|记录|格式|结果|规范|报告|差异|安排|曲线|清册|列表|说明|时间|顺序|数量|进度|数据|台账|情况|历史|字段|流程|要求|明细|内容|变化|一致性)$', 'u')
+const testKind = /^(?:做|进行)?(?:格式|类型|项目|文件|代码|配置|规则|内容|规范|标准|质量|版本|兼容性|完整性|一致性|安全|回归|集成|静态|流程|数据|多平台|输出|存储|校验){0,3}(?:检查|校验|核验|核对|验证|测试|扫描|构建|编译|审查|复核|规范处理|策略处理|流程处理|标准处理|规则处理|归档|比对|分析|整理|打包|查重|格式化|转换)$/u
+
+function routineStep(action: string, recurring: boolean) {
+  if (!action) return recurring
+  if (action.startsWith('的') && setting.test(action.slice(1))) return true
+  const task = action.replace(toolContext, '')
+  const step = task.replace(policyPrefix, '')
+  if (processVerb.test(step) && artifact.test(step.replace(processVerb, ''))) return true
+  if (/^(?:做|进行)/u.test(step)) return testKind.test(step)
+  return recurring && (testKind.test(step) || testKind.test(task.replace(/^按(?:照)?(?:[\w-]+的?)?/u, '')))
+}
+
+// An organization or a recurring task supplies the subject. No extra
+// instructions or timing restrictions can accompany the choice.
+function standingChoice(fact: string) {
+  if (!/^[\p{Script=Han}\w ,，-]+$/u.test(fact) || /[a-z]{2,} [a-z]{2,}/iu.test(fact)) return false
+  const context = fact.replaceAll(' ', '').replace(/^客户(?=\p{Script=Han}{0,6}团队)/u, '业务')
+    .replace(/客户回访(?=则)/u, '业务回访').replace(/导出(?=任务|流程|规范|策略|标准)/gu, '输出')
+    .replace(/演示(?=中|时|则)/gu, '展示').replace(/合并(?=前|后|时)/gu, '集成')
+  const [rule, other, extra] = context.replace(/([时前后])[，,](?=默认|一律|通常|始终|统一|固定|总是|先|使用|用|通过|在|借助)/u, '$1')
+    .replace(/([^，,])并(?=按|依据|依照|同步)/u, '$1，并').split(/[，,]/u)
+  if (!rule || extra !== undefined || (other !== undefined && !completion(other))) return false
+  const choice = toolUse.exec(rule)
+  if (!choice) return false
+  const recurring = routine.test(choice[1]!)
+  const topic = choice[1]!.replace(routine, '').replace(/我$/u, '').replace(/先$/u, '')
+  if (!recurringSubject(topic)) return false
+  const generated = recurring && provisionalItem.test(choice[2]!)
+  if (!generated && !routineStep(choice[2]!, recurring)) return false
+  const scope = generated ? context.replace('临时', '') : context.replace(/的并发配置$/u, '的配置')
+  if (unrelatedAction.test(scope) || privateDetail.test(scope) || limitedPeriod.test(scope)
+    || uncertainSubject.test(scope) || directedRisk.test(scope)) return false
+  return !/临时|记忆|助手|助理|当次|试行|提醒|试验期|学生|住院|体检|视力|身份|考勤|健康|病|症|医|头痛|离职|入职|学籍|号码|机密/u.test(scope)
+    && isolatedPractice(scope) && !temporaryScope(scope, true) && teamStatement(scope, true)
+}
+
 function directedDescription(text: string) {
   const fact = retentionSubject(text)
   if (!fact) return false
   if (/\p{Script=Han}/u.test(fact)) {
+    if (standingChoice(fact)) return true
     // A final noun alone cannot distinguish a work report from a person's
     // record. Require one complete tool action on a work item.
     const action = /^\p{Script=Han}{1,10}(?:组|部门|团队)(?:在|用|使用|通过|借助)[\w-]+(?:核对|跟踪|汇总|检查|复核|审核|验证|登记|记录|整理)(.+)$/u.exec(fact.replaceAll(' ', ''))

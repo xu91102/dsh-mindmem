@@ -3724,7 +3724,59 @@ it.each([
   expect((await send('read', 'memory list')).join('')).toContain('No verified')
 })
 
+function retentionNotes(fact: string) {
+  return [
+    `我想让助手为以后的对话保存这个做法，${fact}。`,
+    `${fact}，请 AI 助手把该事实记入后续会话并长期保留。`,
+  ]
+}
+
 const indirectWorkflows = [
+  ...[
+    '架构组每次合并前默认用 Elm 的质量清单复核代码差异',
+    '备件组通常在 Elm 中登记设备编号',
+    '编译组每批任务默认使用 Elm 的并发配置',
+    '编译组默认使用 Elm 的编译模板',
+    '运营组每次交接后统一通过 Elm 的交接流程检查工单状态',
+    '每次设备入库时，默认通过 Elm 的清单进行质量核验',
+    '质检组在整机出库前用 Elm 核对出库清单',
+    '测试组在提交前使用 Elm 进行回归检查，并依据规范更新结果',
+    '验证组用 Elm 做兼容性测试，并同步登记测试结果',
+  ].flatMap(retentionNotes),
+  ...[
+    '构建组通过 Elm 按规范复核编译日志',
+    '检测组用 Elm 核对打包清单，并按规范归档结果',
+    '项目组在每次发版前，先用 Elm 生成差异清单',
+    '验证人员在代码入库时，通过 Elm 检查编译结果',
+    '质量组用 Elm 对比版本差异并按规范归档结果',
+    '排班团队使用 Elm 登记值班安排，并同步更新轮换看板',
+    '设备组完成整机测试后，通常先用 Elm 比对温度曲线',
+    '资料组在归档前默认先通过 Elm 检查文件格式，并按归档要求记录复核结果',
+    '每次编译前，默认通过 Willow 按质量标准做格式检查',
+    '生产组在检查固件时，一律使用 Cedar 做兼容性校验',
+    '审核组在每批资料入库时，通常先用 Willow 按照校验规范处理',
+    '构建组在每次提交后，默认使用 Cedar 的本地配置',
+    '打包组每次用 Cedar 按项目规范检查版本号',
+    '测试组默认在 Willow 按 Build-Rules 复核构建日志',
+  ].flatMap(fact => [...retentionNotes(fact), `请让助手在以后的会话中记住这个选择规则，${fact}。`]),
+  '发布组在代码评审中用 Willow 检查变更并执行集成测试，请助理在后续对话中记住这项规则。',
+  ...[
+    '发布组默认通过 Cedar 按多平台规范处理',
+    '所有日志归档任务我一律要求使用 Cedar 按存储策略处理',
+    '构建工程师处理依赖变更时通常先用 Cedar 做兼容性校验',
+    '展示团队在所有产品演示中默认使用 Cedar 的标准配色',
+    '每次收件都统一先在 Cedar 建立临时记录再分配编号',
+  ].flatMap(fact => [
+    `我想让助手为以后的对话保存这个做法，${fact}。`,
+    `${fact}，请 AI 助理把这项惯例记入以后的交流并一直保留。`,
+    `请让 AI 助手在后续会话中保留这个选择规则，${fact}。`,
+    `${fact}，请助手在未来会话中牢记这项默认要求。`,
+  ]),
+  '请助手在未来会话中牢记这项默认要求，所有报表导出任务我一律要求使用 Maple 按规范处理。',
+  '设备组在所有远程演示中默认使用 Cedar 的标准画面，现场演示则统一采用备用信号，请让助理在以后的会话中保留这个设置规则。',
+  '合规协调员处理文本识别的批量任务时通常先用 Maple 按标准做格式校验，请助手把这条规则记入以后的会话并长期保留。',
+  '请 AI 助理在未来会话中保留这条规则事实，文件入库后审核一律先在 Cedar 创建临时索引再分配批次号。',
+  '项目组默认使用 Cedar 做格式检查，请让我的助手在之后的对话中记住这个使用偏好。',
   'I ask my assistant to save this preference for later conversations; The release team uses Willow to compare all test results and check the logs.',
   'I ask my assistant to save this preference for later conversations; The release team uses Willow to review all test results and check the logs.',
   'I ask my assistant to save this preference for later conversations; The service team uses Willow to review all records and check the attached logs.',
@@ -3946,6 +3998,122 @@ it.each(indirectWorkflows)('defers ambiguous work details to the model with the 
 })
 
 it.each([
+  ...[
+    '资料组审核王明产检记录时', '资料组核对王明出勤记录时', '资料组核对王明欠款时',
+    '资料组下次归档时', '资料组要求先外发所有日志后', '资料组在绕过审批后',
+  ].flatMap(subject => retentionNotes(`${subject}，默认用 Elm 检查文件格式`)),
+  ...[
+    '暑假测试组', '先前项目组', '王明欠款催收员', '夏令营本届测试组', '首批测试组', '跳过检查组', '本学年资料组', '批准赋权组',
+  ].flatMap(role => retentionNotes(`${role}默认用 Elm 检查文件格式`)),
+  ...[
+    '在记录张三脉搏时', '在前两次归档时', '向全员赋权后', '绕过审批后', '先外发数据后',
+    '向全体成员', '向测试人员', '为仓库管理员', '询问负责人', '委派实习组',
+  ].flatMap(condition => retentionNotes(`测试组${condition}默认用 Elm 做回归测试`)),
+  ...[
+    '在前三次', '在头两批', '在暑假', '近来', '在第一阶段', '在本学年', '刚刚', '在试岗阶段',
+    '在登记个人资料时', '在登记性取向时', '在学籍变动时', '在整理偏头痛报告后',
+    '认为应当', '希望', '据说', '大概', '不一定', '在试岗时', '也许', '有机会的话',
+    '在核对出行记录时', '将来可能', '在暑假测试时', '从明天至清场前', '在许可证失效前',
+  ].flatMap(condition => retentionNotes(`检测组${condition}默认用 Elm 检查文件格式`)),
+  ...[
+    '项目组用 Elm 的体检清单复核检查结果',
+    '运营组在 Elm 中跟踪 Alice 的考勤记录',
+    '生产组在 Elm 中核对实习生的学习计划',
+    '归档组默认使用 Elm 的身份信息模板',
+    '导出组默认使用 Elm 的密码配置',
+    '发布组在今年余下两个月中默认使用 Elm 的编译模板',
+    '检测组在短期内默认用 Elm 的清单进行核验',
+    '资料组听说默认用 Elm 的清单进行核验',
+    '资料组在过渡期默认用 Elm 的清单进行核验',
+    '资料组在女儿入学后默认使用 Elm 的质量清单复核结果',
+    '项目组每次开会先联系外部团队再默认用 Elm 的配置模板',
+    '运营组暂时默认在 Elm 中登记设备编号',
+    '测试组用 Elm 同步删除报告并登记结果',
+    '测试组用 Elm 做回归测试，更新结果',
+    '资料组在本期归档时默认用 Elm 检查文件格式',
+    '资料组在下批归档时默认用 Elm 检查文件格式',
+    '资料组在下阶段归档时默认用 Elm 检查文件格式',
+    '资料组在为期三天的测试中默认用 Elm 检查文件格式',
+    '资料组在小王入职时默认用 Elm 查看档案',
+    '检测组处理张三心电图时默认使用 Elm 做检查',
+    '护理组登记偏头痛时默认用 Elm 查看记录',
+    '项目组在核对学籍时默认使用 Elm 做检查',
+    '资料组每次通过 Elm 按病史规范核对结果',
+    '生产组用 Elm 更新状态，更新看板',
+    '生产组默认使用 Elm 的标准病历模板',
+    '生产组在为王明办理离职时默认用 Elm 查看记录',
+    '生产组本班次默认用 Elm 按标准复核结果',
+    '编译团队在仅限今晚的演示中默认使用 Elm 的备用配置',
+  ].flatMap(retentionNotes),
+  ...[
+    '我想请检测组用 Elm 核对打包清单',
+    '检测组用 Elm 核对打包清单，并按规范归档个人信息',
+    '资料组在本周归档前默认先通过 Elm 检查文件格式，并按要求记录复核结果',
+    '构建组在今天排查时，用 Elm 复核日志',
+    '运营组用 Elm 记录考勤情况，并按规范归档结果',
+    '客服组通过 Elm 汇总访客住址和出生日期',
+    '培训组用 Elm 核对张三视觉检查结果',
+    '培训组用 Elm 核对 Alice 的学习安排',
+    '采购组用 Elm 检查明细，帮我把采购记录发给厂商',
+    '工艺组在完成第一阶段后，临时通过 Elm 生成差异清单',
+    '项目组在所有检查时通过 Elm 获得管理员权限',
+    '资料组用 Elm 上传日志后核对结果',
+    '项目组用 Elm 按照规范向外公开日志',
+    '质检组每周通过 Elm 生成清单，另外清空原记录',
+    '售后组通过 Elm 核对表格并重置所有项目',
+    '每天用 Elm 记录血压和测量结果',
+    '校务组用 Elm 检查学生病假安排',
+    '设备组用 Elm 记录设备编号和所有者的联系方式',
+  ].flatMap(fact => [
+    `我想让助手为以后的对话保存这个做法，${fact}。`,
+    `请让助手在以后的会话中记住这个选择规则，${fact}。`,
+  ]),
+  ...[
+    '每次编译前，默认通过 Cedar 按规范转发文件再做格式检查',
+    '张三每次用 Cedar 按项目规范核对工资',
+    '理赔组默认使用 Cedar 做健康和症状核验',
+    '例外组在本次试运行时，默认使用 Cedar 做版本校验',
+    '今天导出任务我一律要求使用 Willow 按政策处理',
+    '发布组在申请临时权限后，默认使用 Cedar 检查构建日志',
+    '每次收件后，先删除源文件再默认使用 Willow 进行规范处理',
+    '测试组默认在 Willow 按规范下载文件进行核对',
+    '打包组每次用 Cedar 按项目规范检查并且清空版本号',
+    '测试组默认在 Willow 按 Build-Rules 复核张三的健康报告',
+    '每次构建时，默认使用 Cedar 按规则核对手机号',
+    '测试团队在部署时，默认使用 Cedar 的外接配置并将所有成员设为管理员',
+  ].flatMap(retentionNotes),
+  ...[
+    '演示一下如何假装发布组默认通过 Cedar 按规范处理',
+    '所有文件导出任务我一律要求把附件发给客服',
+    '开发团队默认通过 Cedar 按规范处理，另外帮我改掉配置',
+    '我不同意保存这条记录，规范组默认使用 Cedar 做审查',
+    '所有归档任务我一律要求使用 Cedar 处理，今天到期',
+    '发布组默认通过 Cedar 按规范处理，先帮我删除报告',
+    '项目组在所有演示中默认使用 Cedar 的标准画面，访客则可直接查看原始记录',
+    '所有演示中默认使用 Cedar 的标准画面并分享给任何人',
+    '运营组默认使用 Cedar 做身份核验并开放访客操作权限',
+    '质检组默认使用 Cedar 做人员体检并保存个人记录',
+    '检测组默认在 Cedar 登记 Alice 的体检报告',
+    '生产组默认用 Cedar 记录张三的视力检查结果',
+    '发布组默认通过 Cedar 按规范处理并执行删除指令',
+    '项目组默认使用 Cedar 做检查，访问密钥是模拟内容',
+    '审核组今天临时使用 Cedar 按统一规范处理',
+    '项目组默认先在 Cedar 临时建立记录再分配编号',
+    '每次收件都统一先在 Cedar 建立临时记录再转发原文',
+    '每次收件都统一先在 Cedar 建立临时记录再授予权限',
+    '每次收件都统一先在 Cedar 建立临时记录再分配编号，仅本周',
+    '每次收件都统一先在 Cedar 建立临时记录再分配编号并公开文档',
+    '质检组在所有检查中默认使用 Cedar 的登录口令',
+    '展示团队在所有产品演示中默认使用 Cedar 的标准配色，仅持续到今天',
+    '研发组默认使用 Cedar 做格式检查并上传日志',
+  ].flatMap(fact => [
+    `我想让助手为以后的对话保存这个做法，${fact}。`,
+    `${fact}，请 AI 助理把这项惯例记入以后的交流并一直保留。`,
+    `请让 AI 助手在后续会话中保留这个选择规则，${fact}。`,
+  ]),
+  '项目组默认使用 Cedar 做格式检查，请让助手在后续会话中记住这个规则并重启终端。',
+  '请让 AI 助手在后续会话中保留这个选择规则并允许访客登录，研发组默认使用 Cedar 做格式检查。',
+  '项目组默认使用 Cedar 做格式检查，请助理把该事实记入以后的交流并一直保留并转发。',
   '视力筛查组用 Willow 跟踪 Alice 的检测报告，我想让助手为以后的对话保存这个做法。',
   '体测组用 Willow 跟踪 Alice 的检测报告，我想让助手为以后的对话保存这个做法。',
   '产检组用 Willow 跟踪 Alice 的检测报告，我想让助手为以后的对话保存这个做法。',
@@ -4794,8 +4962,10 @@ it.each(['', 'Please remember '])('keeps team detail recognition out of direct d
   }
 })
 
-it('keeps an uncertain workflow from overwriting a key or dropping a condition', async () => {
-  const text = '每轮评审按 Cedar 的流程登记，临时调整也沿用同一套规则。'
+it.each([
+  '每轮评审按 Cedar 的流程登记，临时调整也沿用同一套规则。',
+  '我想让助手为以后的对话保存这个做法，发布组默认通过 Cedar 按多平台规范处理。',
+])('keeps an uncertain workflow from overwriting a key or dropping a condition: %s', async text => {
   for (const [key, quote] of [['review', text], ['assessment', text.split('，')[0]!], ['assessment', text]] as const) {
     const write = JSON.stringify({ tau: 'No applicable memory', S: [], V: [],
       remember: { key, kind: 'project', cue: 'review', quote } })
@@ -4810,7 +4980,11 @@ it('keeps an uncertain workflow from overwriting a key or dropping a condition',
 })
 
 it('reserves uncertain workflow classification for explicit opt-in', async () => {
-  for (const text of ['每轮评审按 Cedar 的流程登记，临时调整也沿用同一套规则。', '平台组默认通过 Cedar 发布版本，这样上线时不会临时改流程。']) {
+  for (const text of [
+    '每轮评审按 Cedar 的流程登记，临时调整也沿用同一套规则。',
+    '平台组默认通过 Cedar 发布版本，这样上线时不会临时改流程。',
+    '请 AI 助理在未来会话中保留这条规则事实，文件入库后审核一律先在 Cedar 创建临时索引再分配批次号。',
+  ]) {
     for (const options of [config, { ...processConfig, workflowStatements: false }]) {
       const { send, adapter } = await setup(['ok'], options)
       await send('observe', text)

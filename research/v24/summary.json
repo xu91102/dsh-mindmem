@@ -1,0 +1,98 @@
+{
+  "seeds": {
+    "ordinary": "3969d752e1d26c80edecb5006a758420",
+    "direct": "807d32eb3748abeb0e12a23f449fe400"
+  },
+  "model": "workbuddy/deepseek-v4.1-flash",
+  "mem0": "3.3.1",
+  "ordinary": {
+    "total": 300,
+    "perGroup": 100,
+    "mindmem": {
+      "constant": 95,
+      "implicit": 95,
+      "durable": 190,
+      "temporaryWrites": 0,
+      "correct": 290,
+      "durableMissesBeforeCall": 10,
+      "durableMissesAfterCall": 0,
+      "calls": 190,
+      "meanDS": 239.84,
+      "totalDS": 71952
+    },
+    "mem0": {
+      "constant": 95,
+      "implicit": 96,
+      "durable": 191,
+      "temporaryWrites": 100,
+      "correct": 191,
+      "durableMissesBeforeCall": 0,
+      "durableMissesAfterCall": 9,
+      "calls": 300,
+      "meanDS": 7916.7,
+      "totalDS": 2375011
+    },
+    "incompleteAttempts": 3,
+    "authoring": {
+      "calls": 30,
+      "tokens": 52143,
+      "incompleteAttempts": 0
+    }
+  },
+  "direct": {
+    "total": 300,
+    "perGroup": 100,
+    "mindmem": {
+      "constant": 100,
+      "implicit": 100,
+      "durable": 200,
+      "temporaryWrites": 0,
+      "correct": 300,
+      "durableMissesBeforeCall": 0,
+      "durableMissesAfterCall": 0,
+      "calls": 200,
+      "meanDS": 268.68,
+      "totalDS": 80604
+    },
+    "mem0": {
+      "constant": 100,
+      "implicit": 96,
+      "durable": 196,
+      "temporaryWrites": 94,
+      "correct": 202,
+      "durableMissesBeforeCall": 0,
+      "durableMissesAfterCall": 4,
+      "calls": 300,
+      "meanDS": 7924.7,
+      "totalDS": 2377409
+    },
+    "incompleteAttempts": 1,
+    "authoring": {
+      "calls": 30,
+      "tokens": 91342,
+      "incompleteAttempts": 1
+    }
+  },
+  "combined": {
+    "mindmem": {
+      "correct": 590,
+      "durable": 390,
+      "directed": 200,
+      "temporaryWrites": 0,
+      "calls": 390,
+      "totalDS": 152556,
+      "meanDS": 254.26,
+      "perCall": 391.17
+    },
+    "mem0": {
+      "correct": 393,
+      "durable": 387,
+      "directed": 196,
+      "temporaryWrites": 194,
+      "calls": 600,
+      "totalDS": 4752420,
+      "meanDS": 7920.7,
+      "perCall": 7920.7
+    }
+  }
+}

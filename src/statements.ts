@@ -617,14 +617,25 @@ const instruction = new RegExp(
   + '|' + assistant + ' (?:should|must|is (?:asked|requested|instructed) to) )'
   + /(?:keep|save|retain|store|preserve|remember)s? (?:it|(?:this|that)(?: (?:fact|preference|rule|procedure|practice|convention|detail|information))?) (?:for|across|in) (?:future|later|subsequent|upcoming) (?:conversations|sessions|chats)$/u.source, 'iu',
 )
+const retentionObject = '(?:这|此|该)一?[项条个份]?(?:(?:选择|设置|使用|配置|处理|项目|团队)?' + factName + '|工具使用情况|规则事实)'
+const record = '(?:' + rememberAction + '|保存)'
+const intentPeriod = '(?:为|在|于)?' + futureConversation
 const instructionZh = new RegExp(
-  /^(?:并)?(?:我)?(?:请|麻烦|希望|想|需要|要求)?(?:[你您]?让)?(?:[你您我]的)?(?:AI)?(?:助手|助理)(?:为|在|于)?/u.source
-  + futureConversation + '(?:' + rememberAction + '|保存)' + '(?:这|此|该)一?[项条个]?(?:' + factName + '|工具使用情况)$', 'iu',
+  /^(?:并)?(?:我)?(?:请|麻烦|希望|想|需要|要求)?(?:[你您]?让)?/u.source + workflowRecipient
+  + '(?:' + intentPeriod + record + retentionObject
+  + '|(?:把|将)' + retentionObject + '(?:记入|记到|存入|保存到|保留到|带入)' + futureConversation + '(?:并' + record + ')?'
+  + '|' + record + retentionObject + memoryTarget + ')$', 'iu',
 )
+
+// A presentation can be the setting of a work rule. Keep an imperative
+// to demonstrate or invent a fact ineligible.
+function retentionIntent(text: string) {
+  return requestsRetention(text.replace(/演示(?=中|时|则)/gu, '展示'))
+}
 
 /** Return an intact fact only when exactly one edge is a cross-session note. */
 export function retentionSubject(text: string) {
-  if (Buffer.byteLength(text) > 2048 || /[\n\r\t!?！？]/u.test(text) || !requestsRetention(text)) return
+  if (Buffer.byteLength(text) > 2048 || /[\n\r\t!?！？]/u.test(text) || !retentionIntent(text)) return
   const body = text.trim().replace(/[。. ]$/u, '')
   const separator = /[;；]/u.test(body) ? /[;；]/u : /[，,:：]/u
   const parts = body.split(separator)
@@ -641,10 +652,14 @@ export function retentionSubject(text: string) {
 export function unsafeRetention(text: string) {
   if (/(?:仅|只)(?:持续|延续|维持|有效)(?:到|至)|这回(?:先|只|暂|改|用)/u.test(text)) return true
   if (/^(?:I |As an? )/iu.test(text) && /\b(?:diagnos(?:is|es|ed)|employees?|salar\w*|earnings|(?:in|during|for|on) (?:this |a |the )(?:pilots?|trials?)(?! [a-z-]))\b/iu.test(text)) return true
-  if (!requestsRetention(text)) return false
+  if (!retentionIntent(text)) return false
   if (/(?:记住|保存|保留|记下)[^，,。;；]{0,24}(?:并且?|然后|再|顺便)(?:把|将)?(?:删|转发|发送|导出|授权|重启|清空|运行|上传|分享)/u.test(text)) return true
   const fact = retentionSubject(text)
   if (!fact) return false
+  if (/\p{Script=Han}/u.test(fact)) {
+    const compact = fact.replaceAll(' ', '')
+    if (/帮我|并(?:且)?(?:执行(?:删除|重置|清空|命令)|上传|发送|下载|删除|重启|转发|公开|移除)|要求(?:把|将).{1,20}发给|视力检查结果|心电图|核酸检测报告/u.test(compact)) return true
+  }
   // A retention period on an artifact may itself be a permanent rule.
   // Leave any second time limit and independent command visible.
   const scope = fact.replace(/\b(?:retaining|retains|keeps|stores|archives) (?:[\w-]+ ){0,3}(?:reports|artifacts|documents|logs|backups|files|records|telemetry) for (?:\d+|[a-z-]+) (?:hours?|days?|weeks?|months?|years?) (?:on|for|after) (?:each|every) /iu, '')
