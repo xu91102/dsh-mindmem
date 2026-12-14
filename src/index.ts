@@ -14,7 +14,7 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { project, revision } from './slots.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
-import { reviewablePractice } from './workflow.ts'
+import { requestedCycle, reviewablePractice } from './workflow.ts'
 import { explicitDeclaration } from './declaration.ts'
 import { calendarLayout } from './calendar.ts'
 import { refine } from './evidence.ts'
@@ -446,7 +446,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         && (config.teamStatements ? team : projectStatement(task))))
       const review = !admitted && !!config.workflowStatements && !statement && reviewablePractice(task)
       const mayWrite = admitted || review
-      const whole = review || team || !!(config.workflowStatements && statement?.needsDecision)
+      const whole = review || team || !!(config.workflowStatements && (statement?.needsDecision || (admitted && !statement && requestedCycle(task))))
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries: Evidence[] = []
       for (const entry of entries) {

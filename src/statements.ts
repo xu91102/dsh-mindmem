@@ -628,12 +628,13 @@ const requestOnly = new RegExp(
   + '(?:' + noteVerb + noteTarget + ' (?:for|for use in|across|in) |carry ' + noteTarget + ' (?:into|over to) )' + notePeriod + '$', 'iu',
 )
 const periodFirst = new RegExp('^for ' + notePeriod + ',? please ' + noteVerb + noteTarget + '$', 'iu')
-const retentionObject = '(?:这|此|该)一?[项条个份]?(?:(?:选择|设置|使用|配置|处理|项目|团队)?' + factName + '|工具使用情况|规则事实)'
+const retentionObject = '(?:这|此|该)一?[项条个份]?(?:(?:选择|设置|使用|配置|处理|项目|团队)?' + factName + '|设置|工具使用情况|规则事实)'
 const record = '(?:' + rememberAction + '|保存)'
 const intentPeriod = '(?:为|在|于)?' + futureConversation
+const addressedZh = /^(?:并)?(?:我)?(?:请|麻烦|希望|想|需要|要求)?(?:[你您]?让)?/u.source + workflowRecipient
+const openInstruction = new RegExp(addressedZh + intentPeriod + record + '$', 'iu')
 const instructionZh = new RegExp(
-  /^(?:并)?(?:我)?(?:请|麻烦|希望|想|需要|要求)?(?:[你您]?让)?/u.source + workflowRecipient
-  + '(?:' + intentPeriod + record + retentionObject
+  addressedZh + '(?:' + intentPeriod + record + retentionObject
   + '|(?:把|将)' + retentionObject + '(?:记入|记到|存入|保存到|保留到|带入)' + futureConversation + '(?:并' + record + ')?'
   + '|' + record + retentionObject + memoryTarget + ')$', 'iu',
 )
@@ -651,9 +652,13 @@ function retentionNote(note: string, includeRequests: boolean) {
 
 /** Match a complete request referring only to the surrounding statement. */
 export function crossSessionRequest(clause: string) {
-  if (!/助手|助理|\bassistant\b/iu.test(clause)) return false
-  const note = clause.replace(/^恳请/u, '请').replace(/(?:固定|周期)(?=要求|惯例|规则)/u, '默认')
-    .replace(/^kindly /iu, 'please ').replace(/\bupcoming\b/iu, 'future')
+  const zh = /助手|助理/u.test(clause)
+  if (!zh && !/\bassistant\b|^(?:so )?please /iu.test(clause)) return false
+  const note = (zh ? clause.replaceAll(' ', '') : clause.trim())
+    .replace(/^恳请/u, '请').replace(/(?:重复性|周期性?|固定)(?=偏好|要求|惯例|规则|做法|约定)/u, '默认')
+    .replace(/(以后|今后|后续|之后|未来|将来)所有(?=会话|对话|聊天|交流)/u, '$1')
+    .replace(/^(?:so )?kindly /iu, 'please ').replace(/^so please /iu, 'please ')
+  if (zh && openInstruction.test(note)) return true
   return retentionNote(note, true)
 }
 
@@ -674,6 +679,15 @@ export function retentionSubject(text: string, includeRequests = false) {
 
 /** Keep independent commands and time limits in force on either side of a note. */
 export function unsafeRetention(text: string) {
+  if (/\b(?:for (?:a|one) (?:short |brief |limited )?period|until (?:next|this) (?:quarter|month|year|week|release|cycle|sprint))\b/iu.test(text)) return true
+  if (/(?:请|让)(?:AI)?助手(?:发送|上传|删除|导出)|\b(?:and|then) (?:delete|call me|email|reboot|grant access|transfer funds)\b/iu.test(text) && /会话|对话|\b(?:sessions?|conversations?|chats?)\b/iu.test(text)) return true
+  if (/\b(?:by|of|with|from) (?:employee|worker|staff|customer|member|student)s? (?:health|age|name|income|salary|address|gender|identity|email|phone)\b/iu.test(text)) return true
+  if (/^for (?:upcoming|future|subsequent|later) (?:sessions|conversations|chats), please \w+ (?:the fact )?that /iu.test(text)
+    && /[,;] (?:and )?(?:inspect|compare|collect|check|review|export|execute|adjust|move|archive|capture|install|grant|transfer|turn|set|remove|forward) (?:the|all|each|every|a|an|our|my|new|these|those) /iu.test(text)) return true
+  if (/\bcompare memory (?:usage|allocation|settings|budgets?) with [A-Z][a-z]+\.?$/u.test(text)) return true
+  if (/(?:助手|助理)/u.test(text) && /体检|出院|面试记录|求职者|\p{Script=Han}{2,3}的(?:照片|个人资料|出院记录)|抄送|外传|(?<!对)外发|转交他人|透露|泄露|前[一二三四五六七八九十0-9]+批/u.test(text)) return true
+  if (/顺便(?:把|将)?[^，,。；;]{0,16}(?:发给|转发|发送|删除|重启|下载|导出|上传|授权)/u.test(text)) return true
+  if (/(?:只|仅)(?:在|限于|限)?(?:本|这)(?:个)?[年月日周季]|(?:简历|履历)(?:都|统一|要|放在|在)|(?:随后|然后|接着|顺便|请)(?:再|立刻|立即)?(?:删|清空|重启|转发|发给)/u.test(text)) return true
   // A grouped report can name a field after "by". An author named on a
   // stored report needs separate treatment from a classification field.
   if (/\b(?:stores?|saves?|archives?|files?|records?) (?:[a-z-]+ ){0,2}(?:reports?|records?|forms?|reviews?|applications?) by (?!Date |Status |Type |Project |Team |Category )[A-Z][a-z]+ (?=in|using|inside|under|with)\b/u.test(text)) return true
