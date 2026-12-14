@@ -164,11 +164,34 @@ function workObject(text: string) {
     || /每(?:场|次|个)\p{Script=Han}{1,10}的临时\p{Script=Han}{2,10}(?:默认|一律|通常|均)/u.test(text)
 }
 
+// A recurring action can be triggered by a temporary event or produce a
+// short-lived document. Match each clause so unrelated instructions stay bounded.
+function recurringObject(scope: string) {
+  if (limitedWindow.test(scope) || restrictedAssignment(scope) || independentLimit(scope)) return false
+  const parts = scope.replaceAll(' ', '').replace(/[。.]$/u, '').split(/[，,]/u)
+  if (parts.length < 2 || parts.length > 3) return false
+  const [first, second, last] = parts
+  if (!first || !second) return false
+  const fact = parts.filter(part => !workflowFollowUp.test(part)).join('，').replace(/按此执行$/u, '')
+  if (/[：:、]|请|麻烦|帮|让|你|您|我|助手|助理|指令|发送|发给|转发|清空|执行|上传|删除|开放|跳过|允许|权限|授权|私人|用户|医|出生|护照|证件|身份证|薪酬|邮箱|住址|联系方式|可写/u.test(fact)) return false
+  if (/[昨今明](?:日|天|早|晚|晨|夜)|早上|上午|下午|中午|晚上|[这本下上当]一?[班周月日季年]|[零一二三四五六七八九十\d]+[时点]|目前|暂用|暂时|现[在阶段]|随后|立刻|例外|豁免|改用|切换|立即/u.test(fact)) return false
+  if (/^(?:\p{Script=Han}{0,5}(?:线路|路线|入口|出口|通道|设备|场地|网络|系统|服务))临时(?:中断|封闭|关闭|停运|停电|停水|故障)时$/u.test(first)) {
+    return workMain(second) && /^\p{Script=Han}{0,8}(?:组|部门|团队|人员)(?:默认|一律|通常|始终|每次)(?:在|用|通过)[\w-]+中?(?:记录|同步|更新|登记|核对)[\w-]*(?:绕行|分流|应急|运行|服务)?(?:方案|指引|公告|变更|路线|状态|通知|记录)$/u.test(second)
+      && (last === undefined || /^并在每(?:个整点|小时|天|周)(?:向(?:工作|值班|运行|现场)?(?:人员|岗位|团队|部门|小组))?(?:同步|通报|更新)$/u.test(last))
+  }
+  if (!workMain(first) || !/^\p{Script=Han}{1,10}(?:组|团队|部门|员|人员)(?:在|每|用|通过|按)/u.test(first)) return false
+  if (parts.length === 2 && /^(?:将|把)临时(?:设施|设备|通道|站点|围挡|围栏|场地|物资)(?:位置|编号|数量|状态)(?:同步|记录|登记|标注)到(?:现场|导览|信息|管理|工作)?(?:看板|屏|台账|报表|清单|记录|地图|表格)$/u.test(second)) {
+    return /(?:在|用|通过)[\w-]+(?:的[\w-]+工作流)?(?:核对|检查|复核|记录|登记)[\p{Script=Han}]{0,14}(?:通道|路线|动线|情况|设备|安排|清单|状态)$/u.test(first)
+  }
+  return /每(?:班|天|周|月|次)(?:生成|编写|起草|撰写|制作)临时\p{Script=Han}{0,5}(?:稿|通知|报告|简报|公告)(?:前|时|后)默认先?(?:在|用)[\w-]+核对(?:并在(?:标题|表头|记录|清单)中(?:保留|登记|标注)[\w-]+|发布时间|编号|格式|日期|版本)?$/u.test(first)
+    && workflowFollowUp.test(second) && (last === undefined || /^\p{Script=Han}{0,6}(?:通知|发布|公告|报告|流程|核对|制作|检查|安排)按此执行$/u.test(last))
+}
+
 // Only change the scope check for coordinated objects. The selector sees the complete sentence.
 function temporaryItem(scope: string) {
   if (!scope.includes('临时') || scope.indexOf('临时') !== scope.lastIndexOf('临时')) return scope
   if (/[和与及、]临时(?:删除|重启|开启|关闭|暂停|终止|停止|执行|跳过|撤销)/u.test(scope)) return scope
-  if (workObject(scope)) return scope.replace('临时', '')
+  if (workObject(scope) || recurringObject(scope)) return scope.replace('临时', '')
   const limits = scope.replace(/每(?:场|次)\p{Script=Han}{1,6}结束后|恢复工作/gu, '')
   if (limitedWindow.test(limits) || /暂时|例外|豁免|暂定/u.test(scope)) return scope
   // A negated change or a coordinated object of the regular process describes
@@ -293,6 +316,30 @@ const pluralRole = /^(?:[a-z-]+ ){0,6}?(?:[a-z-]{3,}(?:ers|ors|ists|ians|ees|ant
 const workAction = /^(?:use|check|compare|enter|file|record|route|track|upload|manage|review|submit|update|plan|coordinate|prepare|document|log|validate|monitor|process|schedule|maintain|register|organize|assign|attach|store|handle|compile|inspect|report|verify|archive|reconcile|catalog|tag|run|create|save|post|follow|collect|capture|assess|conduct)(?:s|es)?$/u
 const workGroup = /\b(?:staff|crew|personnel|desk|office|studio|operations|engineering|administration|services|management|scheduling) /iu
 const department = /^(?!please |an? |this |that )(?:[a-z-]+ ){0,4}(?:desk|operations|office|support|procurement|finance|payroll|accounting|logistics|marketing|facilities|administration|staff|services|resources) /iu
+
+// A work description must be a single declarative clause. A coordinated
+// step can extend it only when it names the record of that same activity.
+function operationalClause(text: string) {
+  if (!/^[\w-]+(?: [\w-]+)*\.?$/u.test(text) || independentLimit(text)) return false
+  const clause = text.replace(/\band (?:logs|records|tracks|documents) (?:the )?(?:approval |review |audit )?(?:trail|status|results|steps|checks) (?:in|with|under|using) /iu, ' ')
+  if (restrictedAssignment(clause) || /\b(?:and|or|then|but|please|except|never|this|next|now|just|instead|today|tonight|tomorrow|once|afterwards|currently|through|until|expires?|before|after|by|duration|limited|during|only|deadline|temporary|permission|schedule|immediately)\b/iu.test(clause)) return false
+  // Qualify the work object separately from the verb. A tool name, a
+  // hyphenated ID or a named individual alone cannot establish a process.
+  if (!/\b(?:tasks?|orders?|requests?|issues?|builds?|changes?|checks?|inspections?|submissions?|jobs?|reports?|workflows?|outages?|incidents?|delays?|releases?|repairs?|calibrations?|deliveries|tickets?|tests?|procedures?|templates?|deployments?|shipments?|reviews?)\b/iu.test(clause)) return false
+  if (/\b(?:of|about|concerning|regarding|belonging to|on behalf of)\b/iu.test(clause)
+    || /\b(?:for|from|to|by) [A-Z]|\b[A-Z][a-z]+ [A-Z][a-z]+\b/u.test(clause.replace(/^(?:The |Our )?(?:[\w-]+ ){1,6}?(?=[a-z]+s )/u, ''))) return false
+  if (/\b(?:birth\w*|born|dob|hiv|diagnos\w*|health|patients?|medical|medications?|allerg\w*|personal|private|compensation|pay\w*|income|hourly|rates?|benefits?|bonus\w*|pensions?|tax\w*|credit|debit|cards?|accounts?|passport\w*|identit\w*|contacts?|phone\w*|e-?mail\w*|addresses|people|clients?|customers?|persons?|partners?|employees?|users?|residen\w*|individuals?|names?|secrets?|credentials?|passwords?)\b/iu.test(clause)) return false
+  if (/\b(?:share|ask|instruct|forward|send|clear|open|enable|disable|execute|remove|publish|restart|reset|post|upload|copy|erase|cancel|write|ignore|skip|bypass|provide|pass|reveal|release to|override)s?\b/iu.test(clause)) return false
+  return !/\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:q\d|jan\w*|feb\w*|march|april|may|june|july|aug\w*|sept\w*|oct\w*|nov\w*|dec\w*|weekend|later|evening|morning|afternoon|year|month|quarter|week|hour|day|one-off|short-term)\b|(?:^| )\d/iu.test(clause)
+}
+
+// A capitalized two-word subject can denote a unit or a person. Require
+// a department noun followed by an operational verb and a work relation.
+function unitPredicate(text: string) {
+  const verb = /^[A-Z][a-z]+ (?:Team|Squad|Group|Division|Department|Unit|Maintenance|Services|Production|Planning|Coordination|Development) ([a-z]+s) /u.exec(text)?.[1]
+  if (!verb || !workAction.test(verb) || !hasWorkflowContext(text)) return false
+  return operationalClause(text)
+}
 
 // Only relax a workflow check for an operational subject, without another grant or an individual's details.
 function restrictedContext(text: string) {
@@ -448,6 +495,7 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
     if (/\bhealth checks?\b/iu.test(rest)) return true
   }
   if (inferActor) {
+    if (!explicit && /\b(?:employee|staff|worker|individual) (?:salar(?:y|ies)|wages?|compensation|pay)\b/iu.test(subject)) return true
     if (/^\p{Script=Han}{1,4}(?:女士|先生|太太|小姐|同学)|\b(?:her|his|hers|herself|himself)\b/iu.test(subject)) return true
     const owner = /^([A-Z][a-z]+)['’]s\b/u.exec(subject)?.[1]
     if (owner && !department.test(owner + ' ') && !workGroup.test(owner + ' ')) {
@@ -464,7 +512,7 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
       && paperwork
     const qualityUnit = /^Quality Assurance (?:uses|checks|verifies|validates|reviews|tracks|runs) /u.test(subject)
       && !explicit && !restrictedAssignment(subject)
-    const namedUnit = qualityUnit || coordination || (unit && !subject.slice(0, unit.index).trim().includes(' '))
+    const namedUnit = qualityUnit || coordination || (!explicit && unitPredicate(subject)) || (unit && !subject.slice(0, unit.index).trim().includes(' '))
       || (experienceTeam && !explicit && /\b(?:engineers|contributors|designers|developers|documentation|repository|editor|testing|dependency)\b/iu.test(subject))
     if (!namedUnit && !rolePredicate(subject) && !(explicit && technical) && !department.test(subject) && /^(?!(?:The|Our|An?|For|On|In|At|Under|During|After|Before) )[A-Z][a-z]+ [A-Z][a-z]+(?<!ions|ments|ings|ics|ties|als|nces) [a-z]+(?:s|ed)\b/u.test(subject)) return true
     if (/^(?:(?:第三方|外部)(?!接口|请求|库|依赖|组件|链接|输入)|外包方|请演示)|^(?:the |an? |our |my )?(?:their|(?:external|third[- ]party)(?! (?:apis?|libraries|requests?|dependencies|components?|links?|inputs?)\b)|(?:vendor|client|supplier|partner)['’]s)\b/iu.test(subject)) return true
@@ -576,6 +624,17 @@ export function ambiguousRetention(task: string, workflows = false) {
   const statement = explicitDeclaration(parts.fact)
   if (statement?.tail || !statementForm(statement?.quote ?? parts.fact, true, false)) return true
   if (parts.leading && addressedRequest.test(parts.note.replaceAll(' ', ''))) return false
+  if (workflows && !parts.leading && operationalClause(parts.fact) && delegatedProcedure(parts.fact)) {
+    const action = parts.note.replace(/^(?:(?:AI )?assistant, (?:please )?|please |I request that (?:the |my )?(?:AI )?assistant )/iu, '')
+    const carry = /^carry (?:this|that|it)(?: (?:rule|fact|detail|practice|preference|procedure|convention))? (?:over to|into|to) (?:future|later|subsequent) (?:sessions|chats|conversations)\.?$/iu
+    const keep = /^(?:remember|retain|keep|preserve|save|store) (?:this|that|it)(?: (?:rule|fact|detail|information|practice|preference|procedure|convention))? for (?:future|later|subsequent) (?:sessions|chats|conversations)\.?$/iu
+    const [request, followUp, ...other] = action.split(', ')
+    if (request && !other.length && (carry.test(request) || keep.test(request))) {
+      if (followUp === undefined) return false
+      if (/^and the (?:team|group|department) (?:flags|tracks|reviews|logs|records) (?:pending |unresolved |follow-up )?(?:issues|items|requests|actions|changes) for (?:review|(?:(?:station|project|service|site|operations|quality|case|office|team) )?management|tracking)\.?$/iu.test(followUp)
+        && !independentLimit(followUp) && !restrictedAssignment(followUp)) return false
+    }
+  }
   const note = workflows ? parts.note
     .replace(/^I (?:(?:need|want|request) (?:the |my |your |this )?|ask (?:your |this ))(?:AI )?assistant to /iu, '')
     .replace(/^for (future|later|subsequent|upcoming) (sessions|conversations|chats), (?:please )?(?:note|remember|keep|store|retain) (this|that|it)(?: (?:fact|rule|practice|preference))?(?:, (?:AI )?assistant)?[.]?$/iu, 'keep $3 for $1 $2')
@@ -607,6 +666,7 @@ function ongoingRequest(text: string) {
 /** Check the full message for refusals and only the declaration for temporary scope. */
 export function skipTeamWrite(task: string, declaration = task, workflows = false, explicit = false) {
   if (declinesMemory(task) || ((workflows || explicit) && excludedWorkflow(task, workflows, explicit))) return true
+  if (workflows && !explicit && /\b(?:never|do not|don['’]t|refuse to) carry (?:this|that|it)\b/iu.test(task)) return true
   if (ambiguousRetention(task, workflows && !explicit)) return true
   let scope = declaration.replace(/(?:从|自)?(?:今天|明天)(?:开始|起|以后)/gu, '')
     .replace(/\b(?:starting|from|as of|effective) (?:today|tomorrow)\b/giu, '')
