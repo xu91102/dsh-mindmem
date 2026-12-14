@@ -1,5 +1,6 @@
 /** Optional Qwen3 embedding retrieval against a trusted, operator-started loopback service. */
 import assert from 'node:assert/strict'
+import { widen } from './evidence.ts'
 import { prepareRecall } from './retrieval.ts'
 import { z } from 'zod'
 
@@ -189,7 +190,7 @@ export function prepareSemantic<T extends Source>(entries: T[], vectors: number[
 
 /** Use an explicit loopback port only after scope and original text have been verified. */
 export async function semanticPool<T extends Source>(
-  port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal, rerankPort?: number, compact = false,
+  port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal, rerankPort?: number, compact = false, reviewWidth?: number,
 ) {
   const texts = [...entries.map(item => item.quote), ...(compact ? [] : pairs(entries)), ...queryViews(task, entries)]
   if (Buffer.byteLength(JSON.stringify(texts)) > maxInputBytes) return
@@ -200,5 +201,7 @@ export async function semanticPool<T extends Source>(
   const views = all.splice((compact ? 1 : 2) * entries.length)
   const query = compact ? compactQuery(views) : meanVector(views)
   const rank = prepareSemantic(entries, all.slice(0, entries.length), compact ? undefined : all.slice(entries.length), compact)
-  return rerankPort ? rank.rerank(task, query, limit, rerankPort, signal) : rank(task, query, limit)
+  if (rerankPort) return rank.rerank(task, query, limit, rerankPort, signal)
+  const base = rank(task, query, limit)
+  return reviewWidth && entries.length > limit ? widen(base, rank(task, query, entries.length), reviewWidth) : base
 }

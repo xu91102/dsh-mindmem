@@ -8,18 +8,19 @@ import { holdout } from './holdout.ts'
 import { assessmentInput, readerInput } from './blind-input.ts'
 import { openGateway, model, type Cost } from './live-gateway.ts'
 
-const [path, dir] = process.argv.slice(2)
+const [path, dir, flag] = process.argv.slice(2)
+assert(!flag || flag === '--remaining')
 assert(path && dir && process.env.MINDMEM_HOLDOUT_LIVE === 'yes')
-const tasks = holdout(path)
+const tasks = holdout(path, flag ? 'blind' : 'previous')
 const engines = ['mindmem', 'mem0'] as const
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 const read = (path: string) => readFileSync(path, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
 const inputs = engines.map(engine => {
-  const rows = read(join(dir, engine + '.jsonl'))
+  const rows = read(join(dir, (flag ? 'blind-' : '') + engine + '.jsonl'))
   assert.equal(rows.length, tasks.length)
   return tasks.map((task, i) => {
-    const row = rows[i]
-    assert(row.id === task.id && row.engine === engine)
+    const row = flag ? rows.find(r => r.id === task.id) : rows[i]
+    assert(row.id === task.id && (flag ? row.arm === engine && row.split === 'blind' : row.engine === engine))
     const messages = readerInput(task, z.array(z.string()).parse(row.retrieved))
     return { engine, messages, requestSHA256: hash(JSON.stringify(messages)) }
   })
@@ -44,16 +45,26 @@ async function send(id: string, stage: 'answer' | 'judge', messages: ReturnType<
   return reply
 }
 const summaries = []
+const parallel = flag ? 3 : 1
 try {
-  for (const [i, task] of tasks.entries()) {
-    for (const index of i % 2 ? [1, 0] : [0, 1]) {
-      const { engine, messages, requestSHA256 } = inputs[index]![i]!
-      const id = engine + '/' + task.id
-      const answer = await send(id, 'answer', messages)
-      const judge = await send(id, 'judge', assessmentInput(task, answer.content))
-      const { correct } = z.strictObject({ correct: z.boolean() }).parse(JSON.parse(judge.content))
-      summaries.push({ engine, id: task.id, requestSHA256, answerSHA256: hash(answer.content),
-        answer: answer.cost, judge: judge.cost, correct })
+  for (let start = 0; start < tasks.length; start += parallel) {
+    const batch = await Promise.allSettled(tasks.slice(start, start + parallel).map(async (task, offset) => {
+      const i = start + offset
+      const pair = []
+      for (const index of i % 2 ? [1, 0] : [0, 1]) {
+        const { engine, messages, requestSHA256 } = inputs[index]![i]!
+        const id = engine + '/' + task.id
+        const answer = await send(id, 'answer', messages)
+        const judge = await send(id, 'judge', assessmentInput(task, answer.content))
+        const { correct } = z.strictObject({ correct: z.boolean() }).parse(JSON.parse(judge.content))
+        pair.push({ engine, id: task.id, requestSHA256, answerSHA256: hash(answer.content),
+          answer: answer.cost, judge: judge.cost, correct })
+      }
+      return pair
+    }))
+    for (const result of batch) {
+      if (result.status === 'rejected') throw result.reason
+      summaries.push(...result.value)
     }
   }
 } finally { gateway.close() }

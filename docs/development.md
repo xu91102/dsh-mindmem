@@ -53,3 +53,10 @@ node research/v4/verify.mjs
 The last two commands recompute the V4 scenario and retrieval results offline. See [evaluation methods](../research/v4/README.md#reproduction) for local embeddings, Mem0 OSS and paid reruns.
 
 See the [V5 compact retrieval evaluation](../research/v5/README.md) for the separate multi-session holdout, index time and candidate costs.
+
+See [V6](../research/v6/README.md) for repeated retrieval, automatic extraction, retention and scale tests. Offline verification needs both pinned datasets.
+
+```sh
+node research/evidence-scorecard.ts /path/to/locomo10.json /path/to/longmemeval_s_cleaned.json
+node research/scale.ts
+```

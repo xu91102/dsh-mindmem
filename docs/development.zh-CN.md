@@ -55,3 +55,10 @@ node research/v4/verify.mjs
 ```
 
 最后两条离线复算V4 问答和原文召回率。[评测方法](../research/v4/README.zh-CN.md#复现)列出向量检索、Mem0 OSS 和付费复验步骤。
+
+[V6 实测](../research/v6/README.zh-CN.md)包含重复召回、自动提取、保留和规模测试。离线检查需两份固定数据。
+
+```sh
+node research/evidence-scorecard.ts /path/to/locomo10.json /path/to/longmemeval_s_cleaned.json
+node research/scale.ts
+```

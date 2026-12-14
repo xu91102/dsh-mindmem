@@ -29,14 +29,16 @@ export function userHistory(sessions: Turn[][]) {
 }
 
 /** Fix the sample by question ID before using any labels. */
-export function holdout(path: string) {
+export function holdout(path: string, split: 'previous' | 'blind' = 'previous') {
   const data = readFileSync(path)
   assert.equal(digest(data), 'd6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442')
-  const tasks = (JSON.parse(data.toString('utf8')) as Task[])
+  const eligible = (JSON.parse(data.toString('utf8')) as Task[])
     .filter(r => r.question_type === 'multi-session' && !r.question_id.endsWith('_abs'))
-    .sort((a, b) => digest(a.question_id).localeCompare(digest(b.question_id))).slice(0, 48)
+    .sort((a, b) => digest(a.question_id).localeCompare(digest(b.question_id)))
+  const tasks = split === 'blind' ? eligible.slice(48) : eligible.slice(0, 48)
   assert.equal(digest(tasks.map(r => r.question_id).join('\n')),
-    '1ab4269bb012b47e1b81aa922f62438f9f742d3294620c16200c851a7f79fe3a')
+    split === 'blind' ? '9bff2fa7fdd94f8e5adeb0953ff607f8dfc238367b2ee3d4b502ff8e256db052'
+      : '1ab4269bb012b47e1b81aa922f62438f9f742d3294620c16200c851a7f79fe3a')
   return tasks.map(task => {
     const { entries, expected } = userHistory(task.haystack_sessions)
     assert(entries.length >= 20 && expected.length > 1)
