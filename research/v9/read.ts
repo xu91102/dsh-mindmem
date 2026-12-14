@@ -60,7 +60,7 @@ async function phase(stage: 'answer' | 'judge' | 'both', count: number) {
 }
 
 try {
-  if (study === 'v12') {
+  if (study === 'v12' || study === 'v13') {
     // Isolate answer latency from grading traffic. A restart reuses only verified responses.
     await phase('answer', Number(workers))
     await phase('judge', 5)

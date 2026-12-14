@@ -1,0 +1,42 @@
+{
+  "model": "workbuddy/deepseek-v4.1-flash",
+  "revision": "9c683759bf03bc03a814afeb74810fc30b0b1e9a",
+  "prior": "ea15f1900995e982135a5c3994f139238c78b063",
+  "documents": 39,
+  "tasks": 6,
+  "candidatesTested": 18,
+  "maxNotes": 3,
+  "arms": {
+    "none": {
+      "correct": 4,
+      "invalid": 0,
+      "calls": 6,
+      "retrieved": 0,
+      "input": 2150,
+      "output": 7,
+      "meanDS": 359.5,
+      "meanAnswerMs": 813.33
+    },
+    "mindmem": {
+      "correct": 5,
+      "invalid": 0,
+      "calls": 6,
+      "retrieved": 18,
+      "input": 3099,
+      "output": 10,
+      "meanDS": 518.17,
+      "meanAnswerMs": 2103.5
+    },
+    "mem0": {
+      "correct": 5,
+      "invalid": 0,
+      "calls": 6,
+      "retrieved": 18,
+      "input": 3235,
+      "output": 10,
+      "meanDS": 540.83,
+      "meanAnswerMs": 1077.5
+    }
+  },
+  "incompleteAttempts": 0
+}

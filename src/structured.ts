@@ -1,5 +1,6 @@
 /** Fast read over verified originals with explicit subjects. Ambiguous inputs request semantic fallback. */
 import { stemmer } from 'stemmer'
+import { calendarIntent } from './calendar.ts'
 
 type Note = { quote: string }
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -32,7 +33,7 @@ function topics(text: string) {
   return result
 }
 
-function related<T extends Note>(entries: T[], task: string, limit: number) {
+function related<T extends Note>(entries: T[], task: string, limit: number, compare: boolean) {
   const byName = new Map<string, T[]>()
   for (const item of entries) {
     for (const name of names(item.quote)) {
@@ -58,6 +59,23 @@ function related<T extends Note>(entries: T[], task: string, limit: number) {
   const focus = topics(task)
   for (const name of anchors) for (const word of words(name)) focus.delete(word)
   const matched = [...hits].filter(row => [...topics(row.quote)].some(word => focus.has(word)))
+  // A comparison of the same event needs only one unambiguous observation per subject.
+  // Keep the broader history when the descriptions differ or there are conflicting reports.
+  if (compare && anchors.length === 2 && matched.length === 2 && calendarIntent(task) === 'order') {
+    const events = new Map<string, string>()
+    for (const row of matched) {
+      const owners = anchors.filter(name => byName.get(name)!.includes(row))
+      if (owners.length !== 1) break
+      const name = owners[0]!
+      events.set(name, normalize(row.quote).replace(name, '').trim())
+    }
+    if (events.size === 2 && new Set(events.values()).size === 1) {
+      // A date or correction can be in a separate note, even if the event itself has identical wording.
+      const supplemental = [...hits].some(row => !matched.includes(row)
+        && /\p{N}|日期|时间|更正|纠正|修正|作废|无效|撤销|取消|撤回|推迟|延期|\b(?:date|time|correction|corrected|invalid(?:ated)?|superseded|cancell?ed|retracted|delayed|rescheduled)\b/iu.test(row.quote))
+      if (!supplemental) return matched
+    }
+  }
   // Preserve at least two records per subject, including the original that introduced a bridge.
   if (matched.length >= 2 && anchors.every(name => {
     const related = byName.get(name)!
@@ -81,7 +99,12 @@ export function efficientRead<T extends Note>(entries: T[], task: string, limit:
   return read(entries, task, limit, 'efficient')
 }
 
-function read<T extends Note>(entries: T[], task: string, limit: number, mode: 'structured' | 'focused' | 'efficient'): T[] | undefined {
+/** Prefer complementary sources and disambiguate parallel observations for comparison questions. */
+export function contextualRead<T extends Note>(entries: T[], task: string, limit: number): T[] | undefined {
+  return read(entries, task, limit, 'contextual')
+}
+
+function read<T extends Note>(entries: T[], task: string, limit: number, mode: 'structured' | 'focused' | 'efficient' | 'contextual'): T[] | undefined {
   const focused = mode !== 'structured'
   if (!entries.length || entries.length > 256 || limit < 2) return
   const labels = new Map<string, { name: string; count: number }>()
@@ -94,7 +117,7 @@ function read<T extends Note>(entries: T[], task: string, limit: number, mode: '
     if (label) labels.set(label, subject)
     return { item, index, label, position: subject.count++, body: normalize(parts?.[2] ?? item.quote), score: 0 }
   })
-  if (!labels.size) return related(entries, task, limit)
+  if (!labels.size) return related(entries, task, limit, mode === 'contextual')
   if (labels.size < 2 || labels.size > 48 || rows.some(row => !row.label)) return
   const query = normalize(task)
   const terms = words(task)
@@ -140,7 +163,7 @@ function read<T extends Note>(entries: T[], task: string, limit: number, mode: '
     const second = [...subjects.values()].sort((a, b) => b - a)[1]!
     const anchor = Math.min(11, second)
     const cutoff = anchor - 4
-    if (mode === 'efficient') {
+    if (mode === 'efficient' || mode === 'contextual') {
       // Discount weaker subjects only if stronger ones already cover every term they match.
       const covered = new Set(rows.flatMap(row => subjects.get(row.label)! >= anchor ? overlap[row.index]! : []))
       const additional = new Set(rows.filter(row => overlap[row.index]!.some(word => !covered.has(word))).map(row => row.label))
@@ -151,8 +174,13 @@ function read<T extends Note>(entries: T[], task: string, limit: number, mode: '
       }
     }
     for (const row of rows) {
+      // Follow-up notes that address the query directly can be more useful than introductions.
+      // A repeated title alone does not count as a body match.
+      const direct = mode === 'contextual' && row.position > 0 && overlap[row.index]!.length > 0
+        && [...words(row.body)].some(word => terms.has(word))
+      const penalty = direct ? 2 : 4
       row.score += subjects.get(row.label)! + (bridges.has(row.index) ? 4 : 0)
-        + (row.position ? -4 * Math.log1p(row.position) : 1)
+        + (row.position ? -penalty * Math.log1p(row.position) : 1)
     }
     return rows.filter(row => subjects.get(row.label)! > 0 && row.score > cutoff)
       .sort((a, b) => b.score - a.score).slice(0, Math.min(19, limit)).map(row => row.item)

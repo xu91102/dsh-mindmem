@@ -8,7 +8,7 @@ import { assertStudySeeds } from './io.ts'
 import { requests, panel, shardCount } from './auto.ts'
 
 const [root, seed, study = 'v9'] = process.argv.slice(2)
-assert(study === 'v9' || study === 'v10' || study === 'v11' || study === 'v12')
+assert(study === 'v9' || study === 'v10' || study === 'v11' || study === 'v12' || study === 'v13')
 const sectors = study === 'v10' ? [
   'furniture showrooms, product demonstrations and retail service',
   'dance academies, public technique demonstrations and class scheduling',
@@ -27,6 +27,12 @@ const sectors = study === 'v10' ? [
   'vocational schools, instructor demonstrations, lab equipment and practice workshops',
   'documentary production, image permissions, distribution licenses and footage reviews',
   'public transit depots, vehicle maintenance, shift changes and inspection reports',
+] : study === 'v13' ? [
+  'web application teams, internationalization, browser compatibility and release coordination',
+  'data warehouse teams, data catalog maintenance, import jobs and reliability reporting',
+  'public libraries, circulation workflows, collection transfers and event bookings',
+  'professional education, course authors, instructor scheduling and peer evaluation',
+  'packaging design, typography, production proofs, supplier liaison and order fulfillment',
 ] : []
 assert(root && seed && /^[a-f0-9]{32}$/u.test(seed) && process.env.MINDMEM_AUTO_LIVE === 'yes')
 const base = resolve(root)
@@ -50,7 +56,7 @@ try {
       return z.object({ messages: z.array(z.string()) }).parse(JSON.parse(response.content)).messages
     }
     const drafts: string[][] = []
-    const width: number = study === 'v11' || study === 'v12' ? 3 : 2
+    const width: number = study === 'v11' || study === 'v12' || study === 'v13' ? 3 : 2
     for (let i = 0; i < batches.length; i += width) {
       const group = await Promise.allSettled(batches.slice(i, i + width).map((_, offset) => generate(i + offset)))
       for (const row of group) {

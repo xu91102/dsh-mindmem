@@ -24,6 +24,12 @@ const panels = {
       'Kanazawa Lahti Leicester Linz Lodz Luton Malmo Matsue Metz Nagasaki Newcastle Nicosia Patras Perugia Pisa Puebla Regina Rimini Rosario Rouen ' +
       'Sendai Skopje Tainan Taunton Trieste Tromso Varna Vicenza Vigo Zlin').split(' '),
   },
+  v13: {
+    roots: 'Aster Badger Cliff Delta Flint Grove Harbor Hazel Ivory Jasmine Kite Lilac Mossy Oak Pine Rocky Spruce Swan Valley Wren'.split(' '),
+    cities: ('Aberdeen Ankara Antwerp Atlanta Austin Bangkok Baltimore Beijing Bergen Brisbane Busan Cairo Chennai Dallas Dijon Florence Dover Genoa Ghent Graz ' +
+      'Halifax Helsinki Hobart Honolulu Jaipur Kyoto Lima London Lancaster Madrid Mendoza Milan Monterrey Moscow Osaka Oslo Paris Perth Riga Rotterdam ' +
+      'Seattle Shanghai Stockholm Taipei Tokyo Toledo Turin Bremen Warsaw Zurich').split(' '),
+  },
 }
 
 type Panel = keyof typeof panels
@@ -42,7 +48,7 @@ export function panelNames(seed: string, study: Panel = 'v10') {
 
 export function freshOrder(root: string, study: Panel = 'v10') {
   const seed = readFileSync(join(root, 'seed'), 'utf8').trim()
-  const preceding = ['v9', 'v10', 'v11', 'v12']
+  const preceding = ['v9', 'v10', 'v11', 'v12', 'v13']
   const earlier = preceding.slice(0, preceding.indexOf(study)).map(version => {
     const path = new URL('../' + version + '/summary.json', import.meta.url)
     return JSON.parse(readFileSync(path, 'utf8')).seed as string

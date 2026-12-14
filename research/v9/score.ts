@@ -1,4 +1,4 @@
-/** Offline V9–V12 reports. Missing inputs, mixed runs and unmatched ledger entries fail the run. */
+/** Offline V9–V13 reports. Missing inputs, mixed runs and unmatched ledger entries fail the run. */
 import assert from 'node:assert/strict'
 import { protocol } from './study.ts'
 import { readFileSync } from 'node:fs'
@@ -109,7 +109,7 @@ function measure() {
   const index = (arm: Arm) => round(sum(results.map(row => row[arm].indexMs)))
   return {
     public: section('public'), temporal: section('time'), updates: section('updates'), combined: section(),
-    ...(study === 'v12' ? { temporalCorrect: { zh: timeAnswers(true), en: timeAnswers(false) } } : {}),
+    ...(study === 'v12' || study === 'v13' ? { temporalCorrect: { zh: timeAnswers(true), en: timeAnswers(false) } } : {}),
     coldIndexMs: { histories: histories.length, turns: sum(histories.map(h => h.entries.length)),
       mindmem: index('mindmem'), mem0: index('mem0'), reductionPct: round((1 - index('mindmem') / index('mem0')) * 100) },
     incompleteAttempts,
@@ -134,7 +134,7 @@ const scale = () => [10000, 100000, 1000000].map(size => {
 })
 
 console.log(JSON.stringify({
-  model, mem0: '3.3.1', seed, extractionSeed, ...measure(), automatic: extraction(auto, study === 'v12'),
+  model, mem0: '3.3.1', seed, extractionSeed, ...measure(), automatic: extraction(auto, study === 'v12' || study === 'v13'),
   ...(study === 'v9' ? {
     year: { mindmem: year.parse(json(join(root, 'year-mindmem.json'))), mem0: year.parse(json(join(root, 'year-mem0.json'))) },
     scale: scale(),
