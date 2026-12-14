@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { stemmer } from 'stemmer'
 import { terms } from '../plugins/mindmem/ranking.ts'
+import { linkedEvidence } from './links.ts'
 import { widen } from './evidence.ts'
 import { prepareRecall } from './retrieval.ts'
 import { z } from 'zod'
@@ -269,5 +270,6 @@ export async function localEvidencePool<T extends Source>(
   // Keep the strongest matches intact. Favor shorter alternatives for the remaining positions.
   ranked.sort((a, b) => b.score - a.score)
   for (const row of ranked.slice(Math.ceil(limit * 0.4))) row.score -= 0.12 * Math.log(Math.max(1, row.bytes / 72))
-  return ranked.sort((a, b) => b.score - a.score).slice(0, limit).map(row => row.item)
+  ranked.sort((a, b) => b.score - a.score)
+  return linkedEvidence(task, ranked.map(row => row.item), limit)
 }

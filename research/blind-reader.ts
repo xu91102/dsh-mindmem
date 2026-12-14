@@ -5,14 +5,17 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs
 import { join } from 'node:path'
 import { z } from 'zod'
 import { holdout, localTasks } from './holdout.ts'
+import { linkedTasks } from './linked.ts'
 import { assessmentInput, readerInput } from './blind-input.ts'
 import { openGateway, model, type Cost } from './live-gateway.ts'
 
 const [path, dir, flag] = process.argv.slice(2)
-assert(!flag || flag === '--remaining' || flag === '--temporal' || flag === '--dev24')
+assert(!flag || flag === '--remaining' || flag === '--temporal' || flag === '--dev24' || flag === '--updates' || flag === '--links')
 const remaining = flag === '--remaining'
 assert(path && dir && process.env.MINDMEM_HOLDOUT_LIVE === 'yes')
-const tasks = flag === '--temporal' || flag === '--dev24'
+const tasks = flag === '--links' ? linkedTasks()
+  : flag === '--updates' ? holdout(path, 'updates')
+  : flag === '--temporal' || flag === '--dev24'
   ? localTasks(path, flag === '--temporal' ? 'temporal' : 'dev24')
   : holdout(path, remaining ? 'blind' : 'previous')
 const engines = ['mindmem', 'mem0'] as const

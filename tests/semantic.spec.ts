@@ -180,3 +180,31 @@ it('ranks intact relevant turns and bounds local question inputs', async () => {
     expect(await ask(1024, rows.slice(2))).toEqual([])
   } finally { post.mockRestore() }
 })
+
+it('follows rare references through verified originals even when the last hop is not a semantic match', async () => {
+  const bridge = ['Receipt WF-912 uses record LOG-35.', 'Group B7-23 owns receipt WF-912.', 'LOG-35 goes to the east annex.']
+  const rows = [...Array.from({ length: 12 }, (_, i) => 'Receipt storage ' + i), ...bridge]
+    .map((quote, i) => ({ quote, session: String(i) }))
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({ data: input.map((s, index) => ({ index, embedding: bridge.includes(s) ? [0, 1] : [1, 0] })) })
+  })
+  try {
+    const { localEvidencePool } = await import('../src/semantic.ts')
+    const search = (key: string) => localEvidencePool(48626, rows, 'Where are receipts for ' + key + '?', 6, 4096, AbortSignal.timeout(1000))
+    const hits = await search('b7-23')
+    expect(new Set(hits).size).toBe(6)
+    expect(hits?.map(r => r.quote)).toEqual(expect.arrayContaining(bridge))
+    expect(await search('B7-234')).toEqual(rows.slice(0, 6))
+  } finally { post.mockRestore() }
+})
+
+it('caps traversals, ignores hubs and keeps the leading semantic records when there are cycles', async () => {
+  const { linkedEvidence } = await import('../src/links.ts')
+  const leading = ['result 1', 'result 2', 'result 3', 'result 4', 'result 5', 'result 6']
+  const edges = ['ABC-25 loops to LOG-35', 'LOG-35 maps to ABC-25 and WF-999', 'WF-999 uses QR-220', 'QR-220 uses OP-439']
+  const rows = [...leading, ...edges].map(quote => ({ quote: 'TEAM-11 ' + quote }))
+  expect(linkedEvidence('TEAM-11', rows, 6)).toEqual(rows.slice(0, 6))
+  expect(linkedEvidence('ABC-25', rows, 6)).toEqual([...rows.slice(6, 9), ...rows.slice(0, 3)])
+  expect(linkedEvidence('ABC-25', rows, 1)).toEqual(rows.slice(0, 1))
+})

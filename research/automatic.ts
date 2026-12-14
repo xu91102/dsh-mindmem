@@ -8,6 +8,7 @@ import { teamPanel } from './v7/panel.ts'
 import { teamPanel as round3 } from './v7/round3/panel.ts'
 import { teamPanel as round4 } from './v7/round4/panel.ts'
 import { teamPanel as round5 } from './v7/round5/panel.ts'
+import { scopedPanel } from './v8/panel.ts'
 import { openGateway, type Cost } from './live-gateway.ts'
 
 const development = [
@@ -55,8 +56,8 @@ const fresh = [
 
 export const panels = { development, fresh, pilot, round2, round3, round4, round5, v7: teamPanel }
 const panel = process.env.MINDMEM_AUTO_PANEL ?? 'development'
-assert(panel === 'development' || panel === 'fresh' || panel === 'pilot' || panel === 'round2' || panel === 'round3' || panel === 'round4' || panel === 'round5' || panel === 'v7')
-export const turns = panels[panel]
+assert(panel === 'development' || panel === 'fresh' || panel === 'pilot' || panel === 'round2' || panel === 'round3' || panel === 'round4' || panel === 'round5' || panel === 'v7' || panel === 'v8')
+export const turns: readonly (readonly [string, string, string, string?])[] = panel === 'v8' ? scopedPanel : panels[panel]
 
 /** Enforce one output file per arm and cap paid attempts even on failure. */
 export function start(arm: 'mindmem' | 'mem0' | 'statements' | 'team') {
@@ -64,9 +65,10 @@ export function start(arm: 'mindmem' | 'mem0' | 'statements' | 'team') {
   const base = join(resolve(process.env.MINDMEM_RUN_DIR), 'auto-' + arm)
   assert(!existsSync(base + '.jsonl'))
   const gateway = openGateway(base + '.sqlite', 115)
-  function record([group, id]: typeof turns[number], stored: string[], costs: Cost[]) {
+  function record([group, id, , code]: typeof turns[number], stored: string[], costs: Cost[]) {
     const matched = stored.some(text => text.toLowerCase().includes(id))
-    appendFileSync(base + '.jsonl', JSON.stringify({ arm, id, group, records: stored.length, matched, costs }) + '\n',
+    const scoped = code && stored.some(text => text.toLowerCase().includes(id) && text.toUpperCase().includes(code))
+    appendFileSync(base + '.jsonl', JSON.stringify({ arm, id, group, records: stored.length, matched, scoped, costs }) + '\n',
       { mode: 0o600 })
   }
   return { gateway, record }

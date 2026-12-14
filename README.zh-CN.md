@@ -17,6 +17,8 @@ MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 
 新增的三个客户端共用排序代码，各用独立的本地数据库，不读取 DSH 会话。下文的示例、评测和配置针对 DSH 及其研究工具。
 
+**V8 新题盲测**　[公开知识更新题和合成编号关联题](research/v8/README.md)分组对照。在 70 道公开题上，两边均找全证据，MindMem 答对 55 题，Mem0 OSS 答对 51 题，筛选加回答平均少用 9.46% 的 WorkBuddy DS V4.1 Token。合成题平均多用 0.54 Token。
+
 **V7 本地筛选**　[新题盲测、逐题用量和自动提取](research/v7/README.zh-CN.md)分别报告每题找回多少标注原话、能否找全、回答是否正确，以及筛选加回答所用的 WorkBuddy DS V4.1 Token。两个新增选项均默认关闭。
 
 **V6 多跳检索**　在已参与开发的 193 道 LoCoMo 题上，加一次模型筛选后，两轮前 20 条原话的平均召回率为 **83.06% 和 84.15%**。在另取的 73 道 LongMemEval-S 题上，首轮为 **97.9%**，Mem0 OSS 为 **94.02%**。每题另用约 7,681 个筛选 Token。两个新选项默认关闭。[逐题记录、自动提取和长期测试](research/v6/README.zh-CN.md)。
@@ -180,8 +182,8 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | `modelDirectory` | 从 `DSH_MINDMEM_MODEL` 读取可选的本地 BGE 目录。未配置模型或服务时用关键词关联检索。 |
 | `semanticPort` / `rerankPort` | 默认省略。按需启用[本机 Qwen3 服务](research/v3/README.zh-CN.md)。重排依赖嵌入服务。启用后，任务、近期上下文和核实过的候选原文会发往指定回环端口，只配置可信服务。 |
 | `compactSemantic` | 默认关闭。设为 `true` 需同时配置 `semanticPort`。每条不同原话只嵌入一次，利用同会话相邻记录的相关度。优先保留相关性最强的前四分之一，再对较长的原话适当降权。返回的原话始终完整，长证据可能被排到候选之外。见[盲测与取舍](research/v5/README.zh-CN.md)。 |
-| `localEvidence` | 可选。须设置 `semanticPort`，不能同时开启 `compactSemantic`、`evidenceCandidates` 或 `rerankPort`。无近期上下文、无写入意图、仅含可核验项目原话且以问号结尾时，本地选取原话给回答模型。可能多带无关原文。嵌入失败或超出输入上限时回到常规选择流程。 |
-| `teamStatements` | 可选。须同时开启 `projectStatements`。允许模型从中英文团队实践、工作流程和常规要求中提取项目事实，附加识别部分短期例外。可能把更多消息发给模型并写入会话日志，仍可能误记。无长期意图标记时不能覆盖同名记录。 |
+| `localEvidence` | 可选。须设置 `semanticPort`，不能同时开启 `compactSemantic`、`evidenceCandidates` 或 `rerankPort`。无近期上下文、无写入意图、仅含可核验项目原话且以问号结尾时，本地选取原话给回答模型。可按稀有字母数字编号关联最多三层记录，最多占候选名额的一半。可能多带无关原文。嵌入失败或超出输入上限时回到常规选择流程。 |
+| `teamStatements` | 可选。须同时开启 `projectStatements`。允许模型从中英文团队实践、部门分工、工作流程和常规要求中提取项目事实，附加识别部分短期例外。可能把更多消息发给模型并写入会话日志，仍可能误记。无长期意图标记时不能覆盖同名记录。 |
 | `evidenceCandidates` | 可选。只读轮次多调用一次当前模型，在同一时间预算内对已核验原话排序。需开启 `compactSemantic`，数值须大于 `maxCandidates`，与 `rerankPort` 互斥。V6 研究用 112 选 20。实际数量受可见记录和字节上限约束。更多原话会发给模型并写入会话日志。 |
 | `projectStatements` | 可选。设为 `true` 可从部分中英文第一人称项目陈述中学习长期事实。无长期意图词的新增路径不能覆盖同名记录。首轮无可用记忆或上下文时，改用短提取提示。保存仍须原话核验且本轮成功。 |
 | `directReadLimit` | 随包补丁对最多 6 条已核实的项目原话启用本地筛选。省略此项时，符合条件的读取交给模型筛选。 |

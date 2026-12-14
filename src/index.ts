@@ -17,7 +17,7 @@ import { intent, optedOut } from '../plugins/mindmem/intent.ts'
 import { refine } from './evidence.ts'
 import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
-import { shortLived, teamStatement } from './statements.ts'
+import { skipTeamWrite, teamStatement } from './statements.ts'
 import { localEvidencePool, semanticPool } from './semantic.ts'
 import { directText, fingerprint, keySchema, Projects, sensitive, spec, type MindMemEntry } from './state.ts'
 
@@ -432,7 +432,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const confirmOnly = tail && acknowledgements.some(pattern => pattern.test(tail))
       const scope = confirmOnly ? statement?.[1] ?? task : task
       const transient = declinesMemory(task)
-        || (config.teamStatements === true && shortLived(scope))
+        || (config.teamStatements === true && skipTeamWrite(scope))
         || /仅这次|只限本次|只这一次|临时|(?:这次|本次)(?!开始|起)|\b(?:just this once|this time(?! (?:on|forward)\b)|for now|only today|just for this|for this (?:request|turn) only|only for this (?:request|turn))\b/iu.test(scope)
       const durable = /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
         || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)

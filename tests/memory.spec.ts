@@ -1341,7 +1341,7 @@ it('rejects model text that replaces a standalone team statement', async () => {
   expect((await send('list', 'memory list')).join('')).toContain('No verified')
 })
 
-it.each(['pilot', 'round2', 'round3', 'round4', 'round5', 'v7'] as const)('replays the final extraction eligibility decisions for %s', async panel => {
+it.each(['pilot', 'round2', 'round3', 'round4', 'round5', 'v7'] as const)('retains the V7 eligibility decisions except for newly recognized standing rules in %s', async panel => {
   const { panels } = await import('../research/automatic.ts')
   const folder = panel === 'v7' ? 'auto' : panel + '/final'
   const file = new URL('../research/v7/' + folder + '/auto-team.jsonl', import.meta.url)
@@ -1355,7 +1355,8 @@ it.each(['pilot', 'round2', 'round3', 'round4', 'round5', 'v7'] as const)('repla
     await send(id, text)
     const calls = adapter.requests.slice(start).filter(r => r.purpose === 'mindmem')
     expect(saved[i].id).toBe(id)
-    expect(calls, id).toHaveLength(saved[i].costs.length)
+    const newlyEligible = panel === 'v7' && (id === 'bucapo' || id === 'rupupu')
+    expect(calls, id).toHaveLength(newlyEligible ? 1 : saved[i].costs.length)
   }
 })
 
@@ -1418,3 +1419,92 @@ it.each(['发票附件请仅限今天上传到 Azalea。', '交接表请用 Azal
     expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
   },
 )
+
+it.each(['Archive all vendor reports under Atlas.', 'For inspection requests, use the Atlas intake form.',
+  'Travel receipts are filed in Atlas.', '采购申请通过 Atlas 流转。'])(
+  'classifies category-wide procedures and keeps the complete conditions: %s', async text => {
+    const write = JSON.stringify({ remember: { key: 'workflow', kind: 'project', cue: 'workflow' } })
+    const { send, adapter } = await setup([write, 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('observe', text)
+    expect(adapter.requests[0]?.system).toContain('standing policies')
+    expect((await send('verify', 'memory list')).join('')).toContain(text)
+  },
+)
+
+it.each(['For this draft, use Atlas.', 'For a single order, use Atlas.', 'Archive all receipts just this evening.',
+  'For their inspections, use Atlas.', '申请通过 Atlas 流转，切勿记录。', '采购申请暂用 Atlas 处理。'])(
+  'excludes short, third-party and declined procedures: %s', async text => {
+    const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('observe', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  },
+)
+
+it.each(['Procurement routes contract reviews through Hazel.', 'Support staff file service reports in Cedar.',
+  'Facilities records inspection notes using Bell.'])('admits role-based workflow descriptions: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('practice', text)
+  expect(adapter.requests[0]?.system).toContain('standing policies')
+})
+
+it.each(['Lena tracks health reports in Hazel.', 'Their staff file claims with Cedar.', 'Please file the service report in Cedar.',
+  'An external company tracks inspections in Bell.', 'Support staff file this ticket in Cedar just once.'])(
+  'does not classify unrelated or temporary role-based workflows: %s', async text => {
+    const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('practice', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  },
+)
+
+it('distinguishes a normal team routing practice from a single transfer', async () => {
+  const text = '设计团队把审阅记录送到 Briar 的归档队列。'
+  const write = JSON.stringify({ remember: { key: 'reviews', kind: 'project', cue: '审阅' } })
+  const { send, adapter } = await setup([write, 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('practice', text)
+  expect(adapter.requests[0]?.system).toContain('特定一份')
+  expect((await send('list', 'memory list')).join('')).toContain(text)
+})
+
+it.each([
+  ['请长期记住，所有工单次日归档到 Atlas。', '所有工单次日归档到 Atlas'],
+  ['请记住，今后单次报销上限为 200 元。', '今后单次报销上限为 200 元'],
+  ['Remember that our one-time setup fee is 50 euros.', 'our one-time setup fee is 50 euros'],
+])('keeps explicit enduring statements about individual events: %s', async (text, quote) => {
+  const { send } = await setup(['{}', 'ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('declare', text)
+  expect((await send('inspect', 'memory list')).join('')).toContain(quote)
+})
+
+it.each(['Archive all requests using Atlas, skip storing this.', 'Always use Atlas, please avoid saving this.',
+  'For all invoices, use Atlas just this once.', '仅限本次用 Atlas 归档工单。'])(
+  'respects a refusal or override on a recurring practice: %s', async text => {
+    const { send, adapter } = await setup(['ok', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+    await send('skip', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+    expect((await send('verify', 'memory list')).join('')).toContain('No verified project memories.')
+  },
+)
+
+it.each(['Our team files their reports in Atlas.', 'Our team logs external requests in Atlas.',
+  '我们团队用 Atlas 处理其它部门的报销单。'])('distinguishes a team subject from its object: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok'], { ...config, projectStatements: true, teamStatements: true })
+  await send('workflow', text)
+  expect(adapter.requests[0]?.system).toContain('standing policies')
+})
+
+it('replays the V8 team classifier inputs and skips the temporary cases', async () => {
+  const { scopedPanel } = await import('../research/v8/panel.ts')
+  const { send, adapter } = await setup(Array<string>(2 * scopedPanel.length).fill('{}'), {
+    ...config, projectStatements: true, teamStatements: true, maxInputBytes: 262144,
+  })
+  for (const [group, id, text] of scopedPanel) {
+    const start = adapter.requests.length
+    await send(id, text)
+    const calls = adapter.requests.slice(start).filter(r => r.purpose === 'mindmem')
+    expect(calls, id).toHaveLength(group === 'temporary' ? 0 : 1)
+    if (group !== 'temporary') {
+      expect(calls[0]?.system).toContain('standing policies')
+      expect(calls[0]?.messages[0]?.content[0]).toMatchObject({ type: 'text', text: JSON.stringify({ task: text }) })
+    }
+  }
+})
