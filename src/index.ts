@@ -19,7 +19,7 @@ import { calendarLayout } from './calendar.ts'
 import { refine } from './evidence.ts'
 import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
-import { declinesMemory, skipTeamWrite, teamStatement, temporaryScope } from './statements.ts'
+import { ambiguousRetention, declinesMemory, skipTeamWrite, teamStatement, temporaryScope } from './statements.ts'
 import { localEvidencePool, semanticPool } from './semantic.ts'
 import { directText, fingerprint, keySchema, Projects, sensitive, spec, type MindMemEntry } from './state.ts'
 
@@ -436,8 +436,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const skipWrite = statement
         ? !statement.quote || skipTeamWrite(task, scope, config.workflowStatements, true)
           || skipTeamWrite(statement.quote, statement.quote, config.workflowStatements, true)
-        : config.teamStatements ? skipTeamWrite(task, scope, config.workflowStatements) : declinesMemory(task)
-      const temporary = temporaryScope(scope, config.workflowStatements)
+        : config.teamStatements ? skipTeamWrite(task, scope, config.workflowStatements) : declinesMemory(task) || ambiguousRetention(task)
+      const temporary = temporaryScope(scope, config.workflowStatements, !!statement)
       const durable = (statement && !statement.needsDecision) || /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
         || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
       const mayWrite = !skipWrite && !temporary && (!!statement || durable || (config.projectStatements === true

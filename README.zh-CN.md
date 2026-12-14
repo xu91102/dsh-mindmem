@@ -61,12 +61,12 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
 
-[主动记忆意图复测](research/v13/README.md#intent)使用 WorkBuddy DeepSeek V4.1 Flash 和 Mem0 OSS 3.3.1。普通陈述与主动请求各测 300 条新消息。两组独立计分，临时误存按写入任何记录计算。
+[本地语义筛选盲测](research/v13/README.md#semantic)使用 WorkBuddy DeepSeek V4.1 Flash 和 Mem0 OSS 3.3.1。600 条新合成消息中，MindMem 记全了 **390/400** 条长期信息，临时误存 **0/200**。下表按用户是否明确要求以后沿用分组。
 
 | 新消息 | MindMem 长期命中 | Mem0 长期命中 | MindMem 临时误存 ↓ | Mem0 临时误存 ↓ |
 |---|---:|---:|---:|---:|
-| 普通陈述 / Ordinary | 98.5% (197/200) | 95.5% (191/200) | 0/100 | 100/100 |
-| 主动请求 / Directed | 96.5% (193/200) | 96% (192/200) | 0/100 | 94/100 |
+| 普通陈述 / Ordinary | 95.5% (191/200) | 97% (194/200) | 0/100 | 99/100 |
+| 主动请求 / Directed | 99.5% (199/200) | 97.5% (195/200) | 0/100 | 94/100 |
 
 ### V13 首轮对照
 

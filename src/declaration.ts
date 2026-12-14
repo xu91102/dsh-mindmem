@@ -29,7 +29,7 @@ export function explicitDeclaration(task: string) {
 
 /** Indirect requests warrant a model decision, never a local write without a decision. */
 export function requestsRetention(text: string) {
-  if (/[?？\n]|私人|个人|\b(?:private|personal)\b|别|勿|不(?:需|必|要|用|想|希望|允许)|拒绝|忘掉|忽略|假设|示例|举例|演示|\b(?:not|never|don['’]t|avoid|ignore|forget|example|imagine|fictional)\b/iu.test(text)) return false
+  if (/[?？\n]|私人|个人|\b(?:private|personal)\b|(?<![类级区识])别|勿|不(?:需|必|要|用|想|希望|允许)|拒绝|忘掉|忽略|假设|示例|举例|演示|\b(?:not|never|don['’]t|avoid|refuse|ignore|forget|example|imagine|fictional)\b/iu.test(text)) return false
   const future = /(?:今后|以后|后续|将来|未来|下次|接下来|之后|往后)(?:的)?(?:对话|会话|聊天|交流|沟通|交谈)|(?:长期|项目)记忆|\b(?:future|subsequent|later|next) (?:sessions?|conversations?|chats?|interactions?|reference|use)\b|\b(?:long-term|project) memory\b/iu.test(text)
   const retain = /记住|记下|记得|牢记|记好|记着|记入|记在|保留|存入|保存|留意|写入|记一下|\b(?:remember|retain|save|store|memorize|note|keep)\b/iu.test(text)
   const addressed = /(?:请|希望|想让|麻烦|助手|助理)|\b(?:please|ask|asking|request|assistant|you)\b/iu.test(text)

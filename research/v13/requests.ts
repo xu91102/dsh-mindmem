@@ -15,3 +15,21 @@ export const confirmation = [
   'translation agencies, terminology reviews, language quality assurance and delivery coordination',
   'regional parcel networks, sorting offices, route planning and delivery reporting',
 ]
+
+/** Final holdout after evaluating the development panels. No development inputs are used here. */
+export const semantic = {
+  ordinary: [
+    'API engineering, interface schemas, contract testing and version management',
+    'machine learning infrastructure, feature stores, training runs and experiment tracking',
+    'water utilities, equipment inspections, quality sampling and maintenance reports',
+    'festival organisers, stage scheduling, vendor coordination and venue setup',
+    'wholesale florists, bouquet preparation, freshness checks and retailer deliveries',
+  ],
+  direct: [
+    'browser engineering, standards compliance, performance benchmarks and test automation',
+    'infrastructure automation, deployment templates, staging clusters and configuration review',
+    'urban planning, zoning maps, public consultations and design reviews',
+    'culinary schools, kitchen preparation, course materials and cooking workshops',
+    'bike sharing, fleet redistribution, rental station checks and repair coordination',
+  ],
+}

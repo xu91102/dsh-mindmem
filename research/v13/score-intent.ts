@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { model } from '../live-gateway.ts'
 import { extraction } from '../v9/results.ts'
 
-const root = process.argv[2]
-assert(root)
-const { seeds } = JSON.parse(readFileSync(new URL('intent-summary.json', import.meta.url), 'utf8'))
+const [root, study = 'intent'] = process.argv.slice(2)
+assert(root && (study === 'intent' || study === 'semantic'))
+const { seeds } = JSON.parse(readFileSync(new URL(study + '-summary.json', import.meta.url), 'utf8'))
 const seen = new Set<string>()
 function check(mode: 'ordinary' | 'direct') {
   const dir = join(root!, mode)

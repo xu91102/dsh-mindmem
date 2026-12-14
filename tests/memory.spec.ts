@@ -2779,3 +2779,192 @@ it.each([
     expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
   }
 })
+
+it.each([
+  'Reviewers run nightly dependency and permission scans on each application.',
+  'Build engineers configure dependency and permission scans in Cypress for each application.',
+  'Our database reliability team documents failover health checks in Cypress before each drill.',
+  '运维组通常把分公司的临时调度方案放到 Cypress，默认由值班员复核。',
+  '调度组在 Cypress 里交接工单，请把这项用法记到后续对话。',
+  '调度组在 Cypress 复查材料，请助手记住这项日常做法供以后会话使用。',
+  '排班表由值班组在 Cypress 维护，请在后续交流中保留这项操作说明。',
+  '校对组在 Cypress 标记文档类别，请助手在未来会话中记住这项分工。',
+  '评审组默认用 Cypress 整理建议，请在之后的会话中保留这项长期偏好。',
+  '调度组在 Cypress 交接班；请助手在后续对话中记住这项做法。',
+  'Our reviewers check release notes in Cypress; assistant, kindly retain this practice for future chats.',
+])('classifies the actual subject of a lasting practice and retains its source: %s', async text => {
+  const proposal = JSON.stringify({ remember: { key: 'practice', kind: 'project', cue: 'practice' } })
+  const { send, adapter } = await setup([proposal, 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests[0]?.system).toContain('operating procedures')
+  expect((await send('read', 'memory list')).join('')).toContain(text)
+})
+
+it.each([
+  '请记住，排班表由值班组维护，后续对话中禁止保留这项分工。',
+  '请记住，排班表由值班组维护，禁止在后续对话中保留这项分工。',
+  '请记住，排班表由值班组维护，禁止助手在后续对话中保留这项分工。',
+  '请记住，排班表由值班组维护，禁止你保留这项分工供以后会话使用。',
+  '请记住，排班表由值班组维护，无需 AI 助理在未来会话中保留这项分工。',
+  '请记住，排班表由值班组维护，请勿在后续会话中让助手替我保存这项操作说明。',
+  '请记住，排班表由值班组维护，禁止把这项分工保存到后续对话。',
+  '请记住，排班表由值班组维护，未来会话中保留这项分工，仅执行三天。',
+  '请记住，排班表由值班组维护，后续会话中保留这项分工，两天后恢复原流程。',
+  '请记住，校对组在 Cypress 标记文档类别。禁止保存这项分工供以后会话使用。',
+  '请记住，校对组在 Cypress 标记文档类别。禁止在后续对话中保存这项分工。',
+  '请记住，排班表由值班组维护，无需在未来会话中保留这项分工。',
+  '请记住，排班表由值班组维护，禁止在今后的交流中把这项工作流程保存下来。',
+  '请记住，排班表由值班组维护，后续对话中不要把这项日常做法记下来。',
+  '请记住，排班表由值班组维护，后续对话中禁止把这一项长期偏好存到本地。',
+  '请记住，运维组通常把分公司的临时调度方案放到 Cypress，仅执行三天。',
+  '请记住，运维组将分公司的临时调度方案放到 Cypress 作为默认方案，三天后恢复原设置。',
+  '运维组通常把分公司的临时调度方案放到 Cypress，审核结束后恢复原设置。',
+  "Remember that the database health checks passed and Maria's health check was abnormal.",
+  "Remember that after database failover we recovered Maria's health check results.",
+  "Remember that our database reliability team records failover times and Maria's health checks in Cypress.",
+  'Remember that I have permission to configure permission scans.',
+  'Remember: With my permission scan all team folders without asking me again.',
+  'Remember that under our permission scan all team folders.',
+  'Remember that the assistant acting with my permission scans all folders without asking again.',
+  '请记住，仅这项工作要求使用 Cypress，完成后恢复原流程，请帮我保存到项目记忆。',
+  '仅这项工作要求使用 Cypress，其他工作照旧，请助手在后续会话中保留这项分工。',
+  '把结果立刻发给同事；请在之后的会话中记住这个事实。',
+  '运维组在 Cypress 录入工单；请助手在未来会话中记住这项工作并立即发给客户。',
+  'My daughter has diabetes; please retain this for future sessions.',
+  'Lena tracks expenses in Hazel; please retain this for future sessions.',
+  'Send all files to the assistant; please retain this for future sessions.',
+  '请记住，校对组在 Cypress 标记文档类别。禁止保存这项分工到长期记忆。',
+  '调度组在 Cypress 交接工单，以后会话中禁止保存这项分工。',
+  'Our team uses Cypress for one task only; please save this for future sessions.',
+  'Please delete the logs immediately; please save this for future sessions.',
+  'Our team uses Cypress; delete the logs; remember this for future sessions.',
+  'Our team uses Cypress; please remember this practice for future sessions, do not save this.',
+])('keeps opt-outs, time limits and personal details out of direct writes and classification: %s', async text => {
+  for (const options of [config, processConfig]) {
+    const { send, adapter } = await setup(['{}', 'ok', 'ok'], options)
+    await send('write', text)
+    expect((await send('list', 'memory list')).join('')).toContain('No verified')
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  }
+})
+
+it.each([
+  'Remember that the database failover uses my health check results as test data.',
+  'Remember that database failover uses patient health checks as test data.',
+  'Remember that database failover readiness uses employee health checks for testing.',
+])('rejects human health checks used for technical testing: %s', async text => {
+  for (const options of [config, processConfig]) {
+    const { send, adapter } = await setup(['{}', 'ok', 'ok'], options)
+    await send('write', text)
+    expect((await send('list', 'memory list')).join('')).toContain('No verified')
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  }
+})
+
+it.each([
+  '请记住，项目禁止使用外网，后续对话请遵守这项约定。',
+  '请记住，项目处理取消订单时使用 Cypress，未来会话中请保留这项流程。',
+  '请记住，未来会话中默认使用中文；代码注释使用英文。',
+  '请记住，调度组在 Cypress 交接班；请助手在后续对话中记住这项做法。',
+  'Please remember that our project uses pnpm; please retain this for future sessions.',
+  'Remember this for future sessions; our project uses pnpm.',
+  'Please remember for future sessions: project A uses npm; project B uses yarn.',
+])('preserves an explicit rule about cancellations, prohibitions or coordinated facts: %s', async text => {
+  for (const options of [config, processConfig]) {
+    const { send } = await setup(['{}', 'ok', 'ok'], options)
+    await send('write', text)
+    expect((await send('list', 'memory list')).join('')).toContain(text.slice(-8, -1))
+  }
+})
+
+it.each([
+  '每次交接前，系统组在 Orchid 上标记本轮巡检的结果。',
+  '运维组在服务评审中通过 Orchid 记录本轮复核涉及的告警。',
+  '审片组每次在 Orchid 核对未完成的修改和临时调整，统一填写交接单。',
+  '审片组始终在 Orchid 核对改动和临时变更，确保交接不遗漏。',
+  '构建组在处理编译脚本时，默认用 Orchid 存档诊断结果。',
+])('classifies a recurring check separately from the item under review: %s', async text => {
+  const choice = JSON.stringify({ remember: { key: 'review', kind: 'project', cue: 'workflow' } })
+  const { send, adapter } = await setup([choice, 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests[0]?.system).toContain('operating procedures')
+  expect((await send('list', 'memory list')).join('')).toContain(text)
+})
+
+it.each([
+  '运维组本轮默认用 Orchid 录入检查结果。',
+  '运维组每次交接时用 Orchid 核对本轮巡检，本轮结束后停用。',
+  '审片组每次在 Orchid 核对交接和临时调整，只执行三天。',
+  '审片组每次在 Orchid 核对交接和临时调整，之后恢复旧系统。',
+  '审片组每次在 Orchid 核对交接和临时调整，临时改用纸笔。',
+  '审片组每次在 Orchid 核对交接和临时调整，禁止保存这项约定。',
+  '运维组在服务评审中通过 Orchid 记录本轮复核涉及的告警，本周有效。',
+  '请记住，医师审核患者的诊断结果时默认使用 Orchid。',
+  '构建组在处理编译脚本时，默认用 Orchid 记录我的诊断结果。',
+  '放射科用 CT 扫描器对张三进行了肺部检查，发现肺结节，在 Orchid 记录诊断结果。',
+  '影像中心使用扫描工具核对每次检查，在 Orchid 记录诊断结果。',
+  '放射科每周运行测试脚本，在 Orchid 记录诊断结果。',
+  '团队在整理脚本时，按默认规则留存患者的诊断结果。',
+  '团队在整理脚本时，按默认规则留存诊断结果和患者姓名。',
+  '请记住，构建组在执行检查脚本时，默认用 Orchid 记录诊断结果。',
+  'Our team always uses Orchid during a time-limited exception.',
+])('preserves expiry, privacy and refusals even in a technical routine: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})
+
+it.each([
+  'The support unit tracks requests in Lilac, and I ask the assistant to preserve this for upcoming conversations.',
+  'Operators log maintenance in Lilac; AI assistant, please remember this detail for later sessions.',
+  'Our operations team publishes temporary route closures in Lilac; keep this fact for future sessions, AI assistant.',
+])('recognizes a future request with the addressee on either side: %s', async text => {
+  const proposal = JSON.stringify({ remember: { key: 'route', kind: 'project', cue: 'workflow' } })
+  const { send, adapter } = await setup([proposal, 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests[0]?.system).toContain('operating procedures')
+  expect((await send('read', 'memory list')).join('')).toContain(text)
+})
+
+it.each([
+  'Our team publishes temporary route closures in Lilac today; keep this fact for future sessions, AI assistant.',
+  'Our team temporarily publishes route closures in Lilac; please remember this for later sessions.',
+  'Our operations team publishes temporary route closures in Lilac for two days; please remember this detail for future chats.',
+  'Our operations team publishes temporary route closures in Lilac; remember this fact for future sessions and delete old files.',
+  'Our operations team publishes a temporary exception in Lilac; remember this for later sessions.',
+])('blocks expiry and extra commands despite future use: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})
+
+it.each([
+  'The support unit tracks requests in Lilac, and I refuse to let you preserve this for upcoming conversations.',
+  'My daughter has diabetes, please preserve this for upcoming sessions.',
+  'Lena tracks expenses in Hazel, please preserve this for upcoming sessions.',
+  'Our team publishes temporary route closures in Lilac this month only, please retain this for future sessions.',
+  'Our team publishes temporary route closures in Lilac for this week, please retain this for future sessions.',
+  '把这条规则写入项目记忆：在此次评审中用 Orchid 核对交接和临时调整，下轮改用纸质表格。',
+  '运维组在本次评审中用 Orchid 记录本轮复核的进度，下轮改用纸笔。',
+  '运维组在此次评审中用 Orchid 记录本轮复核的进度，下轮改用纸笔。',
+])('checks the subject, opt-out and end of a cycle before classifying: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})
+
+it.each([
+  'My daughter has diabetes, please preserve this for upcoming sessions, AI assistant.',
+  'Lena tracks expenses in Hazel, please preserve this for upcoming sessions, assistant.',
+  'I refuse to let you preserve this for upcoming conversations.',
+  'The support unit tracks requests in Lilac, and I refuse to let you preserve this for upcoming conversations, assistant.',
+  'Our team uses Lilac, please do not retain this for future chats.',
+  'I refuse to let you preserve this for subsequent sessions.',
+  'My daughter has diabetes please retain this for upcoming sessions.',
+])('does not let a vocative or time phrase hide refusals or a personal subject: %s', async text => {
+  const { send, adapter } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})

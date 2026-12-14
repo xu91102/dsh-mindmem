@@ -61,12 +61,12 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS in the V13 evaluation
 
-[The memory intent follow-up](research/v13/README.md#intent) used WorkBuddy DeepSeek V4.1 Flash and Mem0 OSS 3.3.1. We scored 300 ordinary messages and 300 directed messages separately. Any write for a temporary exception counted as an error.
+[The local filtering holdout](research/v13/README.md#semantic) used WorkBuddy DeepSeek V4.1 Flash and Mem0 OSS 3.3.1. On 600 new synthetic messages, MindMem retained **390/400** durable facts and wrote records for **0/200** temporary exceptions. The panels distinguish ordinary statements from explicit requests for future use.
 
 | Follow-up | MindMem durable hits | Mem0 durable hits | MindMem temporary writes ↓ | Mem0 temporary writes ↓ |
 |---|---:|---:|---:|---:|
-| 普通陈述 / Ordinary | 98.5% (197/200) | 95.5% (191/200) | 0/100 | 100/100 |
-| 主动请求 / Directed | 96.5% (193/200) | 96% (192/200) | 0/100 | 94/100 |
+| 普通陈述 / Ordinary | 95.5% (191/200) | 97% (194/200) | 0/100 | 99/100 |
+| 主动请求 / Directed | 99.5% (199/200) | 97.5% (195/200) | 0/100 | 94/100 |
 
 ### Original V13 comparison
 

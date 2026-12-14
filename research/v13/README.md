@@ -2,6 +2,56 @@
 
 [中文首页](../../README.zh-CN.md) · [English](../../README.md) · [问答与提取汇总 / Results](summary.json) · [代码任务汇总 / Patch choices](coding/summary.json) · [V12](../v12/README.md)
 
+<a id="semantic"></a>
+## 本地语义筛选盲测 / Local filtering holdout
+
+[最终汇总 / Results](semantic-summary.json) · [在线复现 / Live runner](extract.sh) · [离线计分 / Offline scoring](score-intent.ts) · [上轮结果 / Earlier results](#intent)
+
+MindMem 把“记住这项做法”和“仅这项工作”分开处理。对用分号追加的记忆请求，先判断前半句是否描述可以沿用的项目做法。技术检查和处理临时事项的长期规则可以进入模型判断，实际授权、拒存和单次时限仍需单独检查。密钥处理没有变化。
+
+MindMem distinguishes references to a practice from limits on a single task. When a retention request follows a semicolon, the preceding statement must qualify as a project practice. The filter distinguishes technical checks from grants or personal data and a temporary object from the duration of a policy.
+
+| 消息 / Panel | 系统 / System | 规则 / Rules | 做法 / Practices | 长期命中 / Durable hits | 调用前漏记 / Before call | 调用后漏记 / After call | 临时误存 / Temporary writes | 调用 / Calls | 平均提取 Token / Tokens per message |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 普通陈述 / Ordinary | MindMem | 95 | 96 | 95.5% (191/200) | 9 | 0 | 0% (0/100) | 191 | 341.57 |
+| 普通陈述 / Ordinary | Mem0 OSS 3.3.1 | 100 | 94 | 97% (194/200) | 0 | 6 | 99% (99/100) | 300 | 7912.39 |
+| 主动请求 / Directed | MindMem | 99 | 100 | 99.5% (199/200) | 1 | 0 | 0% (0/100) | 199 | 361.25 |
+| 主动请求 / Directed | Mem0 OSS 3.3.1 | 95 | 100 | 97.5% (195/200) | 0 | 5 | 94% (94/100) | 300 | 7925.57 |
+
+合计 400 条长期消息中，MindMem 命中 **390/400（97.5%）**，Mem0 命中 **389/400（97.25%）**。MindMem 在模型调用前漏记 10 条，调用后漏记 0 条。200 条临时例外中，误存分别为 0 条和 193 条。
+
+Across the two panels, MindMem retained **390/400 (97.5%)** durable messages and Mem0 retained **389/400 (97.25%)**. MindMem missed 10 before classification and 0 after a model call. The two systems wrote records for 0 and 193 of the 200 temporary exceptions respectively.
+
+主动请求组达到 99.5%，比 Mem0 多命中 4 条。普通组少命中 3 条。合计仅领先 1 条，距离 99% 的整体目标还差 6 条。普通组 9 条本地漏记中，5 条涉及临时设施、临时摊位或临时用电等业务对象。
+
+MindMem reached 99.5% on directed requests, retaining four more durable messages than Mem0. It retained three fewer on ordinary statements. The combined result was ahead by one record and six short of the 99% target. Five of the nine local misses in this panel involved temporary facilities, stalls or power as objects of recurring work.
+
+**计分方法**　两端都使用 WorkBuddy DeepSeek V4.1 Flash，沿用[上轮设置](#intent)。普通组和主动组各有 300 条新合成消息，每组中英文各半，包含 100 条持续规则、100 条团队做法和 100 条临时例外。每条消息独立建库。长期命中要求读回的同一条记录同时包含工具名和流程编号。临时误存统计写过任何记录的例外数。平均提取 Token 包含输入和输出，除以该组全部 300 条消息，本地跳过计零。问答性能未复测。
+
+**Scoring**　Both systems used WorkBuddy DeepSeek V4.1 Flash with the [previous settings](#intent). Each panel used 300 new synthetic messages, half in each language. There were 100 standing rules, 100 team practices and 100 temporary exceptions per panel. Each message started with an empty store. A durable hit requires both identifiers in one retrieved record. Any write on an exception counts as an error. Mean extraction tokens cover model input and output across all 300 messages, including local skips at zero. This run did not measure question answering.
+
+**盲测与回归**　初次测试未达目标，两组共 600 条消息全部转为开发用例。冻结修订后的筛选代码和评测脚本，再用[十个新场景](requests.ts)和新种子生成两组消息。替换标识符前，统一字符形式、忽略大小写、空格与标点后，600 条消息互不重复，与本地保留的 21 批共 6,300 条旧消息也无重复。上轮 9 条本地漏记用于回归，模型提取后跨会话读回 9 条，未计入新成绩。实测期间的独立审查发现了英文请求末尾的称呼和拒存时间短语问题，修订与计分版本隔离。最终版本与实测版本对 600 条新消息的筛选判断相同。离线回放还逐条比对了分类请求和模拟批准后的读回内容，摘要完全一致。表中只统计在线实测。
+
+**Holdout and regression**　Both initial panels fell short of the target and all 600 messages became development inputs. We froze the revised filter and scripts before generating messages for [ten new settings](requests.ts) with fresh seeds. Before substituting identifiers we normalized Unicode and ignored case, whitespace and punctuation. All 600 messages were distinct from each other and from 6,300 retained messages in 21 historical panels. The nine earlier local misses were recovered in a separate cross-session regression run. None counted toward the holdout. Independent review prompted separate fixes to English forms of address and opt-outs with time phrases during evaluation. Across all 600 messages, the final code matched the measured code on eligibility, request content and readback under a simulated approval. Only live results are scored.
+
+**局限**　标签来自出题要求，每组只跑一次。没有逐条人工标注，不能排除同义改写。命中仅证明两个标识符同时保留。上轮和本轮样本不同，不能从分差推算代码改动的净收益。结果不覆盖 Mem0 托管服务或所有客户端。
+
+**Limits**　Labels come from generation instructions. We ran each panel once without human review of every message. Paraphrases remain possible. Matching two identifiers does not establish full semantic fidelity. The samples changed across runs, so differences cannot be attributed to the code change alone. Hosted Mem0 and other clients were outside scope.
+
+**复现 / Reproduction**　按[下方说明](#intent)准备本地嵌入服务、两套 npm 依赖和 WorkBuddy 网关密钥。命令会消耗模型额度。60 次出题和两端提取均完整。脚本使用公布的种子，重新出题时措辞和成绩可能不同。离线逐条复算及与历史批次排重需要本地原始记录，仓库只保留汇总。
+
+Use the [setup below](#intent) for the local embedding server, npm dependencies and gateway key. Live requests consume quota. All 60 generation calls completed on the first attempt. All extraction attempts completed. Fixed seeds cannot guarantee identical model output. Offline rescoring and historical comparisons require private local records.
+
+```sh
+set -eo pipefail
+umask 077
+npm ci
+npm ci --prefix research/mem0
+export RUN="$(mktemp -d)/semantic"
+MINDMEM_INTENT_LIVE=yes MINDMEM_GENERATION_RESUMES=7 bash research/v13/extract.sh semantic
+node research/v13/score-intent.ts "$RUN" semantic | cmp - "$RUN/semantic-summary.json"
+```
+
 <a id="intent"></a>
 ## 记忆意图复测 / Memory intent follow-up
 

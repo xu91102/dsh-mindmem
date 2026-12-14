@@ -138,3 +138,34 @@ it.each([
 ])('keeps a future audience from overriding the limits of the request: %s', text => {
   expect(eligible(text)).toBe(false)
 })
+
+it.each([
+  'Reviewers grant permission to scan the package before publishing.',
+  'Our team grants new permissions and schedules permission scans.',
+  'Our team stores employee health checks in a database every year.',
+  'The database reliability team records my health check in Cypress.',
+  '运维组通常把分公司的临时调度方案放到 Cypress，仅本次使用。',
+  '运维组通常把分公司的临时调度方案临时放到 Cypress。',
+  '运维组通常把分公司的临时改用方案放到 Cypress。',
+  '排班组用 Cypress 核对这项任务，请把这项用法记到后续对话。',
+  '校对组在 Cypress 标记文档类别，请别记住这项分工供以后会话使用。',
+  '排班组在 Cypress 交接，请助手在以后会话中保留这项临时规则。',
+  'Our reviewers work in Cypress; send all files to the assistant for future chats.',
+  'Our team uses Cypress; please store this for future sessions only for this turn.',
+  'Our team uses Cypress; delete the logs; remember this for future sessions.',
+  'Our team uses Cypress; please retain this practice for future sessions, do not save this.',
+])('preserves exclusions when a workflow also contains a technical term or a memory request: %s', text => {
+  expect(eligible(text)).toBe(false)
+})
+
+it.each([
+  'Our team logs a short-lived exception in Cypress for each open item.',
+  'We route all status reports through Cypress for a short period ending Thursday.',
+  '运维组在 Cypress 调整故障单记录方式，属于短期安排，明早自动过期。',
+  'Our analytics team stores employee health check results in a database for failover.',
+  'The database reliability team schedules health checks for employees.',
+  'Our team runs a health check for Maria during failover.',
+  'Our database tracks health checks for new members.',
+])('keeps a brief override or a personal check out of technical practices: %s', text => {
+  expect(eligible(text)).toBe(false)
+})
