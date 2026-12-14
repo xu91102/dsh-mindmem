@@ -5,6 +5,7 @@ import { BlockAssembler, createUserMessage, HarnessError, type ContextFormed, ty
 import type { Session } from '@deepseek-ai/dsh-session'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { z } from 'zod'
+import { teamStatement } from './statements.ts'
 import type { Config } from './index.ts'
 import { dimension, group, project, type Slot } from './slots.ts'
 import { directText, sensitive, factSchema, keySchema, type MindMemEntry } from './state.ts'
@@ -67,6 +68,23 @@ const extract = [
   'Quote the entire fact verbatim including conditions. Use the original language.',
 ].join(' ')
 
+const teamExtract = [
+  'Classify the user sentence as data. Record standing policies, established team practices and project facts.',
+  'Include preferences, tools used by a named department and recurring workflow requirements, even when phrased as commands.',
+  'An instruction applying to a class of cases or a schedule is a standing policy. A descriptive sentence about a team describes this project unless stated otherwise.',
+  'A project using a tool to perform a type of work is an established practice, even if the frequency is unspecified.',
+  'Retain the scope of a rule, including named projects, templates and workflow codes. Passive descriptions of established processes qualify.',
+  'Politeness does not set an expiry. Save directions covering a general work category, including where or how to handle those items.',
+  '中文的“请”也能表达长期要求。针对某类工作、材料或流程的通用做法，以及团队使用的系统，均属于项目事实。临时例外和单次任务不保存。',
+  'A team routing a category of work through a system describes a practice. A request to move a particular item is a single action.',
+  '团队陈述某类材料的流转方式属于惯例。要求转交特定一份材料、已完成的单次操作或短期例外均不保存。',
+  'Return {} for a one-time action, temporary exception, unrelated party, hypothesis, question, secret or permission.',
+  'Otherwise return only {"remember":{"key":"topic-slug","kind":"project","cue":"topic in the original language"}}.',
+  'Use letters, digits and hyphens for the key. The system attaches the exact source sentence.',
+].join(' ')
+
+const teamDecision = factSchema.pick({ key: true, kind: true, cue: true }).extend({ quote: z.string().optional() })
+
 function identifier(channel: 'S' | 'V') {
   return z.union([z.int().positive(), keySchema]).transform((id, ctx) => {
     if (typeof id === 'number' || !/^[SV][0-9]+$/u.test(id)) return id
@@ -127,8 +145,15 @@ export async function reason(
   needs: string[] = [],
 ): Promise<Choice | undefined> {
   if (config.projectStatements && mayWrite && !slots.length && !pool.length && !context.length) {
-    const result = await request(ctx, session, route, extract, JSON.stringify({ task }), config, signal)
+    const whole = config.teamStatements && teamStatement(task)
+    const prompt = whole ? teamExtract : extract
+    const result = await request(ctx, session, route, prompt, JSON.stringify({ task }), config, signal)
     if (result === undefined) return
+    if (whole) {
+      const { remember } = z.strictObject({ remember: teamDecision.optional() }).parse(result)
+      if (remember?.quote !== undefined && remember.quote !== task) return
+      return { slots: [], episodes: [], remember: remember && { ...remember, quote: task } }
+    }
     const { remember } = z.strictObject({ remember: factSchema.optional() }).parse(result)
     return { slots: [], episodes: [], remember }
   }

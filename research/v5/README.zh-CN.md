@@ -6,7 +6,7 @@
 
 ## 跨会话盲测
 
-[预先约定的口径](protocol.md) · [冻结的源码摘要](freeze.json) · [MindMem 排名](mindmem.jsonl) · [Mem0 排名](mem0.jsonl) · [回答与判分用量](reader.jsonl)
+[预先约定的口径](protocol.md) · [结果汇总](summary.json)
 
 | 48 题，每题单独建索引 | MindMem 轻量模式 | Mem0 OSS 3.3.1 |
 |---|---:|---:|
@@ -19,7 +19,7 @@
 | 每题作答平均 DS 输入加输出 Token | 1,420.71 | 1,648.96 |
 | 额外判分 DS Token 总量 | 7,225 | 7,480 |
 
-[逐题对照表](paired.csv)显示，MindMem 在 3 题找到更多证据，5 题更少，40 题持平。两边命中的证据总数相同。每题的标注数量不同，按题平均产生了 0.17 个百分点的差距，不足以证明召回稳定领先。MindMem 有 47 题的候选更短，40 题建索引更快。
+逐题对照表显示，MindMem 在 3 题找到更多证据，5 题更少，40 题持平。两边命中的证据总数相同。每题的标注数量不同，按题平均产生了 0.17 个百分点的差距，不足以证明召回稳定领先。MindMem 有 47 题的候选更短，40 题建索引更快。
 
 [LongMemEval](https://github.com/xiaowu0162/LongMemEval) 提供跨会话问题及逐条证据标注。为控制调用量，在 [S 清洗版](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/tree/98d7416c24c778c2fee6e6f3006e7a073259d48f) 121 道可回答的跨会话题中，按题号 SHA-256 升序取前 48 题，全部计分。冻结前检查了字段、样本量、适用条件和输入长度。调参使用 LoCoMo。Mem0 先开始建索引，MindMem 冻结后开始运行。两边检索全部结束后才计算成绩。这批题现已揭晓，不宜再次作为未见盲测集。
 
@@ -41,18 +41,18 @@ V4 平均每题 154.92 个 DS Token 来自另一套 112 个短场景。本次 48
 
 | LoCoMo 回归 | 平均召回率 | 找全证据 | 平均候选 Token | 建索引总耗时 |
 |---|---:|---:|---:|---:|
-| [MindMem 轻量模式](compact-eval.jsonl) | 67.11% | 72/193 | 605 | 120.187 秒 |
-| [Mem0 OSS](oss-old.jsonl) | 50.26% | 41/193 | 613 | 122.431 秒 |
+| MindMem 轻量模式 | 67.11% | 72/193 | 605 | 120.187 秒 |
+| Mem0 OSS | 50.26% | 41/193 | 613 | 122.431 秒 |
 
 [V4 原模式](../v4/README.zh-CN.md#多跳原文检索)分别对每条发言和相邻的两条发言做嵌入。轻量模式在 DSH 内对不同原文各编码一次，用同会话相邻记录与问题的相关度补充线索。识别到英文说话人姓名时，提高第一人称改写的权重。保留最相关的前四分之一，再按 UTF-8 字节数对较长的原话做有上限的对数降权。排序后独立统计完整原话的 Token。要启用可在配置了 `semanticPort` 的情况下设置 `compactSemantic: true`。默认语义排序仍使用相邻发言嵌入。移除该项即可恢复相邻发言嵌入，无需迁移已保存的记录。
 
 ## 复现
 
-使用 Node 24.22.3 和上方指定数据文件。计分脚本会核对数据及题号摘要、来源位置及去重、候选全文长度和作答请求摘要，不需要凭据。
+使用 Node 24.22.3 和上方指定数据文件。计分脚本会核对数据及题号摘要、来源位置及去重、候选全文长度和作答请求摘要，不需要凭据。将 DATA 设为该文件路径，RUN 设为本地结果目录。
 
 ```sh
 npm ci
-node research/blind-scorecard.ts /path/to/longmemeval_s_cleaned.json
+node research/blind-scorecard.ts "$DATA" "$RUN"
 npm ci --prefix research/mem0
 ```
 

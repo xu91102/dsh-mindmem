@@ -28,16 +28,22 @@ export function userHistory(sessions: Turn[][]) {
   return { entries, expected: [...labels].map(text => seen.get(text)!) }
 }
 
-/** Fix the sample by question ID before using any labels. */
-export function holdout(path: string, split: 'previous' | 'blind' = 'previous') {
+/** Pin eligible IDs. Temporal and update tasks require labeled user evidence in at least two sessions. */
+export function holdout(path: string, split: 'previous' | 'blind' | 'temporal' | 'updates' = 'previous') {
   const data = readFileSync(path)
   assert.equal(digest(data), 'd6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442')
+  const crossSession = split === 'temporal' || split === 'updates'
   const eligible = (JSON.parse(data.toString('utf8')) as Task[])
-    .filter(r => r.question_type === 'multi-session' && !r.question_id.endsWith('_abs'))
+    .filter(r => !r.question_id.endsWith('_abs') && (crossSession
+      ? r.question_type === (split === 'updates' ? 'knowledge-update' : 'temporal-reasoning')
+        && r.haystack_sessions.filter(s => s.some(t => t.role === 'user' && t.has_answer === true)).length >= 2
+      : r.question_type === 'multi-session'))
     .sort((a, b) => digest(a.question_id).localeCompare(digest(b.question_id)))
-  const tasks = split === 'blind' ? eligible.slice(48) : eligible.slice(0, 48)
+  const tasks = crossSession ? eligible : split === 'blind' ? eligible.slice(48) : eligible.slice(0, 48)
   assert.equal(digest(tasks.map(r => r.question_id).join('\n')),
-    split === 'blind' ? '9bff2fa7fdd94f8e5adeb0953ff607f8dfc238367b2ee3d4b502ff8e256db052'
+    split === 'updates' ? 'f0de4022c7d05bd334e3d9c7a13a5861d39dc67e8a96386fa37bf085021af84c'
+    : split === 'temporal' ? 'd3f96e91c55b87d2ead04e0933ca7f970e66ca77d9b97bef5fe5ae4dfef72119'
+    : split === 'blind' ? '9bff2fa7fdd94f8e5adeb0953ff607f8dfc238367b2ee3d4b502ff8e256db052'
       : '1ab4269bb012b47e1b81aa922f62438f9f742d3294620c16200c851a7f79fe3a')
   return tasks.map(task => {
     const { entries, expected } = userHistory(task.haystack_sessions)
@@ -60,4 +66,9 @@ export function verifyHits(
     return total + count(text)
   }, 0)
   return { recall: expected.filter(id => ids.includes(id)).length / expected.length, tokens }
+}
+
+/** The local ranker uses 24 prior tasks for development and a disjoint temporal evaluation. */
+export function localTasks(path: string, panel: 'dev24' | 'temporal') {
+  return panel === 'dev24' ? holdout(path).slice(0, 24) : holdout(path, panel)
 }

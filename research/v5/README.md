@@ -6,7 +6,7 @@
 
 ## Multi-session holdout
 
-[Protocol](protocol.md) · [Source fingerprints](freeze.json) · [MindMem results](mindmem.jsonl) · [Mem0 results](mem0.jsonl) · [Reader and judge usage](reader.jsonl)
+[Protocol](protocol.md) · [Summary](summary.json)
 
 | 48 questions, one new index per question | MindMem compact | Mem0 OSS 3.3.1 |
 |---|---:|---:|
@@ -19,7 +19,7 @@
 | Mean DS input plus output per answer | 1,420.71 | 1,648.96 |
 | Additional DS tokens for grading | 7,225 | 7,480 |
 
-In the [paired results](paired.csv), MindMem found more evidence on 3 questions, less on 5 and the same amount on 40. Questions carry different numbers of labels. Equal weighting by question explains the 0.17 percentage point difference despite identical total hit counts. This difference does not establish a reliable recall advantage. MindMem returned fewer tokens on 47 questions and indexed faster on 40.
+In the paired results, MindMem found more evidence on 3 questions, less on 5 and the same amount on 40. Questions carry different numbers of labels. Equal weighting by question explains the 0.17 percentage point difference despite identical total hit counts. This difference does not establish a reliable recall advantage. MindMem returned fewer tokens on 47 questions and indexed faster on 40.
 
 The [LongMemEval release](https://github.com/xiaowu0162/LongMemEval) supplies multi-session questions and turn-level evidence labels. Of 121 answerable multi-session questions in the [cleaned S dataset](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/tree/98d7416c24c778c2fee6e6f3006e7a073259d48f), we took the first 48 in SHA-256 order of question ID. This fixed-size sample limits model usage. Every selected question remains in the denominator. We checked the schema, sample size, eligibility and input sizes before freezing retrieval. We used LoCoMo for development. The OSS job began before the MindMem freeze. We withheld results until both retrieval runs completed. The sample has now been evaluated and should not be reused as an unseen test.
 
@@ -41,18 +41,18 @@ The V4 result of 154.92 DS tokens per task came from 112 short synthetic tasks. 
 
 | LoCoMo regression | Mean recall | Complete | Mean candidate tokens | Total index time |
 |---|---:|---:|---:|---:|
-| [MindMem compact](compact-eval.jsonl) | 67.11% | 72/193 | 605 | 120.187 s |
-| [Mem0 OSS](oss-old.jsonl) | 50.26% | 41/193 | 613 | 122.431 s |
+| MindMem compact | 67.11% | 72/193 | 605 | 120.187 s |
+| Mem0 OSS | 50.26% | 41/193 | 613 | 122.431 s |
 
 The original [V4 result](../v4/README.md#source-retrieval) used both turn and adjacent-pair embeddings. Compact mode encodes each distinct quote once in DSH, estimates neighbor support from query similarity within the same session, and favors first-person wording for queries with known speaker names. It protects the strongest quarter of candidates, then discounts long quotes using a capped log penalty on UTF-8 bytes. Token counts are measured independently after ranking. Set `compactSemantic: true` together with `semanticPort` to enable this option. The default ranking still uses pair embeddings. Remove the option to restore pair embeddings. No stored records change.
 
 ## Reproduce
 
-Use Node 24.22.3 and the pinned file linked above. The scorecard verifies the dataset and sample, source positions and distinctness, full quote costs and reader message digests. It needs no credentials.
+Use Node 24.22.3 and the pinned file linked above. The scorecard verifies the dataset and sample, source positions and distinctness, full quote costs and reader message digests. It needs no credentials. Set DATA to the pinned file and RUN to your local results directory.
 
 ```sh
 npm ci
-node research/blind-scorecard.ts /path/to/longmemeval_s_cleaned.json
+node research/blind-scorecard.ts "$DATA" "$RUN"
 npm ci --prefix research/mem0
 ```
 

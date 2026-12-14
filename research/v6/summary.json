@@ -135,32 +135,6 @@
     }
   },
   "automatic": {
-    "development": {
-      "mindmem": {
-        "constant": 6,
-        "implicit": 0,
-        "temporary": 0,
-        "temporaryWrites": 0,
-        "calls": 8,
-        "ds": 378.17
-      },
-      "statements": {
-        "constant": 8,
-        "implicit": 4,
-        "temporary": 0,
-        "temporaryWrites": 0,
-        "calls": 12,
-        "ds": 127.5
-      },
-      "mem0": {
-        "constant": 8,
-        "implicit": 4,
-        "temporary": 4,
-        "temporaryWrites": 4,
-        "calls": 18,
-        "ds": 7855.78
-      }
-    },
     "fresh": {
       "mindmem": {
         "constant": 4,

@@ -1,0 +1,78 @@
+{
+  "temporal": {
+    "questions": 92,
+    "labels": 218,
+    "mindmem": {
+      "meanRecallPct": 98.88,
+      "hits": 214,
+      "complete": 89,
+      "meanQuoteTokens": 903.52,
+      "correct": 69,
+      "meanSelectorDS": 0,
+      "meanAnswerInput": 1433.4,
+      "meanAnswerOutput": 57.37,
+      "meanSelectAndAnswerDS": 1490.77,
+      "meanGradingDS": 164.02
+    },
+    "mem0": {
+      "meanRecallPct": 96.74,
+      "hits": 206,
+      "complete": 86,
+      "meanQuoteTokens": 1069.55,
+      "correct": 71,
+      "meanSelectorDS": 0,
+      "meanAnswerInput": 1607.78,
+      "meanAnswerOutput": 52.61,
+      "meanSelectAndAnswerDS": 1660.39,
+      "meanGradingDS": 159.35
+    },
+    "reductionPct": 10.22,
+    "cheaper": 79,
+    "higherRecall": 6,
+    "lowerRecall": 0
+  },
+  "automatic": {
+    "team": {
+      "constant": 22,
+      "implicit": 23,
+      "temporary": 0,
+      "temporaryWrites": 0,
+      "calls": 45,
+      "meanDS": 175.63
+    },
+    "mem0": {
+      "constant": 24,
+      "implicit": 23,
+      "temporary": 22,
+      "temporaryWrites": 22,
+      "calls": 72,
+      "meanDS": 7872.26
+    }
+  },
+  "previous": {
+    "questions": 48,
+    "mindmem": {
+      "meanRecallPct": 93.89,
+      "complete": 40,
+      "meanQuoteTokens": 852.63
+    },
+    "mem0": {
+      "meanRecallPct": 92.19,
+      "complete": 40,
+      "meanQuoteTokens": 1060.1
+    }
+  },
+  "priorBlind": {
+    "questions": 73,
+    "mindmem": {
+      "meanRecallPct": 95.39,
+      "complete": 65,
+      "meanQuoteTokens": 844.4
+    },
+    "mem0": {
+      "meanRecallPct": 94.02,
+      "complete": 63,
+      "meanQuoteTokens": 908.14
+    }
+  }
+}

@@ -1,12 +1,16 @@
 # MindMem evaluation
 
-**English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Per-question data](locomo-80.json) · [Mem0 results](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
+**English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Question split](locomo-split.ts) · [Mem0 results](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
+
+[V8 results and reproduction](v8/README.md) cover knowledge updates, synthetic chains and automatic extraction. We publish aggregate measurements, split definitions and scripts. For each new run, set `umask 077` and use `RUN=$(mktemp -d)` outside this checkout. Keep source datasets, generated panels, per-question logs, credentials and local databases private. Scorecards read files from that run and work offline. Fresh model outputs and timings may vary.
+
+[V7 local selection](v7/README.md) compares cross-session temporal reasoning, selection plus answer usage and bilingual automatic extraction.
 
 [V6 repeated retrieval](v6/README.md) reports two runs on development and held-out questions, automatic extraction, a simulated year and 100,000 synthetic records.
 
 [V5 holdout](v5/README.md) compares 20 complete turns, indexing and WorkBuddy answers on a separate dataset and reports LoCoMo regressions independently.
 
-[V4 paired runs](v4/README.md) report two complete 112-task comparisons and the 193-question retrieval results. [V3 same-model evaluation](v3/README.md) covers DS responses on 112 scenarios, retrieval on 193 questions and cost. The earlier lexical experiments and historical QA follow below.
+[V4 results](v4/README.md) report the final 112-task comparison and the 193-question retrieval results. [V3 same-model evaluation](v3/README.md) covers DS responses on 112 scenarios, retrieval on 193 questions and cost. The earlier lexical experiments and historical QA follow below.
 
 <a id="retrieval"></a>
 ## Multi-hop retrieval at 20 candidates
@@ -31,7 +35,7 @@ node research/multihop.ts /path/to/locomo10.json eval
 | Open-domain (59) | 13 | 17 | 18 | 6 | 1 |
 | Single-hop (626) | 426 | 471 | 519 | 103 | 10 |
 
-The last two columns compare linked and old results question by question. Multi-hop recall was 28.87%, 43.95% and 47.84% respectively. Links contributed 3.89 percentage points over direct matching. On the 68 development multi-hop questions, complete counts were 7, 17 and 19. See the [full retrieval results](../README.md#benchmarks) for token and timing data.
+The last two columns compare linked and old results question by question. Multi-hop recall was 28.87%, 43.95% and 47.84% respectively. Links contributed 3.89 percentage points over direct matching. See the [full retrieval results](../README.md#benchmarks) for token and timing data.
 
 ## Earlier question-answering experiment
 
@@ -41,7 +45,7 @@ The following results predate the linked ranker. They measure public QA. The [of
 
 ### Recompute the scorecard
 
-Run `node research/scorecard.ts` at the repository root. The [data file](locomo-80.json) contains public IDs, categories, routes, Mem0 verdicts and four sets of statistics. Each arm includes a binary `score`, source `recall`, input tokens (`input`) and summed model time (`ms`). The [script](scorecard.ts) checks sample counts, IDs and ranges, then reports scores, routes, misses and cost by category. No Python or API key is needed. It reuses saved verdicts without generating or judging new answers.
+Run `node research/scorecard.ts /path/to/locomo-80.json` with a local JSON array. Each row contains `id`, `category`, `route`, `mem0` and the four arms `strict`, `bounded`, `adaptive` and `control`. Each arm includes a binary `score`, source `recall`, input tokens (`input`) and summed model time (`ms`). The [script](scorecard.ts) checks sample counts, IDs and ranges, then reports scores, routes, misses and cost by category. No Python or API key is needed. It reuses saved verdicts without generating or judging new answers.
 
 - **Sampling** · A [fixed sample](sample.py) with seed `261116223` draws eight non-adversarial questions per conversation, stratified by category. Conversation index 8 starts at question index 16. We examined failures during tuning. The panel has 18 open-domain questions out of 80 versus 96 out of 1,540 in the published full suite.
 - **Pairing** · Match `question_id` and `category_name` to Mem0 Platform's `cutoff_results.top_200.score`. Mem0 used GPT-5 to read and judge. We used `deepseek-v4.1-flash` in both roles with the [upstream harness](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b). These differences confound model, judge and memory effects.
@@ -61,13 +65,13 @@ Run `node research/scorecard.ts` at the repository root. The [data file](locomo-
 
 All nine routed misses have verifiable labels. Source coverage alone cannot explain the final verdict.
 
-| Evidence | IDs | What to check |
+| Evidence | Misses | What to check |
 |---|---|---|
-| Missing | `conv4_q67`, `conv5_q43`, `conv6_q18` | Distinguish people and topics, then retrieve intermediate references. |
-| Partial | `conv3_q68`, `conv5_q44`, `conv8_q43` | Look for missing events and double counting across time. |
-| Complete | `conv3_q4`, `conv4_q6`, `conv7_q77` | Hold quotes fixed and check names, dates and unsupported conclusions. |
+| Missing | 3 | Distinguish people and topics, then retrieve intermediate references. |
+| Partial | 3 | Look for missing events and double counting across time. |
+| Complete | 3 | Hold quotes fixed and check names, dates and unsupported conclusions. |
 
-On 19 labeled multi-hop questions, `bounded` recalled 82.28% versus 74.21% for direct reading. Both answered 18 of 20 correctly. Across all 80, bounded selection recovered three answers and lost five against direct reading. For `conv6_q18`, a book recommendation question, it found half the labeled material and answered correctly. Direct reading missed every source and failed.
+On 19 labeled multi-hop questions, `bounded` recalled 82.28% versus 74.21% for direct reading. Both answered 18 of 20 correctly. Across all 80, bounded selection recovered three answers and lost five against direct reading.
 
 ### What would establish a lead?
 

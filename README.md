@@ -6,7 +6,7 @@
 
 MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Save a build command, a review convention or a lesson from a previous incident. In a fresh session, DSH can look up the original message, apply the rule to the current task and show you where it came from.
 
-[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Per-question data](research/v6/README.md) · [MIT](LICENSE)
+[DSH quick start](#quick-start) · [Claude Code, Codex & Cursor](plugins/mindmem/README.md) · [Benchmarks](#benchmarks) · [Development and acceptance](docs/development.md) · [Paper](#paper) · [MindMem and Mem0](#comparison) · [Results and reproduction](research/v8/README.md) · [MIT](LICENSE)
 
 | Client | How recall works | Get started |
 |---|---|---|
@@ -17,11 +17,15 @@ MindMem is a TypeScript memory plugin for [DeepSeek Harness](https://github.com/
 
 The three additional clients share ranking code and use separate local databases. They never read DSH sessions. The examples, benchmarks and settings below cover DSH and its research tools.
 
+**V8 holdout** · On all 70 eligible knowledge updates, both engines retrieved every labeled turn. MindMem answered 55 correctly against 51 for Mem0 OSS and used 9.46% fewer WorkBuddy DS V4.1 tokens for selection and answering. The [separate synthetic reference chains](research/v8/README.md) cost MindMem 0.54 more tokens per question.
+
+**V7 local selection** · [Held-out results, usage and automatic extraction](research/v7/README.md) measure source recall, complete evidence, answer quality and total WorkBuddy DS V4.1 tokens for selection and answering. Both options default to off.
+
 **V6 multi-hop retrieval** · With an extra model pass, mean source Recall@20 reached **83.06% and 84.15%** on two runs of 193 LoCoMo development questions. On 73 separate LongMemEval-S questions, the first run reached **97.9%** against **94.02%** for Mem0 OSS. The extra pass used about 7,681 tokens per question. Both new options default to off. [Results, automatic extraction and retention](research/v6/README.md).
 
-**V5 holdout** · On 48 unseen LongMemEval-S questions, compact mode and Mem0 OSS achieved **92.36% and 92.19%** mean source recall. Both found 125/139 labeled turns. Compact mode cut total index time by **15.31%** and candidate tokens by **20.09%**. It reached only 67.11% on the earlier LoCoMo panel, so the original mode remains the default. [See the paired data and WorkBuddy results](research/v5/README.md).
+**V5 holdout** · On 48 unseen LongMemEval-S questions, compact mode and Mem0 OSS achieved **92.36% and 92.19%** mean source recall. Both found 125/139 labeled turns. Compact mode cut total index time by **15.31%** and candidate tokens by **20.09%**. It reached only 67.11% on the earlier LoCoMo panel, so the original mode remains the default. [See the comparison and WorkBuddy results](research/v5/README.md).
 
-**V4 comparison** · On 193 LoCoMo multi-hop questions, source Recall@20 was **75.83% for MindMem and 50.26% for Mem0 OSS** with the same Qwen3 embedding model and no reranking. On a separate 112-task panel, WorkBuddy DeepSeek V4.1 Flash used **154.92 and 249.50 tokens per task**, respectively. [See the full results, records and limitations](research/v4/README.md).
+**V4 comparison** · On 193 LoCoMo multi-hop questions, source Recall@20 was **75.83% for MindMem and 50.26% for Mem0 OSS** with the same Qwen3 embedding model and no reranking. On a separate 112-task panel, WorkBuddy DeepSeek V4.1 Flash used **154.92 and 249.50 tokens per task**, respectively. [See the results, methods and limitations](research/v4/README.md).
 
 ### One project, two sessions
 
@@ -74,7 +78,7 @@ WorkBuddy DeepSeek V4.1 Flash answered all 112 synthetic tasks for each system. 
 
 At least four of the 16 OSS misuse flags involve rejection or historical context. The strict count includes these mentions. See [judge limitations](research/v4/README.md#judge).
 
-The small, explicit histories let MindMem select records locally. More complex requests still incur a model selection call. [Results and raw data](research/v4/README.md) cover both complete comparisons, the separate retrieval experiment and known limits. [V3](research/v3/README.md) retains the historical retest estimates. V4 did not measure hosted Mem0 or automatic fact extraction.
+The small, explicit histories let MindMem select records locally. More complex requests still incur a model selection call. [Results and methods](research/v4/README.md) cover the final comparison, the separate retrieval experiment and known limits. [V3](research/v3/README.md) retains the historical retest estimates. V4 did not measure hosted Mem0 or automatic fact extraction.
 
 ## Multi-hop retrieval with lexical linking
 
@@ -111,7 +115,7 @@ This 80-question LoCoMo regression panel **predates the new ranker**. The origin
 - **Multi-hop reasoning** scored 18/20, one behind [Mem0 on those questions](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json). **Open-domain reasoning** accounted for six of the nine routed misses.
 - Among 78 questions with verifiable labels, source recall was 81.86% for routing, 82.54% for capped active selection and 83.25% for direct reading. That experiment allowed 200 initial candidates, a different budget from the retrieval test above.
 
-Against Mem0, routing recorded five wins, four losses and 71 ties. MindMem used DeepSeek V4.1 Flash as reader and judge. Mem0 used GPT-5. We sampled eight questions per conversation and used this panel for tuning. **These results do not establish an overall lead.** Run `node research/scorecard.ts` to [check the numbers offline](research/README.md).
+Against Mem0, routing recorded five wins, four losses and 71 ties. MindMem used DeepSeek V4.1 Flash as reader and judge. Mem0 used GPT-5. We sampled eight questions per conversation and used this panel for tuning. **These results do not establish an overall lead.** With a local result file, run `node research/scorecard.ts /path/to/locomo-80.json` to [check the numbers offline](research/README.md).
 
 ### Full benchmark coverage
 
@@ -187,6 +191,8 @@ See the [example patch](src/mindmem.patch.yml).
 | `modelDirectory` | Optional local BGE directory from `DSH_MINDMEM_MODEL`. With no models or services configured, the plugin uses lexical linking. |
 | `semanticPort` / `rerankPort` | Omitted by default. Enable [local Qwen3 services](research/v3/README.md) explicitly. Reranking requires embeddings. Only configure trusted loopback listeners. They receive tasks, recent context and verified candidate quotes. |
 | `compactSemantic` | Off by default. Set to `true` with `semanticPort`. Embed each distinct quote once and use neighboring scores within a session. Protect the strongest quarter of the shortlist, then apply a bounded length penalty. Returned quotes stay intact. Long evidence can fall outside the shortlist. See [holdout results and trade-offs](research/v5/README.md). |
+| `localEvidence` | Optional. Requires `semanticPort` with `compactSemantic`, `evidenceCandidates` and `rerankPort` off. Locally select verbatim project quotes for standalone read-only questions ending in a question mark. Rare alphanumeric references can connect up to three levels of records in at most half the shortlist. Extra unrelated quotes may reach the answer model. Embedding errors and oversized input fall back to the usual selection path. |
+| `teamStatements` | Optional. Requires `projectStatements`. Consider English and Chinese team practices, department workflows and recurring requirements and filter additional short-term exceptions. More messages may reach the model and log. False writes remain possible. Without a durability marker, this path cannot overwrite a key. |
 | `evidenceCandidates` | Optional. Add one logged call to the same model for read-only turns within the existing timeout. Requires `compactSemantic`, a value above `maxCandidates` and no `rerankPort`. V6 tested 112 to select 20. Visible rows and byte limits apply. More verified quotes can reach the provider and session log. |
 | `projectStatements` | Optional. Set to `true` to consider standalone English or Chinese first-person project facts. This additional path cannot replace existing keys without a durability marker. With no available memory and no prior context, eligible writes use a shorter extraction prompt. Successful completion and exact quote checks still apply. |
 | `directReadLimit` | The bundled patch enables local selection for up to six verified project quotes. Omit this field to use the selector on eligible reads. |
@@ -213,7 +219,7 @@ After a successful turn, a serial queue generates embeddings, skips exact duplic
 
 Manual search combines optional cosine similarity with query coverage weighted by word rarity in visible records. Recency breaks ties. Automatic recall also indexes verified quotes. It makes one pass from direct matches to adjacent visible records in each session and records linked by uncommon terms. Only the strongest link contributes to each candidate. Promoted records cannot expand again. The plugin checks current revisions again before injecting any selected evidence.
 
-For a first-turn read with only verbatim project records, local selection matches significant terms and bilingual task types. It can follow one capitalized identifier to a second source. A miss injects nothing, so a paraphrase with no matching terms or topic can be missed. Ambiguous matches, recognized recall requests, past outcomes, prior dialogue, write-enabled tasks, summaries, other memory layers and configured embeddings use the model selector. The candidate and evidence caps also bound local selection.
+With `localEvidence` off, for a first-turn read with only verbatim project records, local selection matches significant terms and bilingual task types. It can follow one capitalized identifier to a second source. A miss injects nothing, so a paraphrase with no matching terms or topic can be missed. Ambiguous matches, recognized recall requests, past outcomes, prior dialogue, write-enabled tasks, summaries, other memory layers and configured embeddings use the model selector. The candidate and evidence caps also bound local selection.
 
 The model selector reads populated [Appendix A](https://arxiv.org/pdf/2611.16223#page=11) dimensions and ranked episodes. The standard write selector includes all 40 dimensions. Manual entries double as cues. Each source is verified before ranking or selection. The selector suggests a reply and independently selects states and episodes. States may link to sources outside the initial pool.
 
@@ -235,10 +241,10 @@ When it calls the selector, the plugin logs the auxiliary request as `plugin:min
 <a id="known-limitations-and-deferred-work"></a>
 ## Limits
 
-Use a private DSH home and one writing host at a time. The plugin screens common credential patterns but cannot detect every secret. Disable it for sensitive tasks. By default, automatic learning requires a durable-intent marker in English or Chinese. Both modes skip additional explicit refusals to store or retain information. Only local root sessions qualify. Remote runs, sub-sessions and sessions whose working directory changed are excluded. The selector can miss or misapply preferences. Correct them by key.
+Use a private DSH home and one writing host at a time. The plugin screens common credential patterns but cannot detect every secret. Disable it for sensitive tasks. By default, automatic learning requires a durable-intent marker in English or Chinese. Both modes suppress automatic writes for recognized refusals such as “skip storing this conversation”. Only local root sessions qualify. Remote runs, sub-sessions and sessions whose working directory changed are excluded. The selector can miss or misapply preferences. Correct them by key.
 
 ## Sources
 
-The public QA scripts run separately from the desktop plugin. The regression panel contains public question identifiers and statistics. User sessions, weights and credentials stay outside the repository.
+The public QA scripts run separately from the desktop plugin. The repository includes split definitions, reproduction scripts and aggregate results. Per-question logs stay local. User sessions, weights and credentials stay outside the repository.
 
 The test adapter in `tests/fixtures/mock-adapter.ts` comes from [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/core/agent-loop/tests/mock-adapter.ts) under the [MIT license](LICENSE).

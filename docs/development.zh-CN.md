@@ -43,22 +43,12 @@
 
 ## 本地复核
 
-在仓库根目录安装依赖后运行以下命令。离线检索需要先取得[指定版本的数据文件](../research/README.zh-CN.md#retrieval)。
+在仓库根目录安装依赖，将 LOCO 设为[指定版本的 LoCoMo](../research/README.zh-CN.md#retrieval) 文件路径后运行离线检索。
 
 ```sh
 npm test -- --no-cache
-node research/multihop.ts /path/to/locomo10.json eval
-node research/scorecard.ts
-node research/v3-scorecard.ts
-node research/v3-scorecard.ts research/v4
-node research/v4/verify.mjs
-```
-
-最后两条离线复算V4 问答和原文召回率。[评测方法](../research/v4/README.zh-CN.md#复现)列出向量检索、Mem0 OSS 和付费复验步骤。
-
-[V6 实测](../research/v6/README.zh-CN.md)包含重复召回、自动提取、保留和规模测试。离线检查需两份固定数据。
-
-```sh
-node research/evidence-scorecard.ts /path/to/locomo10.json /path/to/longmemeval_s_cleaned.json
+node research/multihop.ts "$LOCO" eval
 node research/scale.ts
 ```
+
+[评测方法](../research/README.zh-CN.md)列出 V3 至 V7 的脚本和数据来源，最新对照见 [V8](../research/v8/README.md)。计分脚本读取本地实测记录，在线重跑会消耗模型额度。输入文件、凭据和逐题记录均保存在仓库外。

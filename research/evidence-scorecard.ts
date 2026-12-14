@@ -6,14 +6,15 @@ import { join } from 'node:path'
 import { getEncoding } from 'js-tiktoken'
 import { z } from 'zod'
 import { refine } from '../src/evidence.ts'
-import { panels } from './automatic.ts'
+import { fresh } from './automatic.ts'
 import { readerInput } from './blind-input.ts'
 import { histories } from './evidence-data.ts'
 import { holdout, verifyHits } from './holdout.ts'
 import { model } from './live-gateway.ts'
 
-const [locomo, long, dir = 'research/v6', flag] = process.argv.slice(2)
-assert(locomo && long && (!flag || flag === '--pairs'))
+const [locomo, long, dir = '', flag] = process.argv.slice(2)
+assert(locomo && long && dir && !dir.startsWith('--') && (!flag || flag === '--pairs'),
+  'Usage: node research/evidence-scorecard.ts <locomo> <long> <private-run-directory> [--pairs]')
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
 const sum = (rows: number[]) => rows.reduce((a, b) => a + b, 0)
 const mean = (rows: number[]) => Number((sum(rows) / rows.length).toFixed(2))
@@ -33,8 +34,8 @@ const answer = z.strictObject({
   answer: cost.extend({ stage: z.literal('answer') }), judge: cost.extend({ stage: z.literal('judge') }),
 })
 
-function read<T>(name: string, schema: z.ZodType<T>, size: number, base = dir) {
-  const lines = readFileSync(join(base, name + '.jsonl'), 'utf8').trim().split('\n')
+function read<T>(name: string, schema: z.ZodType<T>, size: number) {
+  const lines = readFileSync(join(dir, name + '.jsonl'), 'utf8').trim().split('\n')
   assert.equal(lines.length, size, name)
   return lines.map(line => schema.parse(JSON.parse(line)))
 }
@@ -63,9 +64,7 @@ async function compare(split: keyof typeof splitSize) {
   assert.equal(cases.length, size)
   assert.equal(new Set(cases.map(r => r.id)).size, size)
   const ranking = hits.extend({ arm: engine, split: z.literal(split), tokens: z.int().positive() }).strict()
-  const oss = split === 'blind' ? read('blind-mem0', ranking.extend({ arm: z.literal('mem0') }), size)
-    : split === 'locomo' ? read('oss-old', hits, size, 'research/v5')
-      : read('mem0', hits.extend({ engine: z.literal('mem0') }), size, 'research/v5')
+  const oss = read(split + '-mem0', ranking.extend({ arm: z.literal('mem0') }), size)
   const source = ranking.extend({ arm: z.literal('mindmem'), audit })
   const first = read(split + '-mindmem', source, size)
   const repeat = read('repeat/' + split + '-mindmem', source, size)
@@ -81,7 +80,7 @@ async function compare(split: keyof typeof splitSize) {
     const { id, entries, positions, question } = task
     const peer = find(oss, id)
     const baseline = verifyHits(task, peer.retrieved, count)
-    if ('tokens' in peer) assert.equal(peer.tokens, baseline.tokens)
+    assert.equal(peer.tokens, baseline.tokens)
     const primary = find(first, id)
     async function verify(row: typeof primary) {
       const { candidates, poolTokens, requestSHA256, promoted, cost } = row.audit
@@ -152,14 +151,13 @@ function reading() {
   }))
 }
 
-function automatic(panel: keyof typeof panels) {
-  const turns = panels[panel]
+function automatic() {
   return Object.fromEntries(['mindmem', 'statements', 'mem0'].map(arm => {
-    const rows = read((panel === 'fresh' ? 'fresh/' : '') + 'auto-' + arm, z.strictObject({
+    const rows = read('fresh/auto-' + arm, z.strictObject({
       arm: z.literal(arm), id: z.string(), group: z.string(), matched: z.boolean(), records: z.int().nonnegative(),
       costs: z.array(select).min(arm === 'mem0' ? 1 : 0).max(1),
-    }), turns.length)
-    for (const [i, [group, id]] of turns.entries()) {
+    }), fresh.length)
+    for (const [i, [group, id]] of fresh.entries()) {
       const r = rows[i]!
       assert(r.id === id && r.group === group && (!r.matched || r.records > 0))
     }
@@ -172,6 +170,6 @@ function automatic(panel: keyof typeof panels) {
 
 const summary = {
   locomo: await compare('locomo'), previous: await compare('previous'), blind: await compare('blind'),
-  reading: reading(), automatic: { development: automatic('development'), fresh: automatic('fresh') },
+  reading: reading(), automatic: { fresh: automatic() },
 }
 console.log(flag ? csv.join('\n') : JSON.stringify(summary, null, 2))

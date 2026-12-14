@@ -39,24 +39,12 @@
 
 ## Local checks
 
-After installing dependencies, run these commands at the repository root. Download the [pinned dataset](../research/README.md#retrieval) before running offline retrieval.
+Install dependencies in the project root. Set LOCO to the [pinned dataset](../research/README.md#retrieval) for offline retrieval.
 
 ```sh
 npm test -- --no-cache
-node research/multihop.ts /path/to/locomo10.json eval
-node research/scorecard.ts
-node research/v3-scorecard.ts
-node research/v3-scorecard.ts research/v4
-node research/v4/verify.mjs
-```
-
-The last two commands recompute the V4 scenario and retrieval results offline. See [evaluation methods](../research/v4/README.md#reproduction) for local embeddings, Mem0 OSS and paid reruns.
-
-See the [V5 compact retrieval evaluation](../research/v5/README.md) for the separate multi-session holdout, index time and candidate costs.
-
-See [V6](../research/v6/README.md) for repeated retrieval, automatic extraction, retention and scale tests. Offline verification needs both pinned datasets.
-
-```sh
-node research/evidence-scorecard.ts /path/to/locomo10.json /path/to/longmemeval_s_cleaned.json
+node research/multihop.ts "$LOCO" eval
 node research/scale.ts
 ```
+
+[Evaluation methods](../research/README.md) cover the V3–V7 experiments and [V8](../research/v8/README.md) covers the latest comparison. Each scorecard reads your local results. Live reruns consume quota. Keep inputs, credentials and per-question logs outside the repository.

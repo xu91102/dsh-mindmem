@@ -17,11 +17,13 @@ import * as domains from '@deepseek-ai/dsh-storage-domain'
 import * as memory from '../src/index.ts'
 import { MockAdapter, textResponse } from '../tests/fixtures/mock-adapter.ts'
 import { model, type Cost } from './live-gateway.ts'
-import { start, turns } from './automatic.ts'
+import { start } from './automatic.ts'
 
 it('observes verified project quotes across sessions', async () => {
   const projectStatements = process.env.MINDMEM_PROJECT_STATEMENTS === 'yes'
-  const { gateway, record } = start(projectStatements ? 'statements' : 'mindmem')
+  const teamStatements = process.env.MINDMEM_TEAM_STATEMENTS === 'yes'
+  assert(!teamStatements || projectStatements)
+  const { gateway, record, turns } = start(teamStatements ? 'team' : projectStatements ? 'statements' : 'mindmem')
   const home = mkdtempSync(join(tmpdir(), 'mindmem-auto-'))
   try {
     for (const row of turns) {
@@ -59,7 +61,7 @@ it('observes verified project quotes across sessions', async () => {
         await ctx.plugin(domains, { backend: 'sqlite' })
         ctx.llm.registerAdapter(['synthetic'], new Transport([]))
         await ctx.plugin(memory, {
-          projectStatements, modelDirectory: '', consolidateEvery: 10, consolidationWindow: 20, maxEvidence: 16, recentTurns: 10,
+          teamStatements, projectStatements, modelDirectory: '', consolidateEvery: 10, consolidationWindow: 20, maxEvidence: 16, recentTurns: 10,
           role: 'DSH coding assistant', maxCandidates: 20, directReadLimit: 6, simpleCandidates: 6, simpleMaxTokens: 1024,
           maxAgeMs: 7776000000, maxEntries: 96, maxInputBytes: 262144, maxContextBytes: 16384, maxTokens: 1024, timeoutMs: 60000,
         })

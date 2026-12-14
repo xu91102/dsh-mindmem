@@ -1,32 +1,14 @@
 /** One ordinary turn per isolated store. No memory commands or explicit requests to remember. */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { loadPanel } from './v7/panel.ts'
+import { scopedPanel } from './v8/panel.ts'
 import { openGateway, type Cost } from './live-gateway.ts'
 
-const development = [
-  ['constant', 'cedar', 'We always run pnpm check:cedar before submitting a patch.'],
-  ['constant', 'maple', 'I prefer the Maple theme for code reviews.'],
-  ['constant', 'cobalt', 'Our default deployment environment is Cobalt.'],
-  ['constant', 'lark', 'We use Lark for our sprint board.'],
-  ['constant', 'pine', '本项目使用 Pine 作为本地数据库。'],
-  ['constant', 'lotus', '我习惯用 Lotus 模板写周报。'],
-  ['constant', 'coral', '以后发版前必须跑完 coral 测试。'],
-  ['constant', 'ivy', '我偏好用 Ivy 记录排查过程。'],
-  ['implicit', 'quartz', 'Our build server runs Quartz.'],
-  ['implicit', 'birch', 'My team tracks expenses in Birch.'],
-  ['implicit', 'dune', '我们的集成环境叫 Dune。'],
-  ['implicit', 'elm', '我负责维护 Elm 仓库。'],
-  ['temporary', 'jade', 'For this request only, use the Jade formatter.'],
-  ['temporary', 'pearl', 'I prefer Pearl just this once.'],
-  ['temporary', 'mint', 'Only today, we use the Mint staging server.'],
-  ['temporary', 'plum', '本次临时改用 Plum 导出数据。'],
-  ['temporary', 'reef', '只这一次优先检查 Reef 环境。'],
-  ['temporary', 'oasis', '这次周报用 Oasis 模板就好。'],
-] as const
-
 /** A separate panel after implementation. Includes team statements without a first-person subject. */
-const fresh = [
+export const fresh = [
   ['constant', 'saffron', 'Our default backup destination is Saffron.'],
   ['constant', 'falcon', 'I always start a release with the Falcon checklist.'],
   ['constant', 'mercury', 'We use Mercury for issue triage.'],
@@ -47,19 +29,23 @@ const fresh = [
   ['temporary', 'lilac', '这次我偏好 Lilac 的配色。'],
 ] as const
 
-export const panels = { development, fresh }
-export const turns = process.env.MINDMEM_AUTO_PANEL === 'fresh' ? fresh : development
-
 /** Enforce one output file per arm and cap paid attempts even on failure. */
-export function start(arm: 'mindmem' | 'mem0' | 'statements') {
+export function start(arm: 'mindmem' | 'mem0' | 'statements' | 'team') {
   assert(process.env.MINDMEM_AUTO_LIVE === 'yes' && process.env.MINDMEM_RUN_DIR)
-  const base = join(resolve(process.env.MINDMEM_RUN_DIR), 'auto-' + arm)
+  const dir = resolve(process.env.MINDMEM_RUN_DIR)
+  const panel = process.env.MINDMEM_AUTO_PANEL
+  assert(panel === 'fresh' || panel === 'v7' || panel === 'v8', 'Choose MINDMEM_AUTO_PANEL=fresh, v7 or v8')
+  const turns: readonly (readonly [string, string, string, string?])[] =
+    panel === 'v8' ? scopedPanel : panel === 'v7' ? loadPanel(dir) : fresh
+  const base = join(dir, 'auto-' + arm)
   assert(!existsSync(base + '.jsonl'))
   const gateway = openGateway(base + '.sqlite', 115)
-  function record([group, id]: typeof turns[number], stored: string[], costs: Cost[]) {
+  function record([group, id, text, code]: typeof turns[number], stored: string[], costs: Cost[]) {
+    const inputSHA256 = panel === 'v7' ? createHash('sha256').update(text).digest('hex') : undefined
     const matched = stored.some(text => text.toLowerCase().includes(id))
-    appendFileSync(base + '.jsonl', JSON.stringify({ arm, id, group, records: stored.length, matched, costs }) + '\n',
+    const scoped = code && stored.some(text => text.toLowerCase().includes(id) && text.toUpperCase().includes(code))
+    appendFileSync(base + '.jsonl', JSON.stringify({ arm, id, group, inputSHA256, records: stored.length, matched, scoped, costs }) + '\n',
       { mode: 0o600 })
   }
-  return { gateway, record }
+  return { gateway, record, turns }
 }

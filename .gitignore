@@ -12,3 +12,20 @@ __pycache__/
 *.log
 *.onnx
 *.tsbuildinfo
+
+# Benchmark inputs, model responses and per-question exports
+*.jsonl
+*.gguf
+*.csv
+mem0-input.json
+locomo*.json
+longmemeval*.json
+panel.json
+.mindmem-runs/
+research/runs/
+research/v*/initial/
+research/v*/pilot/
+research/v*/round*/
+research/v*/replay*/
+research/v*/generation.json
+research/v*/freeze.json

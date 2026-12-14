@@ -9,8 +9,9 @@ import { readerInput } from './blind-input.ts'
 import { holdout, verifyHits } from './holdout.ts'
 import { model } from './live-gateway.ts'
 
-const [path, dir = 'research/v5', flag] = process.argv.slice(2)
-assert(path && (!flag || flag === '--retrieval-only'))
+const [path, dir = '', flag] = process.argv.slice(2)
+assert(path && dir && !dir.startsWith('--') && (!flag || flag === '--retrieval-only'),
+  'Usage: node research/blind-scorecard.ts <long> <private-run-directory> [--retrieval-only]')
 const tasks = holdout(path)
 const encoding = getEncoding('o200k_base')
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')

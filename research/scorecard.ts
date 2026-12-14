@@ -1,6 +1,16 @@
 /** Recompute the published regression tables offline. No prompts or model credentials are needed. */
 import assert from 'node:assert/strict'
-import panel from './locomo-80.json' with { type: 'json' }
+import { readFileSync } from 'node:fs'
+import { z } from 'zod'
+import { excludedQuestions } from './locomo-split.ts'
+
+const file = process.argv[2]
+assert(file, 'Usage: node research/scorecard.ts /path/to/locomo-80.json')
+const arm = z.object({ score: z.number(), recall: z.number().nullable(), input: z.number(), ms: z.number() })
+const panel = z.array(z.object({
+  id: z.string(), category: z.string(), route: z.string(), mem0: z.number(),
+  strict: arm, bounded: arm, adaptive: arm, control: arm,
+})).parse(JSON.parse(readFileSync(file, 'utf8')))
 
 type Row = (typeof panel)[number]
 const arms = ['strict', 'bounded', 'adaptive', 'control'] as const
@@ -9,7 +19,7 @@ const categories = ['single-hop', 'temporal', 'multi-hop', 'open-domain']
 assert.equal(panel.length, 80)
 assert.equal(new Set(panel.map(row => row.id)).size, panel.length, 'Duplicate question')
 for (const row of panel) {
-  assert.match(row.id, /^conv[0-9]_q[0-9]+$/)
+  assert(excludedQuestions.has(row.id), 'Unexpected question ID')
   assert.ok(categories.includes(row.category))
   assert.ok(['direct', 'active', 'empty-to-reader'].includes(row.route))
   assert.ok(row.mem0 === 0 || row.mem0 === 1)

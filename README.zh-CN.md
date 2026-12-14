@@ -6,7 +6,7 @@
 
 MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的独立记忆插件。它能把用户说过的规则带到同一目录的新会话里。每条记忆都能回查原话，规则改了可以覆盖，过期了可以忘掉。
 
-[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [开发与验收](docs/development.zh-CN.md) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [逐题数据](research/v6/README.zh-CN.md) · [MIT 许可](LICENSE)
+[DSH 快速开始](#quick-start) · [Claude Code、Codex 和 Cursor](plugins/mindmem/README.zh-CN.md) · [多跳实测](#benchmarks) · [开发与验收](docs/development.zh-CN.md) · [论文与原理](#paper) · [与 Mem0 对比](#comparison) · [结果与复现](research/v8/README.md) · [MIT 许可](LICENSE)
 
 | 客户端 | 召回方式 | 安装 |
 |---|---|---|
@@ -17,11 +17,15 @@ MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 
 新增的三个客户端共用排序代码，各用独立的本地数据库，不读取 DSH 会话。下文的示例、评测和配置针对 DSH 及其研究工具。
 
-**V6 多跳检索**　在已参与开发的 193 道 LoCoMo 题上，加一次模型筛选后，两轮前 20 条原话的平均召回率为 **83.06% 和 84.15%**。在另取的 73 道 LongMemEval-S 题上，首轮为 **97.9%**，Mem0 OSS 为 **94.02%**。每题另用约 7,681 个筛选 Token。两个新选项默认关闭。[逐题记录、自动提取和长期测试](research/v6/README.zh-CN.md)。
+**V8 新题盲测**　[公开知识更新题和合成编号关联题](research/v8/README.md)分组对照。在 70 道公开题上，两边均找全证据，MindMem 答对 55 题，Mem0 OSS 答对 51 题，筛选加回答平均少用 9.46% 的 WorkBuddy DS V4.1 Token。合成题平均多用 0.54 Token。
 
-**V5 跨会话盲测**　在 48 道未参与调参的 LongMemEval-S 题中，轻量模式和 Mem0 OSS 的原文召回率分别为 **92.36% 和 92.19%**，两边都命中 125/139 条标注。轻量模式建索引总耗时少 **15.31%**，候选 Token 少 **20.09%**。它在旧 LoCoMo 题上仅召回 67.11%，默认仍使用原模式。[查看逐题对照和 WorkBuddy 实测](research/v5/README.zh-CN.md)。
+**V7 本地筛选**　[新题盲测、平均用量和自动提取](research/v7/README.zh-CN.md)分别报告每题找回多少标注原话、能否找全、回答是否正确，以及筛选加回答所用的 WorkBuddy DS V4.1 Token。两个新增选项均默认关闭。
 
-**V4 历史对照**　在 193 道 LoCoMo 多跳题上，同用 Qwen3 嵌入模型且不重排，前 20 条候选的原文召回率为 **MindMem 75.83%，Mem0 OSS 50.26%**。另在 112 个场景中，WorkBuddy DeepSeek V4.1 Flash 平均每题分别用 **154.92 和 249.50 Token**。[查看完整报告、逐题数据和实验限制](research/v4/README.zh-CN.md)。
+**V6 多跳检索**　在已参与开发的 193 道 LoCoMo 题上，加一次模型筛选后，两轮前 20 条原话的平均召回率为 **83.06% 和 84.15%**。在另取的 73 道 LongMemEval-S 题上，首轮为 **97.9%**，Mem0 OSS 为 **94.02%**。每题另用约 7,681 个筛选 Token。两个新选项默认关闭。[检索汇总、自动提取和长期测试](research/v6/README.zh-CN.md)。
+
+**V5 跨会话盲测**　在 48 道未参与调参的 LongMemEval-S 题中，轻量模式和 Mem0 OSS 的原文召回率分别为 **92.36% 和 92.19%**，两边都命中 125/139 条标注。轻量模式建索引总耗时少 **15.31%**，候选 Token 少 **20.09%**。它在旧 LoCoMo 题上仅召回 67.11%，默认仍使用原模式。[查看对照汇总和 WorkBuddy 实测](research/v5/README.zh-CN.md)。
+
+**V4 历史对照**　在 193 道 LoCoMo 多跳题上，同用 Qwen3 嵌入模型且不重排，前 20 条候选的原文召回率为 **MindMem 75.83%，Mem0 OSS 50.26%**。另在 112 个场景中，WorkBuddy DeepSeek V4.1 Flash 平均每题分别用 **154.92 和 249.50 Token**。[查看实测结果、复现方法和实验限制](research/v4/README.zh-CN.md)。
 
 ### 一个项目，两次会话
 
@@ -74,7 +78,7 @@ MindMem 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 
 DS 对 Mem0 OSS 的 16 次误用标记中，至少 4 次把拒用或回顾旧值判成了误用。严格字符串统计包含这些提及。详见[判分限制](research/v4/README.zh-CN.md#judge)。
 
-这批题的显式记录很少，MindMem 可以在本地选出原话。复杂请求仍可能调用模型筛选。[报告和逐题记录](research/v4/README.zh-CN.md)包含两轮完整对照、多跳检索实验及限制。[V3 报告](research/v3/README.zh-CN.md)保留了先前的局部复测估计。本轮未测 Mem0 托管版和自动事实提取。
+这批题的显式记录很少，MindMem 可以在本地选出原话。复杂请求仍可能调用模型筛选。[报告和复现方法](research/v4/README.zh-CN.md)包含最终对照、多跳检索实验及限制。[V3 报告](research/v3/README.zh-CN.md)保留了先前的局部复测估计。本轮未测 Mem0 托管版和自动事实提取。
 
 ## 多跳检索实测（关键词关联基线）
 
@@ -111,7 +115,7 @@ DS 对 Mem0 OSS 的 16 次误用标记中，至少 4 次把拒用或回顾旧值
 - **多跳推理**答对 18/20，比 [Mem0 公开同题记录](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)少 1 题。**开放域推断**占分流组 9 道错题中的 6 道。
 - 78 道可核验题上，分流、主动选择和直读的原文召回率分别为 81.86%、82.54% 和 83.25%。这项实验允许初检 200 条，和上表的前 20 条口径不同。
 
-分流组与 Mem0 相比有 5 题独对、4 题独错、71 题同分。MindMem 使用 DeepSeek V4.1 Flash 作答和判分，Mem0 使用 GPT-5。每段对话抽 8 题，题目已用于调优。**这些数据不足以证明整体领先。** 运行 `node research/scorecard.ts` 可[离线复核](research/README.zh-CN.md)。
+分流组与 Mem0 相比有 5 题独对、4 题独错、71 题同分。MindMem 使用 DeepSeek V4.1 Flash 作答和判分，Mem0 使用 GPT-5。每段对话抽 8 题，题目已用于调优。**这些数据不足以证明整体领先。** 使用本地结果文件运行 `node research/scorecard.ts /path/to/locomo-80.json` 可[离线复核](research/README.zh-CN.md)。
 
 ### 四项全量基准
 
@@ -178,6 +182,8 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | `modelDirectory` | 从 `DSH_MINDMEM_MODEL` 读取可选的本地 BGE 目录。未配置模型或服务时用关键词关联检索。 |
 | `semanticPort` / `rerankPort` | 默认省略。按需启用[本机 Qwen3 服务](research/v3/README.zh-CN.md)。重排依赖嵌入服务。启用后，任务、近期上下文和核实过的候选原文会发往指定回环端口，只配置可信服务。 |
 | `compactSemantic` | 默认关闭。设为 `true` 需同时配置 `semanticPort`。每条不同原话只嵌入一次，利用同会话相邻记录的相关度。优先保留相关性最强的前四分之一，再对较长的原话适当降权。返回的原话始终完整，长证据可能被排到候选之外。见[盲测与取舍](research/v5/README.zh-CN.md)。 |
+| `localEvidence` | 可选。须设置 `semanticPort`，不能同时开启 `compactSemantic`、`evidenceCandidates` 或 `rerankPort`。无近期上下文、无写入意图、仅含可核验项目原话且以问号结尾时，本地选取原话给回答模型。可按稀有字母数字编号关联最多三层记录，最多占候选名额的一半。可能多带无关原文。嵌入失败或超出输入上限时回到常规选择流程。 |
+| `teamStatements` | 可选。须同时开启 `projectStatements`。允许模型从中英文团队实践、部门分工、工作流程和常规要求中提取项目事实，附加识别部分短期例外。可能把更多消息发给模型并写入会话日志，仍可能误记。无长期意图标记时不能覆盖同名记录。 |
 | `evidenceCandidates` | 可选。只读轮次多调用一次当前模型，在同一时间预算内对已核验原话排序。需开启 `compactSemantic`，数值须大于 `maxCandidates`，与 `rerankPort` 互斥。V6 研究用 112 选 20。实际数量受可见记录和字节上限约束。更多原话会发给模型并写入会话日志。 |
 | `projectStatements` | 可选。设为 `true` 可从部分中英文第一人称项目陈述中学习长期事实。无长期意图词的新增路径不能覆盖同名记录。首轮无可用记忆或上下文时，改用短提取提示。保存仍须原话核验且本轮成功。 |
 | `directReadLimit` | 随包补丁对最多 6 条已核实的项目原话启用本地筛选。省略此项时，符合条件的读取交给模型筛选。 |
@@ -202,7 +208,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 每轮成功后，串行队列为摘录生成向量，跳过原文完全相同的自动新增建议，并清理本次写入层的过期记录。读取和关闭会等待队列完成。过期的修改请求无法覆盖较新的记录。插件根据向量相似度和每条记录覆盖的查询词比例排序，再进行选择。查询词在可见记录中出现得越少，权重就越高。人工检索保留直接匹配和同分时优先使用近期记录的规则。自动召回还会对已核验的原话分词，从初检匹配的记录向外补查一轮。相邻来源按同一会话内可见记录的先后顺序确定。每条记录只使用最强的关联信号，补查结果不会继续扩散。注入前还会复查记录版本。
 
-首轮只读且只有少量项目原话时，本地筛选按关键词和中英文任务类型匹配，可以沿首字母大写的名称再找一条关联原话。没有命中时不注入，缺少共同词和任务类型的转述可能漏召回。匹配有歧义、识别到“回忆”或 “remind me” 等明确请求、询问历史执行结果、已有对话上下文、允许写入、含汇总信息或其他记忆层，以及启用向量模型时，都保留模型筛选。候选数和证据数上限同时约束本地筛选。
+未开启 `localEvidence` 时，首轮只读且只有少量项目原话时，本地筛选按关键词和中英文任务类型匹配，可以沿首字母大写的名称再找一条关联原话。没有命中时不注入，缺少共同词和任务类型的转述可能漏召回。匹配有歧义、识别到“回忆”或 “remind me” 等明确请求、询问历史执行结果、已有对话上下文、允许写入、含汇总信息或其他记忆层，以及启用向量模型时，都保留模型筛选。候选数和证据数上限同时约束本地筛选。
 
 模型选择器分别读取[附录 A](https://arxiv.org/pdf/2611.16223#page=11)中有记录的状态维度和排序后的候选原文。常规写入选择器接收全部 40 个维度。手动写入的内容兼作提示。插件在提供提示和排序前逐条核验来源。选择器提出本轮回复建议，分别选择状态和候选原文。选中的状态可以关联首轮候选以外的事件。插件先校验全部引用，再按选择顺序保留每个维度的前 8 条不同记录。超限时舍弃建议和模型提议的写入。未知引用会使整次选择失效。注入前，插件对选中的来源再次核对会话、序号、时间、原文范围和摘要，并复查版本。共享条目还须匹配手动全局设置。主模型按时间顺序收到证据，只有选中的来源全部可用且预算允许时才附带建议和关联状态。本轮建议不会成为历史事实。
 
@@ -231,10 +237,10 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 使用私有 DSH 主目录，同一时间只用一个宿主写入。记忆以明文保存在本地。当前配置的模型会收到选择请求和召回的证据。插件过滤常见凭据格式，无法识别所有未标记的秘密。处理敏感任务时请关闭插件。默认情况下，自动学习要求输入包含中英文长期意图标记。两种模式都扩充了对明确拒绝保存的识别。只支持本地根会话，排除目录已切换的会话、远程执行和子会话。模型可能漏选或误判偏好，可以通过指定键名更正。记忆不能授予权限。
+- 使用私有 DSH 主目录，同一时间只用一个宿主写入。记忆以明文保存在本地。当前配置的模型会收到选择请求和召回的证据。插件过滤常见凭据格式，无法识别所有未标记的秘密。处理敏感任务时请关闭插件。默认情况下，自动学习要求输入包含中英文长期意图标记。两种模式识别到“请勿保存这段对话”或“skip storing this conversation”等拒存要求时都会跳过自动写入。只支持本地根会话，排除目录已切换的会话、远程执行和子会话。模型可能漏选或误判偏好，可以通过指定键名更正。记忆不能授予权限。
 
 ## 来源
 
-公开问答脚本与桌面插件分开，仓库仅提供公开题号和统计数据。用户会话、模型权重和运行凭据不在仓库内。
+公开问答脚本与桌面插件分开，仓库提供题集划分、复现脚本和实测汇总，逐题记录只留在本地。用户会话、模型权重和运行凭据不在仓库内。
 
 测试适配器 `tests/fixtures/mock-adapter.ts` 取自 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/core/agent-loop/tests/mock-adapter.ts)，保留其 [MIT 许可](LICENSE)。
