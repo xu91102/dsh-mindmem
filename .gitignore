@@ -29,3 +29,10 @@ research/v*/round*/
 research/v*/replay*/
 research/v*/generation.json
 research/v*/freeze.json
+# Keep source datasets and private benchmark runs out of version control.
+*.parquet
+research/v*/auto-*/
+research/v*/ranks/
+research/v*/responses/
+research/v*/batch-*.json
+research/v*/ordering/

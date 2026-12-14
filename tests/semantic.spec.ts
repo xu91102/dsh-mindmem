@@ -208,3 +208,110 @@ it('caps traversals, ignores hubs and keeps the leading semantic records when th
   expect(linkedEvidence('ABC-25', rows, 6)).toEqual([...rows.slice(6, 9), ...rows.slice(0, 3)])
   expect(linkedEvidence('ABC-25', rows, 1)).toEqual(rows.slice(0, 1))
 })
+
+it('keeps named handoffs in a compact local read, without following partial names or changing ordinary reads', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const rows = [...Array.from({ length: 22 }, (_, i) => 'Briar Creek: shipment ' + i),
+    'Briar: routing is handled by Meadow Hall.', 'Meadow Hall: handoffs go to the south office.']
+    .map((quote, i) => ({ quote, session: String(i) }))
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({ data: input.map((s, index) => ({ index, embedding: s.startsWith('Meadow') ? [0, 1] : [1, 0] })) })
+  })
+  try {
+    const ask = (adaptive: boolean) => localEvidencePool(48626, rows, 'Which office handles Briar?', 20, 8192, AbortSignal.timeout(2000), adaptive)
+    const selected = await ask(true)
+    expect(selected).toContain(rows.at(-1))
+    expect(selected).toContain(rows.at(-2))
+    expect(selected!.length).toBeLessThan(20)
+    expect((await ask(false))!.length).toBe(20)
+  } finally { post.mockRestore() }
+})
+
+it('keeps evidence for a historical change and the first description of linked subjects', async () => {
+  const { adaptiveRead } = await import('../src/adaptive.ts')
+  const rows = Array.from({ length: 22 }, (_, i) => ({ quote: 'Memo ' + i }))
+  expect(adaptiveRead('Where was the lab originally and where is it now?', rows, 20)).toContain(rows[16])
+  expect(adaptiveRead('最初和现在的实验室在哪里？', rows, 10)).toHaveLength(10)
+  const intro = { quote: 'Stone Orchard: An inspection service in Bristol.' }
+  const notes = [{ quote: 'Parcels: inspected by Stone Orchard.' },
+    ...rows.map(r => ({ quote: 'Stone Orchard: ' + r.quote })), intro]
+  expect(adaptiveRead('Where does Parcels get inspected?', notes, 6, [intro, ...notes.slice(0, -1)])).toContain(intro)
+})
+
+it('connects titled evidence without a network call when the question anchors a known subject', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const rows = ['Solaris: spare parts are supplied by Northwind.',
+    'Northwind: our dispatch office is in Ghent.', 'Northwind: deliveries arrive on Sundays.',
+    'Sol: this separate department is in Madrid.', 'Sol: report requests to Erik.',
+    'Solaris: our invoices are due on Monday.'].map((quote, i) => ({ quote, session: String(i) }))
+  const post = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+  try {
+    const selected = await localEvidencePool(48626, rows, 'Where is the dispatch office of the supplier for Solaris?',
+      2, 4096, AbortSignal.timeout(1000), true, true)
+    expect(new Set(selected)).toEqual(new Set(rows.slice(0, 2)))
+    expect(post).not.toHaveBeenCalled()
+  } finally { post.mockRestore() }
+})
+
+it('uses repeated names to join a prior location with the current one, falling back on ambiguous evidence', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const rows = ['Redwood now ships from Bern.', 'Redwood first shipped from Cairo.', 'We opened the Redwood project.',
+    'Drift now ships from Lima.', 'Drift first shipped from Paris.', 'We opened the Drift project.']
+    .map((quote, i) => ({ quote, session: String(i) }))
+  const post = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+  try {
+    const ask = (q: string, budget = 4096) => localEvidencePool(48626, rows, q, 6, budget, AbortSignal.timeout(1000), true, true)
+    expect(await ask('Where does the site formerly in Cairo ship from now?')).toEqual(expect.arrayContaining(rows.slice(0, 2)))
+    expect(await ask('Where is Redwood?', 3)).toBeUndefined()
+    expect(post).not.toHaveBeenCalled()
+    await expect(ask('Who is the treasurer?')).rejects.toThrow('offline')
+  } finally { post.mockRestore() }
+})
+
+it('retains evidence about both requested events and leaves unrelated entries out of the read', async () => {
+  const { structuredRead } = await import('../src/structured.ts')
+  const rows = ['Elm rolled out a new feature.', 'Elm completed certification.', 'Elm passed final inspection.',
+    'Laurel passed final inspection.'].map(quote => ({ quote }))
+  expect(structuredRead(rows, 'How long between certification and inspection of Elm?', 8)).toEqual(rows.slice(1, 3))
+  expect(structuredRead(rows, 'What happened at Acme?', 8)).toBeUndefined()
+  const labels = ['Sales: One.', 'Accounts: Two.', 'Logistics: Three.'].map(quote => ({ quote }))
+  expect(structuredRead(labels, 'Who booked one flight?', 6)).toBeUndefined()
+})
+
+it('keeps introductions of subjects with distinct qualifiers even when they share the same short name', async () => {
+  const { structuredRead } = await import('../src/structured.ts')
+  const rows = ['Aster (division): a branch based in Tallinn.', 'Aster (division): manufactures sensors.',
+    'Aster (company): an independent business based in Krakow.', 'Cobalt: handles all deliveries for Aster.']
+    .map(quote => ({ quote }))
+  expect(new Set(structuredRead(rows, 'Where are the two Aster locations?', 2))).toEqual(new Set([rows[0], rows[2]]))
+})
+
+it('keeps both sides of a titled handoff intact without filling the budget with unrelated subjects', async () => {
+  const { focusedRead, structuredRead } = await import('../src/structured.ts')
+  const rows = ['Mallow: dispatch moved to Crane Point.', 'Crane Point: arrivals use gate 4, by the west pier.',
+    ...Array.from({ length: 24 }, (_, i) => 'Mallowfield ' + i + ': holiday schedule.')].map((quote, id) => ({ quote, id }))
+  const task = 'Which gate does Mallow dispatch use?'
+  expect(structuredRead(rows, task, 20)).toHaveLength(19)
+  const hits = focusedRead(rows, task, 20)
+  expect(new Set(hits)).toEqual(new Set(rows.slice(0, 2)))
+})
+
+it('keeps every distinct reference from a single handoff, including a later title with no matching terms', async () => {
+  const { focusedRead } = await import('../src/structured.ts')
+  const rows = ['Kestrel: pass the parcel to North Dock or Maple Pier.', 'North Dock: afternoon collections.',
+    'Maple Pier: mornings only.', 'Parcel Hall: a former sorting station.'].map(quote => ({ quote }))
+  const hits = focusedRead(rows, 'Where can Kestrel send a parcel?', 3)
+  expect(new Set(hits)).toEqual(new Set(rows.slice(0, 3)))
+})
+
+it('keeps the dispatch and destination originals without reading a long list of same-title updates', async () => {
+  const { localEvidencePool } = await import('../src/semantic.ts')
+  const { focusedRead } = await import('../src/structured.ts')
+  const rows = ['Mallow: dispatch moved to Crane Point.', 'Crane Point: arrivals use gate 4, by the west pier.',
+    ...Array.from({ length: 20 }, (_, i) => 'Mallow: ' + 'packaging guidelines '.repeat(30) + i)].map(quote => ({ quote, session: 'team' }))
+  const task = 'Which gate does Mallow dispatch use?'
+  expect(focusedRead(rows, task, 20)).toEqual(rows.slice(0, 3))
+  const selected = await localEvidencePool(48626, rows, task, 20, 16384, AbortSignal.timeout(1000), true, true)
+  expect(selected).toEqual(rows.slice(0, 2))
+})

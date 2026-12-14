@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { stemmer } from 'stemmer'
 import { terms } from '../plugins/mindmem/ranking.ts'
+import { efficientRead } from './structured.ts'
+import { adaptiveRead } from './adaptive.ts'
 import { linkedEvidence } from './links.ts'
 import { widen } from './evidence.ts'
 import { prepareRecall } from './retrieval.ts'
@@ -250,13 +252,26 @@ function eventSupport(text: string, opening: boolean) {
 /** Rank verified project originals locally. An undefined result requests the normal fallback, an empty list abstains. */
 export async function localEvidencePool<T extends Source>(
   port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal,
+  adaptive = false, structured = false,
 ) {
   if (!entries.length) return []
   const texts = [...entries.map(row => row.quote), queryText(task), task]
   if (Buffer.byteLength(JSON.stringify(texts)) > maxInputBytes) return
+  if (structured) {
+    const local = efficientRead(entries, task, limit)
+    if (local) return local
+  }
   const vectors = await localVectors(port, texts, signal)
   const raw = vectors.pop()!
   const query = vectors.pop()!
+  return rankLocalEvidence(entries, vectors, task, query, raw, limit, adaptive)
+}
+
+/** Rank already embedded originals, keeping query vectors separate from stored content. */
+export function rankLocalEvidence<T extends Source>(
+  entries: T[], vectors: number[][], task: string, query: number[], raw: number[], limit: number, adaptive: boolean,
+) {
+  assert.equal(entries.length, vectors.length)
   const shared = commonality(vectors)
   const lexical = questionOverlap(task, entries)
   const ranked = entries.map((item, i) => {
@@ -271,5 +286,9 @@ export async function localEvidencePool<T extends Source>(
   ranked.sort((a, b) => b.score - a.score)
   for (const row of ranked.slice(Math.ceil(limit * 0.4))) row.score -= 0.12 * Math.log(Math.max(1, row.bytes / 72))
   ranked.sort((a, b) => b.score - a.score)
-  return linkedEvidence(task, ranked.map(row => row.item), limit)
+  const ordered = ranked.map(row => row.item)
+  const linked = linkedEvidence(task, ordered, limit)
+  if (!adaptive) return linked
+  const head = new Set(linked)
+  return adaptiveRead(task, [...linked, ...ordered.filter(row => !head.has(row))], limit, entries)
 }

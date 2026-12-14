@@ -104,3 +104,21 @@ it('does not read a debugging convention for a mathematical logarithm', () => {
   const quote = 'Debug via the monitoring dashboard'
   expect(directRead('Explain log base 2', [{ quote, key: 'trace', cue: quote, session: 'a' }])).toEqual([])
 })
+
+it('looks up sparse two-hop matches without rereading every indexed item on each question', () => {
+  const rows = Array.from({ length: 2000 }, (_, i) => ({
+    key: 'key' + i, cue: '', session: 's' + i, quote: 'Record' + i + ' maps to label' + i,
+  }))
+  rows[1998]!.quote = 'Label1534 is in the north archive'
+  let reads = 0
+  const live = new Proxy(rows, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/u.test(key)) reads++
+      return Reflect.get(target, key, receiver)
+    },
+  })
+  const recall = prepareRecall(live)
+  reads = 0
+  expect(recall('record1534', undefined, 4)).toEqual([rows[1534], rows[1998], rows[0], rows[1]])
+  expect(reads).toBeLessThan(20)
+})

@@ -2,7 +2,15 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Question split](locomo-split.ts) · [Mem0 results](https://github.com/mem0ai/memory-benchmarks/blob/4b61c5d31b9c668a12b4f5e78064248a02c82d2b/results/platform/locomo_results.json)
 
-[V8 results and reproduction](v8/README.md) cover knowledge updates, synthetic chains and automatic extraction. We publish aggregate measurements, split definitions and scripts. For each new run, set `umask 077` and use `RUN=$(mktemp -d)` outside this checkout. Keep source datasets, generated panels, per-question logs, credentials and local databases private. Scorecards read files from that run and work offline. Fresh model outputs and timings may vary.
+[V12 results and reproduction](v12/README.md) separate 200 public questions from 300 bilingual time and revision questions and report missed writes before and after model calls on 300 fresh messages.
+
+[V11 results and reproduction](v11/README.md) cover 500 new questions and automatic extraction on 300 fresh workflow messages.
+
+[V10 results and reproduction](v10/README.md) cover 500 new questions, 300 extraction messages and search and answer latency. Use a new, absent directory outside the checkout for `RUN`.
+
+[V9 results and reproduction](v9/README.md) cover 500 multi-hop, temporal and revision questions, 300 extraction messages, a simulated year and up to one million records. For V9 set `RUN` to a new, absent subdirectory outside the checkout.
+
+[V8 results and reproduction](v8/README.md) cover knowledge updates, synthetic chains and automatic extraction. We publish aggregate measurements, split definitions and scripts. For older runs, set `umask 077` and use `RUN=$(mktemp -d)` outside this checkout. Keep source datasets, generated panels, per-question logs, credentials and local databases private. Scorecards read files from that run and work offline. Fresh model outputs and timings may vary.
 
 [V7 local selection](v7/README.md) compares cross-session temporal reasoning, selection plus answer usage and bilingual automatic extraction.
 
@@ -35,7 +43,7 @@ node research/multihop.ts /path/to/locomo10.json eval
 | Open-domain (59) | 13 | 17 | 18 | 6 | 1 |
 | Single-hop (626) | 426 | 471 | 519 | 103 | 10 |
 
-The last two columns compare linked and old results question by question. Multi-hop recall was 28.87%, 43.95% and 47.84% respectively. Links contributed 3.89 percentage points over direct matching. See the [full retrieval results](../README.md#benchmarks) for token and timing data.
+The last two columns compare linked and old results question by question. Multi-hop recall was 28.87%, 43.95% and 47.84% respectively. Links contributed 3.89 percentage points over direct matching. See the [full retrieval results](early-results.md#benchmarks) for token and timing data.
 
 ## Earlier question-answering experiment
 
@@ -80,7 +88,7 @@ On 19 labeled multi-hop questions, `bounded` recalled 82.28% versus 74.21% for d
 3. Measure writes, consolidation, retrieval, selection and generation separately. Compare accuracy, cost and end-to-end p50 and p95 at matching budgets. Test whether routing can match direct reading at equal or lower input cost.
 4. Test real coding tasks for appropriate recall, inappropriate application, stale rules, abstention and faithfulness. Include corrections, forgetting, missing sessions and same-key rules in other projects. Require zero cross-project injections and zero reuse of forgotten entries in those tests.
 
-[Full benchmark availability](../README.md#benchmarks) is reported separately. [BEAM](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b#beam) uses mean scores, which differ from pass rates.
+[Full benchmark availability](early-results.md#benchmarks) is reported separately. [BEAM](https://github.com/mem0ai/memory-benchmarks/tree/4b61c5d31b9c668a12b4f5e78064248a02c82d2b#beam) uses mean scores, which differ from pass rates.
 
 ## Why some research scripts use Python
 
