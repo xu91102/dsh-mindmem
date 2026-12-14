@@ -431,6 +431,9 @@ function procedureSubject(text: string) {
 
 /** These exclusions also apply to explicit declarations and messages containing "always". */
 function excludedWorkflow(original: string, inferActor: boolean, explicit: boolean) {
+  if (inferActor && !explicit && (/\band grant(?:s|ing)? (?:manual )?overrides? to\b/iu.test(original)
+    || /\bfor (?:the )?current [\w-]+, and (?:any|each|every) temporary\b/iu.test(original))) return true
+  if (inferActor && !explicit && /是否(?:一致|匹配|相符)[，,](?:随后|然后|顺便)(?:通知|转告|联系|发给|转发)/u.test(original.replaceAll(' ', ''))) return true
   // Check a command after the fact, without treating attributes of a
   // process (such as its start time) as a separate instruction.
   if (inferActor && explicit && /(?:sessions|chats|conversations); /iu.test(original)) {

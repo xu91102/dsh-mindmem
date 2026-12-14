@@ -237,6 +237,70 @@ function independentWork(text: string) {
   return true
 }
 
+// "Memory" can qualify a technical role, metric or work item. Require a
+// complete engineering task before treating that use as a resource name.
+const memoryTerm = /\b(?:memory[ -](?:management|allocation|mapping|maps?|bandwidth|profiling|throughput|latency|safety|pressure|consumption|leaks?|footprint|limits?|utili[sz]ation)|(?:shared|virtual|physical|device|heap|cache|kernel|system|graphics|gpu|video)[ -]memory)\b/iu
+const machinePart = /(?:resource|kernel|page-fault|heap|cache|allocation|server|service|load|cpu|gpu|system|memory|network|performance|build|timing|runtime|hardware|software|application|device|benchmark|latency|graphics|baseline|compiler|virtual|physical|reclaim)/iu.source
+const measurement = /(?:logs?|traces?|benchmarks?|tests?|changes?|throughput|limits?|metrics?|reports?|usage|allocations?|pressure|graphs?|latency|footprint|counters?|sizes?|bandwidth|leaks?|consumption|statistics|measurements?)/iu.source
+const measuredItem = new RegExp('^(?:' + machinePart + ' ){1,4}' + measurement + '$', 'iu')
+const technicalResult = / and documents (?:observed )?(?:results|bottlenecks|findings)(?: for the (?:kernel|runtime|operating-system|systems|hardware|software|engineering|performance) team)?$/iu
+const comparison = / (?:to compare (?:heap|cache|kernel|allocation|reclaim|memory|load|latency) (?:sizes|behavior|results|usage|performance) across (?:kernel |server |device )?(?:builds|configurations|systems|platforms)|when tuning (?:transparent |dynamic |static )?(?:hugepage|kernel|buffer|cache|heap|network) settings|against (?:baseline|previous) (?:metrics|results))$/iu
+
+function resourcePractice(text: string) {
+  if (!memoryTerm.test(text) || !/^[\w -]+(?:, [\w -]+)?\.?$/u.test(text)) return false
+  const scope = text.replace(/\.$/u, '').replace(memoryTerm, 'resource')
+    .replace(/\bresource trials\b/iu, 'resource tests')
+    .replace(/ before the (patch|build|release|update) is (merged|published|released|deployed)$/iu, ' before the $1 gets $2')
+  if (limitedProcedure(scope) || !isolatedPractice(scope, true) || temporaryScope(scope, true)
+    || /\b(?:users?|staff|personal|people|employee\w*|patients?|student\w*|admin\w*|confidential|security|personnel|assistant|salary|payroll|applicant\w*|medical|visitors?|remember|forget|health|restricted|private|sensitive|credentials?|keys?|login|tokens?|hr|access|notify|contact|memory)\b/iu.test(scope)) return false
+  const passive = /^for (?:every|each|all) ((?:[a-z-]+ ){1,4})(?:update|change|review|build|test)s?, [\w-]+ must be used to (?:log|record|review|verify|check) (?:the )?(?:results?|review|changes?|build|logs?)(?: under [\w-]+)?(?: before the (?:patch|build|release|update) gets (?:merged|published|released|deployed))?$/iu.exec(scope)
+  if (passive) return measuredItem.test(passive[1] + 'changes') && teamStatement(scope, true)
+
+  const task = scope.replace(/^Under (?:workflow|procedure|process) [\w-]+, /u, '')
+  const team = /^(?:the|our) (?:(?:compiler|runtime|performance[- ]testing|performance|benchmark|kernel|infrastructure|backend|database|graphics|systems?|storage|engineering|resource|platform|hardware|software|network|application|development|testing|release|virtual|embedded|build|device|tools|server) ){1,3}(?:team|group|unit|department) /iu.exec(task)?.[0]
+  if (!team) return false
+  const action = task.slice(team.length).replace(technicalResult, '')
+  // A team name cannot establish whether a bare name denotes a tool
+  // or a person. Require the kind of profiling data.
+  if (/^attaches (?:cpu|gpu|heap|stack|kernel|flame|thread|runtime|execution|sampling|allocation|network|latency|cache) profiles to resource (?:tests|benchmarks)$/iu.test(action)) {
+    return /\b(?:performance|profiling|benchmark|runtime)\b/iu.test(team) && teamStatement(scope, true)
+  }
+  const verb = operation.exec(action) ?? /^verifies /iu.exec(action)
+  if (!verb) return false
+  const object = action.slice(verb[0].length).replace(/ for (?:client|server|test|production|batch|graphics|training) workloads$/iu, '')
+    .replace(comparison, '').replace(/ (?:in|using|via|with|on) [\w-]+$/iu, '')
+    .replace(/^[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+ /u, '')
+  return (object === 'resource' || measuredItem.test(object)) && teamStatement(scope, true)
+}
+
+// A policy can specify when to undo an override. Match the whole
+// restoration rule before distinguishing the change from a one-off task.
+const defaultSetting = new RegExp(
+  /^(?:project|editor|render|build|display|layout|playback|format|audio|video|export|output|formatting|encoding|compiler|application) (?:controls|settings|options|preferences) in [\w-]+ /.source
+  + /are always set to the (?:(?:project|system|editor|team|ensemble|application) )?default (?:(?:layout|tempo|render|release|quality|display|formatting|output|build|audio|video) )?(?:settings?|configuration|template|map|profile|theme|mode|layout|quality|speed|volume) /.source
+  + /for (?:all|each|nightly|regular|production|release|studio|test|integration|local|remote|daily|standard|project|preview|[a-z][a-z0-9]+-\d+[a-z\d]*) (?:projects|documents|builds|exports|renders|layouts|rehearsals|reports|previews|recordings|releases)$/.source, 'iu',
+)
+const restoreSetting = /^, and (?:any|every|each) temporary (?:configuration|layout|profile|quality|contrast|format|theme|tempo|font|speed|volume|mode|parameter|option|setting) change is (?:reset|reverted|undone) before (?:the next|each|every) (?:build|release|export|render|preview|review|recording)\.?$/iu
+const manualSetting = new RegExp(
+  /^(?:as an? (?:(?:software|hardware|layout|technical|music|graphics|visual|video|sound|product|build|release|project|game|frontend|backend|systems|document|web|audio|senior) ){0,2}(?:developer|engineer|designer|author|editor|engraver|artist|writer|producer|reviewer), )?/.source
+  + /I keep [\w-]+['’]s (?:automatic |code |syntax |layout |source )?(?:formatting|alignment|highlighting|collision avoidance|validation|checking|completion|indentation|wrapping|numbering) /.source
+  + /enabled (?:across|for) all (?:(?:project|score|source|document|code|layout|configuration|build|design|draft|output|test|release|video|audio|render|documentation|engineering|interface|technical|text|graphics|web) )?(?:files|documents|drafts|layouts|builds|projects|reports|diagrams|pages|templates) in [\w-]+/.source
+  + / and reserve manual overrides (?:only )?for (?:final|design|code|release|editorial|technical) review\.?$/.source, 'iu',
+)
+
+function settingPolicy(text: string) {
+  const comma = text.indexOf(',')
+  let scope: string
+  if (comma > 0 && defaultSetting.test(text.slice(0, comma)) && restoreSetting.test(text.slice(comma))) {
+    scope = text.slice(0, comma).replace(/\b(quality|render|audio|video|display|output) profile for /iu, '$1 setting for ')
+  } else if (manualSetting.test(text)) {
+    scope = text.split(/ and reserve /iu)[0]!.replace(/['’]s /u, ' ').replace(/ enabled /iu, ' on ')
+  } else return false
+  return !limitedProcedure(scope) && !personalRecord.test(scope)
+    && !/\b(?:current|temporary|previous|now|last|tomorrow|ongoing|testing only|demo|next|guest|key|token|password|permission|staff|access|secrets?|credentials?|urgent|interim|trial|external|executive|admin|user|person|patient|personal|student|worker|private|identity|salary|finance|sensitive|fingerprint|medical|legal|camera|biometric|contact|confidential|account|visitors?)\b/iu.test(scope)
+    && isolatedPractice(scope, true) && !temporaryScope(scope, true) && teamStatement(scope, true)
+}
+
 function technicalPractice(text: string) {
   if (!independentWork(text)) return
   if (text.includes(';')) return directedPractice(text)
@@ -509,6 +573,55 @@ function recurringSubject(topic: string) {
   return !condition || workEvent.test(condition)
 }
 
+// Only combine Chinese enumeration marks within a list of work items.
+// A clause or personal attribute cannot be hidden by joining the list.
+const engineeringTerm = /(?:上线|日志|内核|组件|驱动|工程|开发|网络|软件|硬件|数据|备份|应用|依赖|文档|资源|前端|后端|安装|单元|音频|视频|音乐|谱务|合唱|技术|钢琴|伴奏|[男女][高中低]音?|声环境|声部|计算|模型|房间|自动|初始|网格|速度|力度|节奏|节拍|回放|轨道|归档)/u.source
+const feature = new RegExp('^(?:' + itemType + '|' + engineeringTerm + '){1,3}(?:版本|接口|签名|文档|谱|产物|数据|内容|参数|信息|说明|清单|报告|曲线|日志|状态|记录|结果|编号|项|号|器|边界条件|初始条件)?$', 'u')
+const technicalRole = new RegExp('^(?:' + itemType + '|' + discipline + '|' + engineeringTerm + '){1,3}(?:组|团队|部门|工程师|专员|人员|员|负责人)', 'u')
+const listOperation = /^(?:在|用|使用|通过)[\w-]+中?(?:整理|归档|核对|汇总|记录|把(\p{Script=Han}{2,8}?)拆?(?:分为|分成|成))([^，,]+?)(?:[三四五六七八九十]个(?:声部|独立|单独)?(?:文件|部分|目录|分组|模块))?[，,]按[\w-]+完成(?:文件)?(?:命名与|命名和)?(?:版本登记|登记|复核|检查|归档|校验)$/u
+const buildOperation = /^(?:发布构建|持续集成|代码评审|集成测试|开发|打包|测试|发布|构建|部署)阶段[，,](?:凡|凡是|只要)涉及([^，,]+)的(?:提交|改动|变更|任务|流水线)[，,]我都会(?:固定|先|统一)?(?:通过|用|使用)[\w-]+做(?:差异|配置|版本|格式|集成|回归|兼容性)(?:检查|测试|校验)[，,]并以[\w-]+标记(?:可追溯记录|测试结果|复核结果|检查结果|记录|报告)$/u
+
+function workEnumeration(text: string) {
+  const role = technicalRole.exec(text)?.[0]
+  const split = role ? listOperation.exec(text.slice(role.length)) : null
+  if (split?.[1] && !feature.test(split[1])) return false
+  const list = split?.[2] ?? buildOperation.exec(text)?.[1]
+  const parts = list?.split(/[、或和与]/u)
+  return !!parts && parts.length >= 3 && parts.length <= 10 && parts.every(part => feature.test(part))
+}
+
+// Simulation is a process noun in a technical statement. The verb and
+// its object must still describe a check or configuration of that process.
+const simulation = /^在(?:实验室)?(?:开展|进行)?(?:开放式)?(?:网络|办公室|空间|设备|建筑|硬件|软件|实验室)?(?:流体|结构|声场|热力|电路|网络|设备|载荷|环境|系统|工况|生产|运行|压力|负载|信号|链路|交通|场景)模拟(?:前|后|时|中)[，,]?(?:用|使用|通过|在)[\w-]+(?:应用[\w-]+流程|按[\w-]+)?(?:设置|检查|复核|核对|记录|生成)(\p{Script=Han}+?)(?:与接收点)?$/u
+const checkContext = /^在[\w-]+的(\p{Script=Han}{1,8})检查中[，,]/u
+const checkSteps = /^(?:通常|总是|一律|默认)先(?:用|在|通过)[\w-]+(?:核对|锁定|检查|复核|校验|记录)(\p{Script=Han}+)[，,]再(?:逐段|逐个|逐项)?确认(\p{Script=Han}+)(?:和|与)(\p{Script=Han}+)是否(?:一致|匹配|相符)$/u
+
+function engineeringCheck(text: string) {
+  if (!/、|模拟|是否/u.test(text) || !/^[\p{Script=Han}\w ,，、-]+[。.]?$/u.test(text)) return false
+  const fact = text.replace(/[。.]$/u, '').replaceAll(' ', '')
+  let scope: string
+  if (fact.includes('、')) {
+    if (!workEnumeration(fact)) return false
+    scope = fact.replaceAll('、', '和').replace(/(代码|模块|组件)签名/gu, '$1校验')
+  } else if (fact.includes('模拟')) {
+    const role = technicalRole.exec(fact)?.[0]
+    const object = role && simulation.exec(fact.slice(role.length))?.[1]
+    if (!object || !feature.test(object)) return false
+    scope = fact.replace('开放式', '敞开式').replace('模拟', '仿真')
+  } else {
+    const context = checkContext.exec(fact)
+    if (!context || !feature.test(context[1]!)) return false
+    const body = fact.slice(context[0].length)
+    const role = technicalRole.exec(body)?.[0]
+    const items = role && checkSteps.exec(body.slice(role.length))
+    if (!items || !items.slice(1).every(item => feature.test(item) || artifact.test(item))) return false
+    scope = fact.replace('是否', '')
+  }
+  return !privateDetail.test(scope) && !unrelatedAction.test(scope) && !limitedPeriod.test(scope)
+    && !uncertainSubject.test(scope) && !directedRisk.test(scope) && isolatedPractice(scope)
+    && !temporaryScope(scope, true) && teamStatement(scope, true)
+}
+
 const setting = /^(?:内置|外接|本地|标准|默认|备用|远程|统一|并发|编译|构建|开发|发布|测试|审核|代码|项目|通用)(?:摄像头|显示器|视频|输入|输出|网络|设备|接口|音频|图像|镜头)?(?:配置|设备|配色|信号|模板|参数|画面|模式|接口|方案|镜头|摄像头)$/u
 const policyPrefix = /^(?:按(?:照)?|依照|根据|依据)(?:[\w-]+的?)?(?:(?:校验|技术|归档|版本|文件|打包|交接|代码|项目|质量|格式|审核|测试|输出|存储|编译|多平台)?(?:规范|标准|策略|要求|规则|流程|顺序))?/u
 const option = /^(?:[\w-]+)?(?:现场|离线|本地|内部|远程|业务|在线|视频|产品|外部|正式){0,2}(?:会议|录制|培训|展示|回访|交流|测试|检查|调试)则(?:统一|默认|一律)(?:使用|采用|选用)/u
@@ -594,6 +707,7 @@ export function reviewablePractice(text: string) {
   if (/\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu.test(topic)) return false
   if (unsafeRetention(text)) return false
   if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
+  if (resourcePractice(text) || engineeringCheck(text) || settingPolicy(text)) return true
   const note = separateRequest(text)
   const fact = note ? note.replace(/^(作为\p{Script=Han}{1,10}(?:工|师|员))，(?=所有\p{Script=Han}{1,10}在每)/u, '$1') : text
   // Check a permission review independently of grants. Keep only a
