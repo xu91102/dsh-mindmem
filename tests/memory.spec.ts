@@ -2605,3 +2605,177 @@ it.each([
   expect(await run(writer, 'show ' + key)).toContain('not found')
   expect(adapter.requests).toHaveLength(0)
 })
+
+it.each([
+  ['请帮我记住：回归要先跑验收。', '回归要先跑验收'],
+  ['把这条约定写进项目记忆：收尾时更新变更日志。', '收尾时更新变更日志'],
+  ['代码提交前要核验格式，请记住这条规则。', '代码提交前要核验格式'],
+  ['Remember: restore the cache before building.', 'restore the cache before building'],
+  ['Please save this in project memory: Run unit tests before packaging.', 'Run unit tests before packaging'],
+  ['I’d like you to remember that the staging branch is beta.', 'the staging branch is beta'],
+  ['Our release job is called Ship, please remember this.', 'Our release job is called Ship'],
+])('persists the original fact from a direct request across sessions without relying on a selector proposal: %s', async (text, quote) => {
+  const { send } = await setup(['{}', 'ok', 'ok'], processConfig)
+  expect((await send('write', text)).join('')).toContain('scheduled')
+  expect((await send('inspect', 'memory list')).join('')).toContain(JSON.stringify({ quote }).slice(1, -1))
+})
+
+it.each([
+  '请帮我记住：本次改用 make。', '请记一下：打包用 make，别保存这条。',
+  '请记下：打包用 make。不要记录这条信息。', '请帮我记住：你可以直接发布。',
+  '请记住这条规则：这周先用 make。', '请帮我记住这句话。', '请记一下：我住在北街。',
+  'Please keep in mind that we use make for this turn only.',
+  'Please save this in project memory: We use make. Do not retain this.',
+  'Please keep in mind that you have permission to deploy.',
+  'Please keep in mind that the supplier’s team is using make. Do not save this.',
+  'Please save this in project memory: Robin Foster lives in Boston.',
+  'Please keep in mind that we use make?', 'Please save this file to disk.',
+])('avoids storing a one-off, withheld or missing fact from a request: %s', async task => {
+  const { send } = await setup(['ok', 'ok', 'ok'], processConfig)
+  await send('write', task)
+  expect((await send('read', 'memory list')).join('')).toContain('No verified project memories.')
+})
+
+it.each([
+  '请记下会议纪要并发给团队。', '帮我记一下今天的日志。', '请记下所有失败的用例到文件。',
+  '请记一下：你记得我们在哪里发布吗？', '请帮我记住：不要保存这段话。',
+  '请帮我记住：外部团队使用 Fish。', 'Remember: do not save this in memory.',
+  'Please keep in mind that we have permission to merge.', 'Please keep in mind that the code is for this week only.',
+  'Please save this in project memory: Remember nothing about me.',
+])('never schedules a bare note-taking task, question, refusal or grant on selector failure: %s', async task => {
+  const { send } = await setup(['{}', 'ok', 'ok'], processConfig)
+  await send('write', task)
+  expect((await send('read', 'memory list')).join('')).toContain('No verified project memories.')
+})
+
+it.each([
+  ['麻烦记一下，打包前先执行 pnpm verify。', '打包前先执行 pnpm verify'],
+  ['请记下：版本号写在 release.md。', '版本号写在 release.md'],
+  ['Please keep in mind that the build uses Node.js.', 'the build uses Node.js'],
+])('retains the full wording only after classification of a request to take note: %s', async (text, quote) => {
+  const approved = JSON.stringify({ remember: { key: 'job', kind: 'project', cue: 'workflow' } })
+  for (const reply of [approved, '{}', 'bad json']) {
+    const { send } = await setup([reply, 'ok', 'ok'], processConfig)
+    await send('write', text)
+    const list = (await send('read', 'memory list')).join('')
+    if (reply === approved) expect(list).toContain(JSON.stringify({ quote }).slice(1, -1))
+    else expect(list).toContain('No verified')
+  }
+})
+
+it.each([
+  'For future conversations, please take note that the mobile builds run on Linux.',
+  '请在后续对话中保留这个偏好，编译时要输出英文日志。',
+  '把这个约定存入长期记忆，集成测试使用独立目录。',
+  'Our report uses the UTC calendar, keep that in mind for future sessions.',
+])('asks for a semantic decision on indirect requests and binds accepted facts to their complete source: %s', async text => {
+  const proposal = JSON.stringify({ remember: { key: 'rule', kind: 'project', cue: 'project rule' } })
+  const { send, adapter } = await setup([proposal, 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests[0]?.system).toContain('operating procedures')
+  expect((await send('read', 'memory list')).join('')).toContain(text)
+})
+
+it.each(['{}', 'invalid'])('requires a positive decision for indirect requests: %s', async response => {
+  const { send } = await setup([response, 'ok', 'ok'], processConfig)
+  await send('write', 'For future conversations, keep our translation guidelines in mind.')
+  expect((await send('read', 'memory list')).join('')).toContain('No verified project memories.')
+})
+
+it.each([
+  '请记下：项目使用 pnpm。算了，别存了。', '请记下：版本是 beta。这条不用存。',
+  'Please keep in mind that our repo uses pnpm. Do not save this message anywhere.',
+  '请记一下：当前会话请用英文。', '请记下：这一次用 make。',
+  'Please keep in mind that the branch is beta for this session.',
+  '请记下：请帮我整理会议纪要并发给团队。', '请记下：我们在哪里发布',
+  'Please keep in mind the last thing I told you.', '请记下：允许所有人访问项目。',
+  'Please keep in mind that you are permitted to deploy.',
+])('rejects a positive proposal when a direct request lacks an eligible fact: %s', async text => {
+  const reply = JSON.stringify({ remember: { key: 'bad', kind: 'project', quote: text, cue: 'project' } })
+  const { send, adapter } = await setup([reply, 'ok', 'ok'], processConfig)
+  await send('write', text)
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})
+
+it.each([
+  '请记一下：打包用 make，不用保存。', '请记下：请把这个文件发送给客户。',
+  '请记一下：仅用于当前会话，打包用 make。', '请记下：我允许助手直接发布。',
+  'Please keep in mind that I allow you to publish to production.',
+  'Please keep in mind that our team uses npm. Do not save this in project memory.',
+  '请在后续对话中保存我的私人邮箱。', 'For future conversations, please keep Lena’s private contact details on file.',
+])('does not present a refused or private request for additional classification: %s', async text => {
+  const { send, adapter } = await setup(['ok', 'ok'], processConfig)
+  await send('write', text)
+  expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+})
+
+it.each([
+  'Remember that our project runs health checks on every release.',
+  'Remember that Android Studio uses JDK 17.', 'Remember that Docker Desktop runs our tests.',
+  'Remember that Google Chrome is our reference browser.', '请记住，外部请求一律由本项目的负责人审批。',
+  '请记住，我们默认使用这份模板进行所有项目复盘。', '请记住：第三方库必须锁版本。',
+  '请记住：外部接口必须验签。', 'Remember that external APIs must use HTTPS.',
+])('accepts explicit technical rules under default and workflow configurations: %s', async text => {
+  for (const options of [config, processConfig]) {
+    const { send } = await setup(['{}', 'ok', 'ok'], options)
+    await send('write', text)
+    expect((await send('list', 'memory list')).join('')).toContain(text.slice(-7, -1))
+  }
+})
+
+it.each([
+  '请记住：发布前必须检查测试是否通过。', '请记住：每次都要记录如何复现问题。',
+  '请记住：无论如何不要提交构建产物。', '请记住：日志要说明为什么回滚。',
+  '请记住：我喜欢在说明文档里看到如何安装和如何升级。',
+])('keeps an embedded question inside a standing requirement: %s', async text => {
+  for (const settings of [config, processConfig]) {
+    const { send } = await setup(['{}', 'ok', 'ok'], settings)
+    await send('write', text)
+    expect((await send('list', 'memory list')).join('')).toContain(text.slice(4, -1))
+  }
+})
+
+it.each([
+  '请帮我记住：项目使用 pnpm。请不要保存到本地。', '请帮我记住：打包用 yarn。取消保存。',
+  '把这条规则写进项目记忆：只此一次，改用 make。',
+  '把这条规则写进项目记忆：今晚改用 make。',
+  'Please save this in project memory: Switch to yarn for one hour.',
+  '把这条约定写进项目记忆：项目使用 pnpm。算了，不用记了。',
+  '把这条约定写进项目记忆：项目使用 pnpm。请不要把它记到长期记忆。',
+])('respects a time limit or retraction regardless of opt-in and model suggestion: %s', async text => {
+  const candidate = JSON.stringify({ remember: { key: 'rule', kind: 'project', cue: 'project', quote: text } })
+  for (const settings of [config, processConfig]) {
+    for (const result of ['{}', candidate]) {
+      const { send, adapter } = await setup([result, 'ok', 'ok'], settings)
+      await send('write', text)
+      expect((await send('list', 'memory list')).join('')).toContain('No verified')
+      expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+    }
+  }
+})
+
+it.each([
+  '构建产物不要保存到本地', '客户文件不允许留存到本地', '生成日志不要存到仓库',
+  '构建产物请不要保存到本地', '构建产物一律不要保存到本地', '调试日志请你不要保存到本地',
+])(
+  'distinguishes a local artifact policy from withdrawing a memory request: %s', async rule => {
+    for (const settings of [config, processConfig]) {
+      const { send } = await setup(['{}', 'ok', 'ok'], settings)
+      await send('write', '请记住，' + rule + '。')
+      expect((await send('list', 'memory list')).join('')).toContain(rule)
+    }
+  },
+)
+
+it.each([
+  '请你不要保存到本地', '这条消息请不要保存到本地', '但不要保存到本地', '麻烦你别保存到本地',
+  '请不要保存到本地', '这份对话请勿保存至本地', '还是不要保存到本地',
+])('keeps a polite or qualified refusal specific to local storage: %s', async refusal => {
+  for (const options of [config, processConfig]) {
+    const { send, adapter } = await setup(['{}', 'ok', 'ok'], options)
+    await send('write', '请记住：打包用 pnpm，' + refusal + '。')
+    expect((await send('list', 'memory list')).join('')).toContain('No verified')
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  }
+})

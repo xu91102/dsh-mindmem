@@ -61,6 +61,15 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS in the V13 evaluation
 
+[The memory intent follow-up](research/v13/README.md#intent) used WorkBuddy DeepSeek V4.1 Flash and Mem0 OSS 3.3.1. We scored 300 ordinary messages and 300 directed messages separately. Any write for a temporary exception counted as an error.
+
+| Follow-up | MindMem durable hits | Mem0 durable hits | MindMem temporary writes ↓ | Mem0 temporary writes ↓ |
+|---|---:|---:|---:|---:|
+| 普通陈述 / Ordinary | 98.5% (197/200) | 95.5% (191/200) | 0/100 | 100/100 |
+| 主动请求 / Directed | 96.5% (193/200) | 96% (192/200) | 0/100 | 94/100 |
+
+### Original V13 comparison
+
 MindMem answered **32 more questions correctly** on the 500-question holdout and used **about 51% fewer tokens** for selection and answering. Mem0 retained two more durable facts during automatic extraction. MindMem had lower p95 answer latency but took 124 ms longer on average. On six separate repository patch choices, MindMem and Mem0 each scored 5/6, compared with 4/6 without memory. This small exercise covers patch selection only.
 
 Both systems used WorkBuddy DeepSeek V4.1 Flash for answers, extraction and blind grading, with local Qwen3-Embedding-0.6B for indexing. The questions included 200 public HotpotQA multi-hop questions, 150 time questions and 150 revision questions. The time and revision questions used synthetic histories in English and Chinese. We tested automatic extraction separately on 300 fresh synthetic messages.

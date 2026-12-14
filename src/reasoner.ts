@@ -5,6 +5,7 @@ import { BlockAssembler, createUserMessage, HarnessError, type ContextFormed, ty
 import type { Session } from '@deepseek-ai/dsh-session'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { z } from 'zod'
+import { explicitDeclaration } from './declaration.ts'
 import { teamStatement } from './statements.ts'
 import type { Config } from './index.ts'
 import { dimension, group, project, type Slot } from './slots.ts'
@@ -86,6 +87,7 @@ const teamExtract = [
 const workflowPolicy = [
   'Save operating procedures as project facts. Ask whether the statement explains how to handle the next case of the same kind.',
   'A role, team or system doing a type of work describes an established practice, even without frequency words or an explicit request to remember. Assume project scope unless the speaker identifies another organization as the actor.',
+  'An explicit request to retain a project fact for later sessions is evidence of lasting intent. Keep the fact with all conditions. Do not save a task to perform, a request to recall past information, or a refusal to store.',
   'Save general requirements, defaults, responsibilities, methods and conditional steps. A recurring duty can include a deadline, a prerequisite, or handling material from outside the project.',
   'Identify the main activity separately from its supporting details. A team maintaining a form, checking a record or attaching a reference to its work describes how it operates. A name or identifier alone does not imply an individual incident.',
   '即使流程编号只是随手附注，判断依据仍是团队如何做事。说明某类工作在哪里办理、如何填表或如何复核，足以构成长期事实。若做法只在某一次生效或到期撤销，则不保存。',
@@ -164,7 +166,8 @@ export async function reason(
   needs: string[] = [],
 ): Promise<Choice | undefined> {
   if (config.projectStatements && mayWrite && !slots.length && !pool.length && !context.length) {
-    const whole = config.teamStatements && teamStatement(task, config.workflowStatements)
+    const whole = config.teamStatements && (teamStatement(task, config.workflowStatements)
+      || (config.workflowStatements && explicitDeclaration(task)?.needsDecision))
     const prompt = whole ? (config.workflowStatements ? workflowExtract : teamExtract) : extract
     const result = await request(ctx, session, route, prompt, JSON.stringify({ task }), config, signal)
     if (result === undefined) return

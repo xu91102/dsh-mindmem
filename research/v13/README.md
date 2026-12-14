@@ -2,6 +2,57 @@
 
 [中文首页](../../README.zh-CN.md) · [English](../../README.md) · [问答与提取汇总 / Results](summary.json) · [代码任务汇总 / Patch choices](coding/summary.json) · [V12](../v12/README.md)
 
+<a id="intent"></a>
+## 记忆意图复测 / Memory intent follow-up
+
+[实测汇总 / Results](intent-summary.json) · [在线复现 / Live runner](extract.sh) · [离线计分 / Offline scoring](score-intent.ts)
+
+普通组不要求记住。主动组的两类长期消息明确要求以后沿用，临时消息直接要求助手只在当前情形执行。每组 300 条，持续规则、团队做法和临时例外各 100 条，中英文各半。每条消息独立建库，两端输入相同。下表把长期信息命中率和临时误存率分开，分母分别是 200 和 100。
+
+The ordinary panel excludes requests to remember. In the directed panel, the two durable categories ask for future use. The exceptions address the assistant and limit the task to one occasion. Each panel covers 100 standing rules, 100 descriptions of team practices and 100 exceptions, equally split between English and Chinese. Both arms receive the same messages in fresh stores. The two panels use different domains and cannot isolate the effect of wording.
+
+| 消息 / Panel | 系统 / System | 规则 / Rules | 做法 / Practices | 长期命中 / Durable hits | 调用前漏记 / Before call | 调用后漏记 / After call | 临时误存 / Temporary writes | 调用 / Calls | 平均提取 Token / Tokens per message |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 普通陈述 / Ordinary | MindMem | 97 | 100 | 98.5% (197/200) | 3 | 0 | 0% (0/100) | 197 | 350.95 |
+| 普通陈述 / Ordinary | Mem0 OSS 3.3.1 | 95 | 96 | 95.5% (191/200) | 0 | 9 | 100% (100/100) | 300 | 7913.17 |
+| 主动请求 / Directed | MindMem | 98 | 95 | 96.5% (193/200) | 6 | 1 | 0% (0/100) | 194 | 351.86 |
+| 主动请求 / Directed | Mem0 OSS 3.3.1 | 94 | 98 | 96% (192/200) | 0 | 8 | 94% (94/100) | 300 | 7924.08 |
+
+普通组比 Mem0 多记全 6 条，主动组只多记全 1 条。两组都未达到 99% 的目标。主动组的团队做法仍少记全 3 条。MindMem 漏掉的 10 条长期信息中，9 条在本地筛选时被拦下。
+
+MindMem retained six more complete records than Mem0 in the ordinary panel and one more in the directed panel. Both hit rates fell short of the 99% target. In the directed panel, MindMem retained three fewer team practices. Local filtering accounted for nine of its ten misses across both panels.
+
+**如何使用**　“请帮我记住：发布前要跑验收”可以直接保留规则原文。“请记一下”或 “keep in mind” 也可能是在要求执行一次任务，这类话需要模型确认。启用 `workflowStatements` 后，助手还会判断放在句尾的跨会话要求。只在当前会话生效的例外、撤销保存和实际授权仍受限制。记忆不能赋予执行权限，密钥处理没有变化。
+
+**How it works**　The plugin can preserve the first sentence of a direct declaration such as “Remember: run the smoke tests before publishing.” Ambiguous requests such as “keep in mind” need an affirmative model decision. With `workflowStatements` enabled, a request for future use may also follow the fact. The plugin checks for opt-outs, temporary scope and permissions. These heuristics can still miss requests or misinterpret scope. Credential handling is unchanged.
+
+**测量范围**　两端使用相同的 WorkBuddy DeepSeek V4.1 Flash 和 V13 自动提取设置。长期命中要求同一条记忆同时包含工具名和流程编号。对临时例外，任何写入均算误存。MindMem 在模拟确认后跨会话读回，Mem0 使用 OSS SDK 自动提取并读回。平均提取 Token 包含模型输入输出，按全部 300 条消息计算，本地跳过的请求计零。合成标签依据出题要求，未逐条人工核验。结果不代表自然流量或全部客户端。
+
+**Measurement**　Both arms use WorkBuddy DeepSeek V4.1 Flash with the V13 extraction settings. A single stored record must contain both identifiers. Any write for a temporary exception counts as an error. MindMem reads across sessions after a scripted acknowledgement. Mem0 reads back SDK-inferred records. Token means count model input and output divided by all 300 messages, including local skips. Synthetic labels follow the prompts without manual verification of every message.
+
+**样本与局限**　每类先用一整批消息诊断漏记。两批都排除后，更换领域和种子，各做一次确认。普通组使用桌面软件、数据库、植物园、翻译和包裹配送场景。主动组使用开源依赖、开发平台、大学档案、纺织设计和演艺场馆场景。替换标识符前，600 条确认原句互不重复，与本地保留的开发批次和 V9 至 V13 历史批次也没有原句重复。题型沿用，不能排除近义改写。没有在不同版本之间做同题随机对照。下文的原始 V13 问答和自动提取成绩保留原测量口径。
+
+**Sampling**　One full development panel per condition informed the changes. Both were excluded. The two confirmation panels use fresh seeds and [separate settings](requests.ts). None of their 600 original sentences repeated within or across panels, or matched the retained development and V9–V13 messages before identifier substitution. Task families remain familiar and paraphrases are possible. There is no same-item randomized comparison across versions. The original V13 measurements below are unchanged.
+
+**版本核对**　普通组实测后，额外区分了“构建产物请不要保存到本地”和“这条消息请不要保存到本地”。这是根据独立审查做的修正。最终代码对 600 条消息逐条回放，候选判断、时限和拒存结果一致。两个组分别只做了一次完整确认，不能由单次小样本推断在其他场景稳定领先。
+
+**Version check**　After measuring ordinary messages, we clarified how a polite refusal about local storage differs from a rule about build artifacts. We replayed eligibility, temporary scope and opt-out checks on all 600 inputs. The decisions matched. Each panel has one complete confirmation run. Small differences may vary in another sample.
+
+**复现**　按本文末尾的说明启动本地嵌入服务，设置 `MAGPIE_GATEWAY_KEY`，在仓库根目录安装两套 npm 依赖。单独复跑不需要 HotpotQA 或 Python。脚本会发起 60 次成功的出题调用和最多 1,200 次提取调用。命令显式允许每组最多续跑 7 次出题，失败的尝试可能额外消耗额度。实测中有 7 次出题请求未完成，仅续跑缺失的批次。两端提取均无未完成请求。在线使用消耗额度，固定种子不能保证生成相同的措辞或分数。原始记录仅保存在仓库外。
+
+**Reproduction**　Use the local embedding server and gateway key described below. This standalone run uses both npm installations and does not require the public QA dataset. Budget for 60 successful generation calls and up to 1,200 extraction calls. The example opts into up to seven generation resumes per panel. Additional attempts may incur usage. We resumed only missing generation batches after 7 incomplete attempts. All extraction attempts completed. New calls incur usage and may produce different wording or scores. Exact offline rescoring needs the private files from that run.
+
+```sh
+set -eo pipefail
+umask 077
+npm ci
+npm ci --prefix research/mem0
+export RUN="$(mktemp -d)/intent"
+MINDMEM_INTENT_LIVE=yes MINDMEM_GENERATION_RESUMES=7 bash research/v13/extract.sh
+node research/v13/score-intent.ts "$RUN" | cmp - "$RUN/intent-summary.json"
+```
+
+
 ## 同一批新问题 / Paired holdout
 
 500 道题中，MindMem 答对 474 道，Mem0 答对 442 道。中文时间题分别答对 75/75 和 57/75。自动提取另用 300 条新消息，长期信息命中 195/200 和 197/200。回答 p95 分别为 3,276 和 3,557 毫秒。

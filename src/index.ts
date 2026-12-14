@@ -14,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { project, revision } from './slots.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
+import { explicitDeclaration } from './declaration.ts'
 import { calendarLayout } from './calendar.ts'
 import { refine } from './evidence.ts'
 import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
@@ -207,7 +208,6 @@ function projectStatement(task: string) {
     || /^(?:我们?负责(?:维护|开发|管理)|我们(?:的)?[\p{L}\p{N}_-]{1,16}(?:叫|是|使用|采用|基于|由|部署在))\S/u.test(task.replaceAll(' ', ''))
 }
 
-const explicitDeclaration = /^(?:(?:请)?(?:长期|永久)?记住[，,:：\s]*|(?:please )?remember(?: that)?\s+)([^。！？\n]+?)(?:[。！？\n]|[.!?](?:\s|$)|$)/iu
 const acknowledgements = [
   /^(?:仅|只)需?(?:答|回复|回)\s*(?:收到|已收到|好的|ok)(?:[，,]\s*不要?(?:调用|使用)(?:任何)?工具)?[。.!！]?$/iu,
   /^(?:only|just) (?:say|reply(?: with)?) (?:ok|noted|acknowledged|received)[.!]?$/iu,
@@ -427,17 +427,20 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         return respond('Project memory scheduled for storage after successful completion.')
       }
       if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task)) return decision
-      const statement = explicitDeclaration.exec(task)
+      const statement = explicitDeclaration(task)
       // Acknowledgement instructions can be temporary independently of the declaration.
-      const tail = statement && task.slice(statement[0].length).trim()
+      const tail = statement?.tail
         .replace(/^(?:(?:仅|只限)?(?:这次|本次)[，,\s]*|(?:this time(?: only)?|just this once|for this (?:request|turn) only)[,\s]+)/iu, '')
       const confirmOnly = tail && acknowledgements.some(pattern => pattern.test(tail))
-      const scope = confirmOnly ? statement?.[1] ?? task : task
-      const skipWrite = config.teamStatements ? skipTeamWrite(task, scope, config.workflowStatements) : declinesMemory(task)
+      const scope = confirmOnly ? statement?.quote ?? task : task
+      const skipWrite = statement
+        ? !statement.quote || skipTeamWrite(task, scope, config.workflowStatements, true)
+          || skipTeamWrite(statement.quote, statement.quote, config.workflowStatements, true)
+        : config.teamStatements ? skipTeamWrite(task, scope, config.workflowStatements) : declinesMemory(task)
       const temporary = temporaryScope(scope, config.workflowStatements)
-      const durable = /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
+      const durable = (statement && !statement.needsDecision) || /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
         || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
-      const mayWrite = !skipWrite && !temporary && (durable || (config.projectStatements === true
+      const mayWrite = !skipWrite && !temporary && (!!statement || durable || (config.projectStatements === true
         && (config.teamStatements ? teamStatement(task, config.workflowStatements) : projectStatement(task))))
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries: Evidence[] = []
@@ -493,7 +496,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           return undefined
         })
       timer.signal.throwIfAborted()
-      const fact = declaration(task, statement?.[1]?.trim(), choice?.remember)
+      const fact = statement?.needsDecision && !choice?.remember ? undefined : declaration(task, statement?.quote, choice?.remember)
       if (fact?.kind === 'lesson' && !fact.key.includes(':')) fact.key = 'lesson:' + fact.key
       let status = ''
       const previous = entries.find(item => item.key === fact?.key)

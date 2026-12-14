@@ -4,11 +4,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
 import { openGateway } from '../live-gateway.ts'
+import { confirmation, sectors as followup } from '../v13/requests.ts'
 import { assertStudySeeds } from './io.ts'
 import { requests, panel, shardCount } from './auto.ts'
 
-const [root, seed, study = 'v9'] = process.argv.slice(2)
-assert(study === 'v9' || study === 'v10' || study === 'v11' || study === 'v12' || study === 'v13')
+const [root, seed, study = 'v9', mode] = process.argv.slice(2)
+assert(study === 'v9' || study === 'v10' || study === 'v11' || study === 'v12' || study === 'v13' || study === 'intent')
 const sectors = study === 'v10' ? [
   'furniture showrooms, product demonstrations and retail service',
   'dance academies, public technique demonstrations and class scheduling',
@@ -33,10 +34,14 @@ const sectors = study === 'v10' ? [
   'public libraries, circulation workflows, collection transfers and event bookings',
   'professional education, course authors, instructor scheduling and peer evaluation',
   'packaging design, typography, production proofs, supplier liaison and order fulfillment',
-] : []
+] : study === 'intent' ? (mode === 'ordinary' ? confirmation : followup) : []
 assert(root && seed && /^[a-f0-9]{32}$/u.test(seed) && process.env.MINDMEM_AUTO_LIVE === 'yes')
 const base = resolve(root)
-assertStudySeeds(study, readFileSync(join(base, 'seed'), 'utf8').trim(), seed)
+if (study === 'intent') {
+  const expected = JSON.parse(readFileSync(new URL('../v13/intent-summary.json', import.meta.url), 'utf8'))
+  assert(mode === 'ordinary' || mode === 'direct')
+  assert.equal(seed, expected.seeds[mode])
+} else assertStudySeeds(study, readFileSync(join(base, 'seed'), 'utf8').trim(), seed)
 const save = (file: string, value: unknown) => writeFileSync(file, JSON.stringify(value) + '\n', { flag: 'wx', mode: 0o600 })
 const gateway = openGateway(join(base, 'generation.sqlite'), 115)
 try {
@@ -44,7 +49,7 @@ try {
   for (let shard = 0; shard < shardCount; ++shard) {
     const dir = join(base, 'auto-' + shard)
     mkdirSync(dir, { recursive: true, mode: 0o700 })
-    const batches = requests(shard, sectors[shard])
+    const batches = requests(shard, sectors[shard], study === 'intent' && mode === 'direct')
     async function generate(i: number) {
       const { prompt } = batches[i]!
       const file = join(dir, 'batch-' + i + '.json')
@@ -56,7 +61,7 @@ try {
       return z.object({ messages: z.array(z.string()) }).parse(JSON.parse(response.content)).messages
     }
     const drafts: string[][] = []
-    const width: number = study === 'v11' || study === 'v12' || study === 'v13' ? 3 : 2
+    const width: number = study === 'v11' || study === 'v12' || study === 'v13' || study === 'intent' ? 3 : 2
     for (let i = 0; i < batches.length; i += width) {
       const group = await Promise.allSettled(batches.slice(i, i + width).map((_, offset) => generate(i + offset)))
       for (const row of group) {

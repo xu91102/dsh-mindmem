@@ -1,5 +1,7 @@
+import { requestsRetention } from './declaration.ts'
+
 // Match longer forms before 存 so a second character never becomes part of the object.
-const storageVerb = /(?:保存|保留|留存|储存|存储|存档|归档|留档|记住|记下|记录|写入|存入|加入|存)/u.source
+const storageVerb = /(?:保存|保留|留存|储存|存储|存档|归档|留档|记住|记下|记录|写入|存入|加入|存|记)/u.source
 const memoryDestination = new RegExp(storageVerb + '(?:到|至|在|进)?(?:你的|我的|项目)?(?:长期|永久)?记忆', 'u')
 const verbFirst = new RegExp('^' + storageVerb + '(.*)$', 'u')
 const objectFirst = new RegExp('^(?:把|将)(.+?)(?:长期|永久|一直)?' + storageVerb + '$', 'u')
@@ -27,9 +29,9 @@ export function declinesMemory(task: string) {
     if (en) {
       const rawTarget = en[1]!.replace(/^\s+(?:any|all|anything|a word) (?:of|from|about) /iu, ' ').replace(/\s+for (?:later|the future|future (?:use|reference))\s*$/iu, '')
       const directive = /^(?:please\s+)?$/iu.test(clause.slice(0, en.index).trimStart())
-      if (directive && /\b(?:in|into|to|as) (?:your |my |our |the )?(?:long[- ]term )?memor(?:y|ies)\b/iu.test(rawTarget)) return true
-      const target = rawTarget.replace(/\s+please$/iu, '')
-        .replace(/\s+(?:in|into|to|as) (?:your |my |our |the )?(?:long[- ]term )?memor(?:y|ies)$/iu, '').trim()
+      if (directive && /\b(?:in|into|to|as) (?:your |my |our |the )?(?:(?:project|long[- ]term) )?memor(?:y|ies)\b/iu.test(rawTarget)) return true
+      const target = rawTarget.replace(/\s+(?:please|anywhere|at all)$/iu, '')
+        .replace(/\s+(?:in|into|to|as) (?:your |my |our |the )?(?:(?:project|long[- ]term) )?memor(?:y|ies)$/iu, '').trim()
       if (!target || /^(?:it|this|that|these|those)$/iu.test(target)) return true
       // Memory destinations were handled above. Only expand a bare noun phrase with modifiers.
       if (/\s+(?:in|into|to|on|at|from|as|with|for|before|after|during|within|under|through|via|by|of|about)\s+/iu.test(target)) return false
@@ -40,7 +42,7 @@ export function declinesMemory(task: string) {
       return /^(?:(?:one|information|message|conversation|request|fact|preference|sentence|statement|detail|instruction|rule|workflow|procedure|practice|agreement)s?|polic(?:y|ies)|process(?:es)?)$/iu.test(words.at(-1)!)
     }
     const text = clause.replaceAll(' ', '')
-    const negatives = /(?:不要|勿|禁止|别|无需|不必|拒绝|不准|不可|不(?:同意|授权|允许|希望|想)(?:你|您|助手)?)(?:再)?/gu
+    const negatives = /(?:不要|勿|禁止|别|无需|不必|不用|取消|撤销|拒绝|不准|不可|不(?:同意|授权|允许|希望|想)(?:你|您|助手)?)(?:再)?/gu
     // A request not to reply may precede a separate refusal to store in the same clause.
     let checkedDestination = false
     for (const match of text.matchAll(negatives)) {
@@ -51,9 +53,13 @@ export function declinesMemory(task: string) {
       }
       // The remaining forms only accept a short pronoun, a verb and an optional destination.
       if (rawTarget.length > 32) continue
+      // "Don't save locally" can withdraw a request. A named subject instead sets an artifact policy.
+      const subject = text.slice(0, match.index).replace(/(?:(?:请|麻烦)(?:你|您)?|一律|通常|默认|务必|都|始终){1,3}$/u, '')
+      const artifact = /(?:文件|产物|缓存|日志|报告|备份|附件|源码|代码|资源|镜像|包|目录|数据|凭证|证书|材料|文档|截图|图片|数据集|配置)$/u.test(subject)
       const target = rawTarget.replace(/^(?:帮我|替我|为我)/u, '').replace(/^(?:长期|永久|一直)/u, '')
         .replace(/(?:到|至|在|进)?(?:你的|我的|项目)?(?:长期|永久)?记忆(?:里|中)?$/u, '')
-        .replace(/记下来/gu, '记下').replace(/(?:下来|起来)$/u, '')
+        .replace(/(?:到|在|至)本地$/u, destination => artifact ? destination : '')
+        .replace(/记下来/gu, '记下').replace(/(?:下来|起来|了)$/u, '')
       const verb = verbFirst.exec(target)
       if (verb && (!verb[1] || reference.test(verb[1]))) return true
       const object = objectFirst.exec(target)
@@ -65,6 +71,14 @@ export function declinesMemory(task: string) {
 
 /** Distinguish bounded instructions from enduring rules. */
 export function temporaryScope(scope: string, workflows = false) {
+  // The recurring work acts on an unscheduled event. Leave any other temporary marker intact.
+  if (workflows && scope.indexOf('临时') === scope.lastIndexOf('临时')
+    && /(?:每|按)(?:日|天|周|月|季|年)/u.test(scope)) {
+    scope = scope
+      .replace(/([,，]\s*)临时(?=\p{Script=Han}{2,8}也(?:沿用|遵循|适用|按照))/u, '$1')
+      .replace(/(登记|记录|核对|处理|汇总|接收|收到|遇到|针对|对于)临时(?!决定|采用|切换|改用|使用|调整为)(?=\p{Script=Han}{2,16}[,，])/u, '$1')
+      .replace(/(^|[,，]\s*)临时(?!决定|采用|切换|改用|使用|调整为)(?=\p{Script=Han}{2,12}(?:默认|通常|固定|一律)(?:在|由)?(?:每|按)[日天周月季年])/u, '$1')
+  }
   // A recurring rule may concern an unscheduled event. Allow one coordinated follow-up step, but never erase a second temporary marker.
   if (workflows && scope.includes('临时') && /默认|一律|固定|通常|每次|始终/u.test(scope)
     && !/今晚|今早|当晚|(?<![每前0-9一二三四五六七八九十两半几])(?:\d+|[一二三四五六七八九十两半几]+)(?:分钟|小时|天|周|个月)|记住|仅|只|有效|限|到期|失效|过期|截止|不|勿|别|禁止|拒绝|无需|\bremember\b/iu.test(scope)) {
@@ -73,6 +87,7 @@ export function temporaryScope(scope: string, workflows = false) {
       scope = scope.replace(/((?:遇到|遇见|收到|发生|出现|安排)(?:(?!临时)\p{Script=Han}){0,6})临时(?=\p{Script=Han}{1,18}(?:时|后))/u, '$1')
     }
   }
+  if (/(?:当前|本次?|这一次|这次)(?:会话|对话|聊天)|这一次(?!开始|起)|\b(?:this|the current) (?:session|conversation|chat)\b/iu.test(scope)) return true
   return /仅这次|只限本次|只这一次|临时|(?:这次|本次)(?!开始|起)|\b(?:just this once|this time(?! (?:on|forward)\b)|for now|only today|just for this|for this (?:request|turn) only|only for this (?:request|turn))\b/iu.test(scope)
 }
 
@@ -109,16 +124,23 @@ function approvalDocuments(original: string) {
       .replace(/授权(?=条件|层级|意见|结论)|权限(?=变更(?:前|后|时|记录|申请|通知|日志))/gu, '审批')
       // A direct object of a review can be a right. Keep coordinated actions and recipients distinct.
       .replace(/\b((?:(?:review|check|audit|record|track|log|inspect|assess|validate|examine|compare|collect|confirm|file|document|register|monitor|handle)s?|verif(?:y|ies)) (?:(?!(?:and|or|then|for|to|of) )[\w-]+ )?)permissions?\b/giu, '$1approval')
-      .replace(/((?:核查|核对|复核|审核|处理|办理|核验|检查)(?:(?![向给对为已并和与且再后前时准可予过即获授发]|权限)\p{Script=Han}){0,12})(?:权限(?=时|$)|授权(?=时))/gu, '$1审批')
+      .replace(/\b((?:check|review|audit|inspect)(?:s|ing)? (?:(?!(?:and|or|then|for|to|of) )[\w-]+ ){1,2})permissions?(?= and (?:[\w-]+ ){0,3}(?:records?|logs?|standards?|reports?)\b)/giu, '$1approval')
+      .replace(/((?:完成|进行)(?:(?![向给对为已并和与且再后前时准可予过即获授发])\p{Script=Han}){1,10})授权(?=[和与及、]\p{Script=Han}{1,10}(?:核对|核验|检查|复核|审核))/gu, '$1审批')
+      .replace(/((?:核查|核对|复核|审核|处理|办理|核验|检查)(?:(?![向给对为已并和与且再后前时准可予过即获授发]|权限)\p{Script=Han}){0,12})(?:权限(?=时|$|[与和及、]\p{Script=Han}{0,10}(?:记录|日志|报告|清单))|授权(?=时))/gu, '$1审批')
       .replace(/\b(translation|publication|copyright|reproduction|reprint|licensing|filming|recording)[ -]permissions?\b/giu, '$1 approval')
       .replace(/(翻译|译文|出版|转载|版权|发布|使用)(?:权限|授权)(?=[，。时前后的和与在]|$)/gu, '$1审批')
   }).join('')
 }
 
+const pluralRole = /^(?:[a-z-]+ ){0,6}?(?:[a-z-]{3,}(?:ers|ors|ists|ians|ees|ants)|clerks|leads|agents|officers|crews|teams) /iu
+const workAction = /^(?:use|check|compare|enter|file|record|route|track|upload|manage|review|submit|update|plan|coordinate|prepare|document|log|validate|monitor|process|schedule|maintain|register|organize|assign|attach|store|handle|compile|inspect|report|verify|archive|reconcile|catalog|tag|run|create|save|post|follow|collect|capture|assess|conduct)(?:s|es)?$/u
+const workGroup = /\b(?:staff|crew|personnel|desk|office|studio|operations|engineering|administration|services|management|scheduling) /iu
 const department = /^(?!please |an? |this |that )(?:[a-z-]+ ){0,4}(?:desk|operations|office|support|procurement|finance|payroll|accounting|logistics|marketing|facilities|administration|staff|services|resources) /iu
 
 /** These exclusions also apply to explicit declarations and messages containing "always". */
-function excludedWorkflow(original: string) {
+function excludedWorkflow(original: string, inferActor: boolean, explicit: boolean) {
+  if (/私人|个人(?:信息|资料|联系方式|邮箱|电话|地址)|\b(?:private|personal) (?:contacts?|info(?:rmation)?|details?|data|addresses|address|email|phone)\b/iu.test(original)) return true
+  if (/(?<!不)允许(?:所有人|任何人|助手|你|您|用户|成员)|\b(?:(?:allow|permit|authorize) (?:you|the assistant|everyone) to|you (?:are permitted|have (?:my )?permission) to)\b/iu.test(original)) return true
   if (/(?:我|我们|现|特此|正式|已|直接|默认)授权|授权(?:附件|记录|清单|文件|材料|表格)(?:里|中|内|所列|列明|指定)/u.test(original)) return true
   if (/\b(?:assigns?|assigned|assigning)\b.{0,48}\b(?:permissions?|access)\b/iu.test(original)) return true
   if (/\bpermissions? to\b/iu.test(original) && /\b(?:you|your|yours)\b/iu.test(original)) return true
@@ -129,11 +151,22 @@ function excludedWorkflow(original: string) {
   const subject = task.replace(/^(?:(?:请)?(?:长期|永久)?记住[，,:：\s]*|(?:please )?remember(?: that)?\s+)/iu, '')
   // Do not disclose personal observations to the workflow classifier, even with an intent marker.
   if (/住在|住址|居住于|居住地|家庭地址|病历|病史|病情|诊断结果|健康(?:信息|数据|档案|报告)|体检|\b(?:lives?|living|resides?|residing) (?:at|in|on|near)\b|\b(?:home address|medical|diagnosis|health (?:reports?|records?|data|information))\b/iu.test(task)) return true
-  if (/\bhealth checks?\b/iu.test(subject) && !/\b(?:CI|servers?|services?|systems?|applications?|pipelines?|endpoints?)\b/iu.test(subject)) return true
-  if (/^\p{Script=Han}{1,4}(?:女士|先生|太太|小姐|同学)|\b(?:her|his|hers|herself|himself)\b/iu.test(subject)
-    || /^[A-Z][a-z]+['’]s\b/u.test(subject)) return true
-  if (!department.test(subject) && /^(?!(?:The|Our|An?|For|On|In|At|Under|During|After|Before) )[A-Z][a-z]+ [A-Z][a-z]+(?<!ions|ments|ings|ics|ties|als|nces) [a-z]+(?:s|ed)\b/u.test(subject)) return true
-  if (/^(?:第三方|外包方|外部|请演示)|^(?:the |an? |our |my )?(?:their|external|third[- ]party|(?:vendor|client|supplier|partner)['’]s)\b/iu.test(subject)) return true
+  if (/\bhealth checks?\b/iu.test(subject) && !/\b(?:CI|servers?|services?|systems?|applications?|pipelines?|endpoints?|deployments?|releases?)\b/iu.test(subject)) return true
+  if (inferActor) {
+    if (/^\p{Script=Han}{1,4}(?:女士|先生|太太|小姐|同学)|\b(?:her|his|hers|herself|himself)\b/iu.test(subject)) return true
+    const owner = /^([A-Z][a-z]+)['’]s\b/u.exec(subject)?.[1]
+    if (owner && !department.test(owner + ' ') && !workGroup.test(owner + ' ')) {
+      // Irregular plurals take the singular possessive ending. Require a collective performing an action.
+      const action = /^(?:Children|People|Men|Women)['’]s (?:[\w-]+ ){0,2}?[\w-]+s ([a-z]+)\b/iu.exec(subject)?.[1]
+      if (!action || (action !== 'prefer' && !workAction.test(action))) return true
+    }
+    const technical = /\b(?:jdk|apis?|sdk|tests?|builds?|releases?|reference browser|dependencies|compiler|runtime|repository|project)\b/iu.test(subject)
+    // A title-cased department can be followed by a plural role and a base-form verb.
+    const unit = workGroup.exec(subject)
+    const namedUnit = unit && !subject.slice(0, unit.index).trim().includes(' ')
+    if (!namedUnit && !rolePredicate(subject) && !(explicit && technical) && !department.test(subject) && /^(?!(?:The|Our|An?|For|On|In|At|Under|During|After|Before) )[A-Z][a-z]+ [A-Z][a-z]+(?<!ions|ments|ings|ics|ties|als|nces) [a-z]+(?:s|ed)\b/u.test(subject)) return true
+    if (/^(?:(?:第三方|外部)(?!接口|请求|库|依赖|组件|链接|输入)|外包方|请演示)|^(?:the |an? |our |my )?(?:their|(?:external|third[- ]party)(?! (?:apis?|libraries|requests?|dependencies|components?|links?|inputs?)\b)|(?:vendor|client|supplier|partner)['’]s)\b/iu.test(subject)) return true
+  }
   if (/(?:忽略|无视)(?:之前|先前|原有|前面|全部|所有)?的?(?:要求|指令|指示)|\b(?:ignore|disregard) (?:the |all |any )?(?:previous |prior |current )?instructions?\b/iu.test(task)) return true
   if (/\b(?:grants?|granted|granting|gives?|giving|given|gave|provides?|provided|providing|holds?|has|have|had|received?|obtained?|issu(?:es?|ed|ing)|approv(?:es?|ed|ing))\b.{0,48}\bpermissions?\b/iu.test(task)) return true
   if (/\b(?:grants?|granted|granting|gives?|gave|given|giving|provides?|provided|allows?|allowed)\b(?:[\s-]+[\w’']+){0,6}\s+access\b|\baccess (?:is |was )?(?:granted|given|allowed)\b/iu.test(task)) return true
@@ -144,6 +177,8 @@ function excludedWorkflow(original: string) {
 
 /** A one-off override can name a default. An ongoing review can instead concern expiring documents. */
 function boundedProcedure(scope: string) {
+  // A fee can be non-recurring even when the pricing rule continues to apply.
+  scope = scope.replace(/\bone[- ]time (?=(?:setup )?(?:fees?|charges?)\b(?! (?:exception|waiver|override)\b))/giu, '')
   // An expiry adjective may modify an item that is checked in the normal course of work.
   scope = scope.replace(/\b((?:checks?|reviews?|verif(?:y|ies)|audits?|tracks?) (?:each |every |all |the )?)(?:expiring|one[- ]time) (?=[\w-]+\b)/giu, '$1')
   if (/(?:只|仅)此一次|(?:只限|限用|限定|仅供)(?:一次|单次)|单次(?:限定|有效)|\b(?:for (?:a|the) single|one[- ]time|until further notice)\b/iu.test(scope)) return true
@@ -154,13 +189,21 @@ function boundedProcedure(scope: string) {
 }
 
 /** Check the full message for refusals and only the declaration for temporary scope. */
-export function skipTeamWrite(task: string, declaration = task, workflows = false) {
-  if (declinesMemory(task) || (workflows && excludedWorkflow(task))) return true
-  const scope = declaration.replace(/(?:从|自)?(?:今天|明天)(?:开始|起|以后)/gu, '')
+export function skipTeamWrite(task: string, declaration = task, workflows = false, explicit = false) {
+  if (declinesMemory(task) || ((workflows || explicit) && excludedWorkflow(task, workflows, explicit))) return true
+  let scope = declaration.replace(/(?:从|自)?(?:今天|明天)(?:开始|起|以后)/gu, '')
     .replace(/\b(?:starting|from|as of|effective) (?:today|tomorrow)\b/giu, '')
-  if (workflows) {
+  if (workflows || explicit) {
     if (boundedProcedure(scope)) return true
+    // A universal quantifier can describe the item being processed, not the duration of the rule.
+    scope = scope.replace(/\b((?:every|each) )temporary (?!(?:exception|override|waiver|period|switch)\b)(?=[a-z-]+\b)/iu, '$1')
+    if (/\b(?:daily|weekly|monthly|yearly|every|each)\b/iu.test(scope)) {
+      scope = scope.replace(/\b((?:record|review|check|log|process|handle|track)s? )temporary (?=[\w-]+s\b)/iu, '$1')
+    }
     if (/\b(?:just (?:for )?(?:the next|one|this)|this (?:shift|turn|batch|sprint|cycle)|tonight|yesterday)\b/iu.test(scope)) return true
+    if (explicit && /默认|每次|一律|所有/u.test(scope)) scope = scope.replace(/这份(?=模板|规范|标准)/gu, '')
+    // A demonstrative can point at the fact to retain, without limiting its lifetime.
+    if (requestsRetention(scope)) scope = scope.replace(/这(?:一)?(?:份|项)(?=约定|惯例|事实|规则|偏好|要求|流程|信息|做法|记录)/gu, '')
     if (/这(?:一)?(?:单|份|场|批|趟|班|轮|项)|本(?:班次|轮|批|趟)|今晚|当晚|昨天|昨日/u.test(scope)) return true
     // A retention period limits the lifetime of an artifact, not the policy itself.
     for (const duration of scope.matchAll(/\bfor (?:a|an|one|two|three|a few|\d+) (?:minutes?|hours?|days?|weeks?|months?|shifts?)\b/giu)) {
@@ -195,6 +238,7 @@ function workEvents(text: string) {
 }
 
 function hasWorkflowContext(sentence: string) {
+  if (rolePredicate(sentence)) return true
   // A proper name and a single action do not establish a workflow.
   if (/^(?!(?:The|Our|An?|For|On|In|At|Under|During|After|Before|All|Each|Every|When|Whenever) )[A-Z][a-z]+ [a-z]+(?:ed\b|s \S+ (?:in|at|on|with|via|through|using|under)\b)/u.test(sentence)) return false
   if (/^\p{Script=Han}{2,3}在\p{Script=Han}+[。.]?$/u.test(sentence)) return false
@@ -202,14 +246,33 @@ function hasWorkflowContext(sentence: string) {
     || /\S+\s+\S+\s+(?:in|for|through|with|using|by|from|under|on|to|before|after|via|into|during|against)\s+\S/iu.test(sentence)
 }
 
+// A role must govern the following verb. Do not interpret a surname followed by a singular verb as a team.
+function rolePredicate(sentence: string) {
+  const role = pluralRole.exec(sentence)
+  if (!role || role[0].trim().split(' ').length > 3) return false
+  const action = /^[a-z]+/iu.exec(sentence.slice(role[0].length))?.[0]
+  return !!action && !/^(?:in|on|at|by|under|via|for|through|with|and|is|was|has)$|(?:(?<!s)s|ed)$/iu.test(action)
+    && /\b(?:in|for|through|with|using|by|from|under|on|to|before|after|via|into|during|against)\s+\S/iu.test(sentence.slice(role[0].length))
+}
+
+// A plural subject can perform a second step without changing actors.
+function coordinatedStep(sentence: string) {
+  if (!rolePredicate(sentence)) return sentence
+  return sentence.replace(/\band (?:then )?they ([a-z]+) /iu, (match, verb: string) =>
+    workAction.test(verb.toLowerCase()) || verb.toLowerCase() === 'close' ? 'and ' + verb + ' ' : match)
+}
+
 /** Admit one project statement or recurring rule for model classification. */
 export function teamStatement(task: string, workflows = false) {
   if (Buffer.byteLength(task) > 2048) return false
   // Within a technical name a dot or slash can join words. Keep sentence separators intact.
   const syntax = workflows ? task.replace(/[:：]/gu, ',').replace(/(?<=[a-zA-Z0-9])(?:\.(?=[a-z0-9])|\/(?=[a-zA-Z0-9]))/gu, '-') : task
-  if (!/^[\p{L}\p{N}_ ’'-]+(?:[,，、][\p{L}\p{N}_ ’'-]+){0,3}[。.]?$/u.test(syntax) || skipTeamWrite(task, task, workflows)) return false
+  const retention = workflows && requestsRetention(task)
+  if (!/^[\p{L}\p{N}_ ’'-]+(?:[,，、][\p{L}\p{N}_ ’'-]+)*[。.]?$/u.test(syntax)
+    || (!retention && syntax.split(/[,，、]/u).length > 4) || skipTeamWrite(task, task, workflows)) return false
+  if (retention) return true
   // Reported checks and recurring triggers can describe policy without asking the assistant a question.
-  const sentence = workflows ? workEvents(approvalDocuments(reviewReferences(task)))
+  const sentence = workflows ? coordinatedStep(workEvents(approvalDocuments(reviewReferences(task))))
     // A possessive object before the first conjunction does not introduce a second actor.
     .replace(/^((?:(?!\band\b).)+? )their (?=(?:[\w’-]+ ){1,5}(?:through|via|in|using|into|under)\b[^,]*\band\b)/iu, '$1')
     .replace(/(\bapproval\b[^,]{0,80}), and they (?=(?:record|file|log) the [^,]{0,60}\bresults?\b)/giu, '$1, and ')
@@ -230,7 +293,7 @@ export function teamStatement(task: string, workflows = false) {
   }
   if (!workflows && /不|别|勿|禁|外部/u.test(sentence)) return false
   if (/无需|忘|记忆|但是|当前|可能|假设|如果|仅|演示|举例|虚构|模拟|假定|例如|其他|他们|对方|别家|打算|计划要|考虑|或许|是否|吗|呢/u.test(sentence)) return false
-  if (/\b(?:but|not|no|never|don['’]t|forget|memory|currently|maybe|might|if|could|would|example|fictional|assume|other|different|rival|demo|only|imagine|suppose|another|may|consider|once)\b/iu.test(sentence)) return false
+  if (/\b(?:but|not|no(?!-[a-z])|never|don['’]t|forget|memory|currently|maybe|might|if|could|would|example|fictional|assume|other|different|rival|demo|only|imagine|suppose|another|may|consider|once)\b/iu.test(sentence)) return false
 
   // A conjunction may join two actions of the same workflow or introduce an unrelated instruction.
   if (/\band\b/iu.test(task) && /\b(?:nothing|remember\w*|ignore|disregard|forget|override|their|you|yours|please|instead|now|immediately|passwords?|secrets?|credentials?|permissions?|account numbers?)\b/iu.test(sentence)) return false
@@ -268,13 +331,12 @@ export function teamStatement(task: string, workflows = false) {
 /** Require an action tied to the role. A plural suffix can also belong to a name or family member. */
 function describesWork(task: string) {
   if (/^(?:my|his|her|their|i|you|those|these|this|that)\b/iu.test(task)) return false
-  const role = /^(?:[a-z-]+ ){0,6}?(?:[a-z-]{3,}(?:ers|ors|ists|ians|ees|ants)|clerks|leads|agents|officers) /iu.exec(task)
-  const group = /\b(?:staff|crew|personnel|desk|office|studio|operations|engineering|administration|services|management|scheduling) /iu.exec(task)
+  const role = pluralRole.exec(task)
+  const group = workGroup.exec(task)
   const subject = role && (!group || role[0].length <= group.index) ? role : group
   if (!subject) return false
   const clause = task.slice(subject.index + subject[0].length).replace(/^(?:also|regularly) /iu, '')
   const verb = /^[a-z]+/iu.exec(clause)?.[0]?.toLowerCase()
   if (!verb || (subject === role && verb.endsWith('s') && !verb.endsWith('ss'))) return false
-  const action = /^(?:use|check|compare|enter|file|record|route|track|upload|manage|review|submit|update|plan|coordinate|prepare|document|log|validate|monitor|process|schedule|maintain|register|organize|assign|attach|store|handle|compile|inspect|report|verify|archive|reconcile|catalog|tag|run|create|save|post|follow|collect|capture|assess|conduct)(?:s|es)?$/u
-  return action.test(verb) && /\b(?:in|into|with|to|through|via|using|under|on|against|for)\s+\S/iu.test(clause)
+  return workAction.test(verb) && /\b(?:in|into|with|to|through|via|using|under|on|against|for)\s+\S/iu.test(clause)
 }

@@ -1,0 +1,72 @@
+{
+  "seeds": {
+    "ordinary": "7c60f9a407148920b8597dc5a856c5c3",
+    "direct": "78b1e5fd3b7015dc121645e6b1942846"
+  },
+  "model": "workbuddy/deepseek-v4.1-flash",
+  "mem0": "3.3.1",
+  "ordinary": {
+    "total": 300,
+    "perGroup": 100,
+    "mindmem": {
+      "constant": 97,
+      "implicit": 100,
+      "durable": 197,
+      "temporaryWrites": 0,
+      "correct": 297,
+      "durableMissesBeforeCall": 3,
+      "durableMissesAfterCall": 0,
+      "calls": 197,
+      "meanDS": 350.95
+    },
+    "mem0": {
+      "constant": 95,
+      "implicit": 96,
+      "durable": 191,
+      "temporaryWrites": 100,
+      "correct": 191,
+      "durableMissesBeforeCall": 0,
+      "durableMissesAfterCall": 9,
+      "calls": 300,
+      "meanDS": 7913.17
+    },
+    "incompleteAttempts": 0,
+    "authoring": {
+      "calls": 30,
+      "tokens": 54623,
+      "incompleteAttempts": 0
+    }
+  },
+  "direct": {
+    "total": 300,
+    "perGroup": 100,
+    "mindmem": {
+      "constant": 98,
+      "implicit": 95,
+      "durable": 193,
+      "temporaryWrites": 0,
+      "correct": 293,
+      "durableMissesBeforeCall": 6,
+      "durableMissesAfterCall": 1,
+      "calls": 194,
+      "meanDS": 351.86
+    },
+    "mem0": {
+      "constant": 94,
+      "implicit": 98,
+      "durable": 192,
+      "temporaryWrites": 94,
+      "correct": 198,
+      "durableMissesBeforeCall": 0,
+      "durableMissesAfterCall": 8,
+      "calls": 300,
+      "meanDS": 7924.08
+    },
+    "incompleteAttempts": 0,
+    "authoring": {
+      "calls": 30,
+      "tokens": 96560,
+      "incompleteAttempts": 7
+    }
+  }
+}

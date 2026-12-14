@@ -61,6 +61,15 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
 
+[主动记忆意图复测](research/v13/README.md#intent)使用 WorkBuddy DeepSeek V4.1 Flash 和 Mem0 OSS 3.3.1。普通陈述与主动请求各测 300 条新消息。两组独立计分，临时误存按写入任何记录计算。
+
+| 新消息 | MindMem 长期命中 | Mem0 长期命中 | MindMem 临时误存 ↓ | Mem0 临时误存 ↓ |
+|---|---:|---:|---:|---:|
+| 普通陈述 / Ordinary | 98.5% (197/200) | 95.5% (191/200) | 0/100 | 100/100 |
+| 主动请求 / Directed | 96.5% (193/200) | 96% (192/200) | 0/100 | 94/100 |
+
+### V13 首轮对照
+
 在 V13 的 500 道盲测题中，MindMem **多答对 32 题**，筛选加回答的平均 Token 用量**减少约 51%**。自动提取长期信息时，Mem0 多记全 2 条。MindMem 的回答 p95 较低，但平均回答用时比 Mem0 多 124 毫秒。另测 6 道仓库代码补全选择题，MindMem 和 Mem0 都答对 5 道，关闭记忆答对 4 道。样本很小，尚不能据此判断自主编程能力。
 
 两组都使用 WorkBuddy 的 DeepSeek V4.1 Flash 作答、提取和匿名判分，建索引时均使用本地 Qwen3-Embedding-0.6B。问答包含 200 道 HotpotQA 公开多跳题、150 道时间题和 150 道变更题。时间题和变更题基于中英文合成记录，自动提取另测 300 条新合成消息。
