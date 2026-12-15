@@ -127,7 +127,7 @@ it('reads version 1 and only upgrades its SQLite version when a mutation commits
       })).toBe(false)
       expect(version()).toBe(1)
       expect(await store.setPinned('p', 'build', row!, true)).toBe(true)
-      expect(version()).toBe(2)
+      expect(version()).toBe(3)
     } finally { await store.close() }
     await expect(ctx.storageDomain.open({ ...spec, version: 1, compatibleVersions: [] })).rejects.toThrow()
   } finally {

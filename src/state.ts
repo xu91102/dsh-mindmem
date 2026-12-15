@@ -22,16 +22,53 @@ export const factSchema = z.strictObject({
   quote: z.string().trim().min(1),
 })
 
+export const evidenceAnchor = z.strictObject({
+  seq: z.int().nonnegative(),
+  time: z.int().nonnegative(),
+  type: z.enum(['tool/call', 'tool/result']),
+  digest: z.string().regex(/^[a-f0-9]{64}$/u),
+})
+
+/** Verified execution event anchor referenced by a post-turn lesson. */
+export type EvidenceAnchor = z.infer<typeof evidenceAnchor>
+
+export const fileRef = z.strictObject({
+  path: z.string().trim().min(1),
+  digest: z.string().regex(/^[a-f0-9]{64}$/u),
+})
+
+/** Repo-relative file digest snapshot used to detect stale lessons on recall. */
+export type FileRef = z.infer<typeof fileRef>
+
+export const sourceKindSchema = z.enum(['user', 'command', 'execution'])
+
+/** Origin track for a persisted memory record. */
+export type SourceKind = z.infer<typeof sourceKindSchema>
+
 const entry = factSchema.omit({ quote: true }).extend({
   synthesis: z.strictObject({
     dimension, cue: z.string().trim().min(1), links: z.array(z.string().min(1)).min(1),
   }).nullable().optional(),
   pinned: z.boolean().optional(),
   manual: z.boolean().optional(),
+  sourceKind: sourceKindSchema.optional(),
+  evidence: z.array(evidenceAnchor).min(1).max(4).optional(),
+  fileRefs: z.array(fileRef).max(6).optional(),
   vector: z.array(z.number().min(-1).max(1)).length(512).optional(),
   digest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
   start: z.int().nonnegative(), length: z.int().positive(),
   session: z.string().min(1), seq: z.int().nonnegative(), time: z.int().nonnegative(),
+}).superRefine((val, ctx) => {
+  if (val.sourceKind !== 'execution') return
+  if (!val.key.startsWith('lesson:')) {
+    ctx.addIssue({ code: 'custom', path: ['key'], message: 'Execution entries require a lesson: key' })
+  }
+  if (val.kind !== 'lesson') {
+    ctx.addIssue({ code: 'custom', path: ['kind'], message: 'Execution entries require lesson kind' })
+  }
+  if (!val.evidence?.length) {
+    ctx.addIssue({ code: 'custom', path: ['evidence'], message: 'Execution entries require >= 1 evidence anchor' })
+  }
 })
 
 /** A quote is usable only with its exact source event. */
@@ -39,7 +76,7 @@ export type MindMemEntry = z.infer<typeof entry>
 
 /** Memory revisions are independent of the Session format. */
 export const spec = defineDomain({
-  name: 'mindmem', version: 2, compatibleVersions: [1], layout: 'per-record',
+  name: 'mindmem', version: 3, compatibleVersions: [1, 2], layout: 'per-record',
   tables: { projects: domainTable<string, MindMemEntry[]>(z.array(entry)) },
 })
 
@@ -130,7 +167,10 @@ export class Projects {
       const now = Date.now()
       const entries = table.get(id) ?? []
       const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
-      if (value && !value.manual && current && (current.pinned || current.manual !== false)) return false
+      if (value && !value.manual && current
+        && (current.pinned || current.manual !== false || (value.sourceKind === 'execution' && current.sourceKind !== 'execution'))) {
+        return false
+      }
       if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
       const rest = entries.filter(item => item.key !== key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (value) {
