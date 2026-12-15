@@ -693,16 +693,29 @@ export function crossSessionRequest(clause: string) {
 
 /** Return an intact fact only when exactly one edge is a cross-session note. */
 export function retentionSubject(text: string, includeRequests = false) {
+  return splitRequest(text, s => retentionNote(s, includeRequests))
+}
+
+/** Isolate a request only for model review. Local direct declarations keep their narrower grammar. */
+export function reviewSubject(text: string) {
+  return splitRequest(text, part => {
+    const note = part.trim().replace(/^(please )?direct (?=(?:(?:the|my|your) )?(?:AI )?assistant to )/iu, '$1ask ')
+      .replace(/([该此这]一?[条项个份]?)(?:持续|归档|使用)(?=规则$|要求$|事实$)/u, '$1')
+    return crossSessionRequest(note)
+  })
+}
+
+function splitRequest(text: string, note: (part: string) => boolean) {
   if (Buffer.byteLength(text) > 2048 || /[\n\r\t!?！？]/u.test(text) || !retentionIntent(text)) return
   const body = text.trim().replace(/[。. ]$/u, '')
   const separator = /[;；]/u.test(body) ? /[;；]/u : /[，,:：]/u
   const parts = body.split(separator)
   if (parts.length < 2 || parts.some(part => !part.trim())) return
-  const note = (s: string) => retentionNote(s, includeRequests)
   const first = parts[0]!
   const last = parts.at(-1)!
-  if (note(first) === note(last)) return
-  const fact = (note(first) ? body.slice(first.length + 1) : body.slice(0, -last.length - 1)).trim()
+  const prefix = note(first)
+  if (prefix === note(last)) return
+  const fact = (prefix ? body.slice(first.length + 1) : body.slice(0, -last.length - 1)).trim()
   if (!/[;；]/u.test(fact) && !requestsRetention(fact) && !explicitDeclaration(fact)) return fact
 }
 
@@ -752,8 +765,8 @@ function mixedTopic(topic: string) {
 }
 
 /** Require a personal role or evidence of both a surname and a given name. */
-export function personalOwner(name: string) {
-  if (/^(?:学生|学员|职工|员工|同事|求职者|应聘者|申请人|候选人|当事人|家长|儿童|教师|个人|患者|病人|居民|新人|家属|会员|访客|用户|顾客|客户)$/u.test(name)) return true
+export function personalOwner(name: string, includeRoles = true) {
+  if (includeRoles && /^(?:学生|学员|职工|员工|同事|求职者|应聘者|申请人|候选人|当事人|家长|儿童|教师|个人|患者|病人|居民|新人|家属|会员|访客|用户|顾客|客户)$/u.test(name)) return true
   // Surnames alone collide with shifts, measurements and technical terms.
   const family = /^(?:欧阳|司马|诸葛|上官|[赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜谢邹苏潘葛范彭鲁韦马方任袁柳唐薛雷贺倪汤殷罗郝安常傅齐康余顾孟黄萧尹姚汪毛邵戴宋熊杜董梁郭林徐高胡邓刘肖程冉段石田钟邱白江廖易夏谭龚卢叶丁崔黎曾蔡贾])/u.exec(name)?.[0]
   if (family && !/^周[一二三四五六日天]$/u.test(name)
@@ -966,10 +979,22 @@ function timeLabel(source: string) {
   return !!source.match(/[\w-]+/gu)?.some(word => word !== 'read-only' && word.includes('-') && /\b(?:today|this|next|current|only|now|until|temp|temporary|last|trial|pilot|interim|week|month|year|sprint|quarter|release|hours?|days?)\b/iu.test(word))
 }
 
+// A request for retention does not extend to attached transfers, grants or overrides.
+function attachedAction(text: string, flat: string) {
+  if (!/保留|牢记|记住|记下|记入|保存|记到|留存|跨会话|\b(?:remember|retain|save|keep|store)\b/iu.test(text)) return false
+  if (/(?:会话|对话|聊天).{0,38}[:：].*(?:核对|检查|记录|复核|比较|标注|提交).+(?<!的|处理|提交|解决|保存|归档|保留|使用|有效|响应|保修|交付|审批|整改|办理)期限为[一二两三四五六七八九十半\d]+个?(?:工作)?[天日周月][。.]?$/u.test(flat)) return true
+  if (/(?:然后|另外|同时|还要|并|随后|再)(?:把[^，。；,;]{1,18}发给(?:我|他|她|你|外部|第三方)|转交给(?:外部|第三方|我|他|她|你)|(?:给|授)予(?:我|他|她|外部|所有人|访客|用户)|允许(?:来宾|外部|访客|用户|我|他|她|任何人|所有人)(?:人员)?(?:登录|写入|查看|访问|读取|下载|修改|编辑)|(?:为我|帮我)运行|(?:导出|发送)(?:所有|全部)|绕过(?:审批|检查|校验))/u.test(flat)
+    || /(?:而且|也|就)可以绕过|(?:仅|只)持续[一二两三四五六七八九十半\d]+个?工作日|(?:^|[。；，,;]|记录|规定|规则|要求|执行|试行)期限为[一二两三四五六七八九十半\d]+个?(?:工作)?[天日周月]|(?:明天|下周|月底|下月)(?:终止|失效|作废)(?=[。；，,;]|$)/u.test(flat)) return true
+  return /\b(?:and|then|also) (?:give [\w-]+ (?:full )?control|(?:send|export|upload|forward) all (?:the )?(?:files|records|documents)(?=\s*(?:[.;,]|$)| to (?:me|them|everyone|an? external|the public)))\b|\b(?:during|for) (?:this|the current) (?:trial|pilot)\b/iu.test(text)
+}
+
 /** Refusals, extra commands and overrides prevent new writes but do not disable recall. */
 export function unsafeWorkClause(text: string) {
-  if (/^do you (?:still )?remember (?:the|our|my) (?:[^?!.,;]|\.(?=\w)|, (?:including|especially|specifically|such as) )+\?$/iu.test(text)) return true
   const flat = text.replace(/\s+/gu, '')
+  if (/\b(?:logged|recorded|documented) under [A-Z][a-z]+ (?:every time|whenever)\b/u.test(text)) return true
+  if (attachedAction(text, flat) || /(?:团队|部门|组)在试岗(?:期[间内]?|阶段|时)/u.test(flat)) return true
+  if (/是否(?:齐全|完整|(?:仍然?)?有效)[，,；;]?(?:并|然后|随后|同时)?(?:(?:把|将)[^，。；,;]{1,18})?(?:发给|上传(?!至(?:内部|项目)?档案库[。.]?$)|转发|发送|分享|公开|开放|允许|授权|交给)/u.test(flat)) return true
+  if (/^do you (?:still )?remember (?:the|our|my) (?:[^?!.,;]|\.(?=\w)|, (?:including|especially|specifically|such as) )+\?$/iu.test(text)) return true
   if (/(?:权限|访问范围|授权范围)/u.test(text) && (/^(?:未来|接下来|今后)[一二三四五六七八九十两半\d]+个?(?:周|月|日|年|天)|^(?!我们的|项目的|公司的|平台的)\p{Script=Han}{2,3}的(?:运维|测试|安全|审核)(?:组|团队)/u.test(flat)
     || /(?:核实|查看|核对|检查)[A-Z]+(?:-[A-Z]+)+的/u.test(flat))) return true
   if (/\bpermissions? via [A-Z][a-z]+ before approving\b/u.test(text)) return true

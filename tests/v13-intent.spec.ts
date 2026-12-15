@@ -72,7 +72,7 @@ it('uses distinct V14 domains and seeds with the same paired extraction protocol
   }
 })
 
-it('reserves independent V15–V35 domains and seeds with the original bilingual prompts', async () => {
+it('reserves independent V15–V35 and V38 domains and seeds with the original bilingual prompts', async () => {
   const { semantic, studyReport } = await import('../research/v13/requests.ts')
   const { v14 } = await import('../research/v14/requests.ts')
   const { v15 } = await import('../research/v15/requests.ts')
@@ -96,9 +96,10 @@ it('reserves independent V15–V35 domains and seeds with the original bilingual
   const { v33 } = await import('../research/v33/requests.ts')
   const { v34 } = await import('../research/v34/requests.ts')
   const { v35 } = await import('../research/v35/requests.ts')
+  const { v38 } = await import('../research/v38/requests.ts')
   const domains = new Set([...confirmation, ...sectors, ...semantic.ordinary, ...semantic.direct, ...v14.ordinary, ...v14.direct])
   const seeds = new Set<string>()
-  for (const name of ['intent', 'semantic', 'v14', 'v15', 'v16', 'v17', 'v18', 'v19', 'v20', 'v21', 'v22', 'v23', 'v24', 'v25', 'v26', 'v27', 'v28', 'v29', 'v30', 'v31', 'v32', 'v33', 'v34', 'v35']) {
+  for (const name of ['intent', 'semantic', 'v14', 'v15', 'v16', 'v17', 'v18', 'v19', 'v20', 'v21', 'v22', 'v23', 'v24', 'v25', 'v26', 'v27', 'v28', 'v29', 'v30', 'v31', 'v32', 'v33', 'v34', 'v35', 'v38']) {
     const { seeds: values } = JSON.parse(readFileSync(studyReport(name), 'utf8'))
     for (const mode of ['ordinary', 'direct'] as const) {
       expect(values[mode]).toMatch(/^[a-f0-9]{32}$/u)
@@ -106,7 +107,7 @@ it('reserves independent V15–V35 domains and seeds with the original bilingual
       seeds.add(values[mode])
     }
   }
-  for (const version of [v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35]) for (const mode of ['ordinary', 'direct'] as const) {
+  for (const version of [v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v38]) for (const mode of ['ordinary', 'direct'] as const) {
     expect(version[mode]).toHaveLength(shardCount)
     for (const [i, sector] of version[mode].entries()) {
       expect(domains.has(sector)).toBe(false)
@@ -119,8 +120,23 @@ it('reserves independent V15–V35 domains and seeds with the original bilingual
   expect(() => studyReport('../v15')).toThrow()
 })
 
-it.each(['v17', 'v18', 'v19', 'v20', 'v21', 'v22', 'v23', 'v24', 'v25', 'v26', 'v27', 'v28', 'v29', 'v30', 'v31', 'v32', 'v33', 'v34', 'v35'])('only accepts the exact %s study name', async name => {
+it.each(['v17', 'v18', 'v19', 'v20', 'v21', 'v22', 'v23', 'v24', 'v25', 'v26', 'v27', 'v28', 'v29', 'v30', 'v31', 'v32', 'v33', 'v34', 'v35', 'v38'])('only accepts the exact %s study name', async name => {
   const { studyReport } = await import('../research/v13/requests.ts')
   expect(() => studyReport(name + '/..')).toThrow()
   expect(studyReport(name)).toEqual(new URL('../research/' + name + '/summary.json', import.meta.url))
+})
+
+it('pairs V38 outcomes by message and counts any temporary record as an error', async () => {
+  const { outcome } = await import('../research/v38/paired.ts')
+  const row = { id: 'alpha', group: 'constant', inputSHA256: 'a'.repeat(64), scoped: true, records: 1 }
+  const miss = { ...row, scoped: false, records: 0 }
+  expect(outcome(row, row)).toBe('both')
+  expect(outcome(row, miss)).toBe('mindmemOnly')
+  expect(outcome(miss, row)).toBe('mem0Only')
+  expect(outcome(miss, miss)).toBe('neither')
+  const skip = { ...miss, group: 'temporary' }
+  expect(outcome(skip, { ...skip, records: 1 })).toBe('mindmemOnly')
+  for (const other of [{ id: 'beta' }, { inputSHA256: 'b'.repeat(64) }, { group: 'implicit' }]) {
+    expect(() => outcome(row, { ...row, ...other })).toThrow()
+  }
 })
