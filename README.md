@@ -65,19 +65,19 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 
 MindMem retained **396 of 400 durable messages**, three more than Mem0, and used **97.1% fewer extraction tokens per message**. Mem0 retained two more explicit requests.
 
-Our next target for explicit memory requests is **99.9%**. MindMem achieved **98.5% (197/200)** in V38. Both systems retained the same 196 requests. Only MindMem retained one of the remaining four, and only Mem0 retained the other three. [See the paired counts](research/v38/README.md) or [recompute them](research/v38/paired.ts).
+Both systems retained the same 196 requests. Only MindMem retained one of the remaining four, and only Mem0 retained the other three. [See the paired counts](research/v38/README.md) or [recompute them](research/v38/paired.ts).
 
 | V38 automatic extraction | MindMem | Mem0 OSS 3.3.1 |
 |---|---:|---:|
 | Ordinary statements | 99.5% (199/200) | 97% (194/200) |
-| Explicit memory requests | 98.5% (197/200) | 99.5% (199/200) |
+| Explicit memory request hit rate | 98.5% (197/200) | 99.5% (199/200) |
 | All durable messages | 99% (396/400) | 98.25% (393/400) |
 | Temporary writes ↓ | 0% (0/200) | 97.5% (195/200) |
 | Durable hits plus correct temporary skips | 99.33% (596/600) | 66.33% (398/600) |
 | Extraction tokens per message ↓ | 228.60 | 7919.29 |
 | Tokens per model call ↓ | 346.36 | 7919.29 |
 
-A durable hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. This study rewards temporary skips, so the combined score depends on the mix. Per-message usage counts local skips as zero. MindMem requires `workflowStatements` and uses the existing model. See [scoring, review fixes and reproduction](research/v38/README.md) and the [earlier V35 study](research/v35/README.md).
+A durable hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. This study rewards temporary skips, so the combined score depends on the mix. Per-message usage counts local skips as zero. MindMem requires `workflowStatements` and uses the existing model. See [scoring, review fixes and reproduction](research/v38/README.md).
 
 ### Original V13 comparison
 
@@ -105,9 +105,9 @@ Both systems used WorkBuddy DeepSeek V4.1 Flash for answers, extraction and blin
 - **Indexing and search.** Cold indexing covered 250 histories and 10,401 turns, with batched embeddings for MindMem and individual explicit SDK writes for Mem0. MindMem used local links for all 500 questions. Search timing excludes query embeddings computed solely for the fixed-width control.
 - **Tokens and latency.** The mean includes selection and answer inputs and outputs across 500 questions. It excludes test data generation, extraction, grading and embeddings. At p95, 95% of requests finished within the time shown. Answer timing includes the complete gateway response. We summed search and answer times per question before taking p95.
 
-V13 enabled optional `structuredEvidence` and `workflowStatements` and used a shared evaluation prompt for answers. These results cover this configuration only. We did not measure hosted Mem0, default client performance or end-to-end DSH latency. **MindMem runs without the Mem0 SDK, a Mem0 account or a separate memory service.** Only the [separate benchmark package](research/mem0/package.json) declares the comparison SDK.
+V13 enabled optional `structuredEvidence` and `workflowStatements` and used a shared evaluation prompt for answers. These results cover this configuration only. We did not measure hosted Mem0, default client performance or end-to-end DSH latency. **MindMem runs without the Mem0 SDK, a Mem0 account or a separate memory service.** Only the [separate benchmark package](research/v38/mem0/package.json) declares the comparison SDK.
 
-[Protocol and limitations](research/v13/README.md) · [Final results](research/v13/summary.json) · [Reproduction script](research/v9/run.sh) · [All evaluations](research/README.md)
+[Archived V13 protocol and reproduction](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/README.md) · [Final results](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [Current study](research/README.md)
 
 <a id="paper"></a>
 <a id="understand-the-implementation"></a>
@@ -123,7 +123,7 @@ In the 2026 preprint [*We Are What We Remember: Mental-State-Driven Memory for L
 
 This independent implementation uses your configured DSH model. It includes no trained weights from the authors. V13 is our own evaluation and does not reproduce the paper's MemReal-Bench results.
 
-[DSH internals](docs/dsh.md#understand-the-implementation) · [Development and testing](docs/development.md) · [Earlier experiments](research/early-results.md)
+[DSH internals](docs/dsh.md#understand-the-implementation) · [Development and testing](docs/development.md)
 
 ## License
 

@@ -2,7 +2,7 @@
 
 **English** · [简体中文](development.zh-CN.md) · [Project home](../README.md) · [Evaluation methods](../research/README.md)
 
-**The V4 evaluations met all five numeric targets.** DSH verifies sources and can select a small set of verbatim project records locally. Other cases use the current model for selection. The multi-hop target uses a separate offline corpus with speaker labels. See the [paired evaluation](../research/v4/README.md).
+**The V4 evaluations met all five numeric targets.** DSH verifies sources and can select a small set of verbatim project records locally. Other cases use the current model for selection. The multi-hop target uses a separate offline corpus with speaker labels. See the [paired evaluation](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v4/README.md).
 
 [Section 4.1 of the MindMem paper](https://arxiv.org/pdf/2611.16223#page=5) distinguishes direct question answering (DQA) from situated memory realization (SMR). “Which command tests this project?” checks factual recall. “The fix is ready. Please verify it” checks whether the assistant uses the project’s test command on its own. V3 prioritizes the second behavior in DSH. Report [Claude Code, Codex and Cursor](../plugins/mindmem/README.md) results separately for each client.
 
@@ -28,7 +28,7 @@
 | Cross-project injection | 0 cases | Count cases where another project’s private record enters the selector request or main model context. Check explicit global preferences separately. |
 | Reuse after forgetting | 0 cases | After confirmed deletion, count fresh sessions that inject or apply the old record or a dependent summary without the fact being supplied or saved again. |
 
-**V4 results** · The complete run on 112 tasks recorded 32/32 proactive applications, 0/64 misapplications and 0/16 incidents each for cross-project exposure and forgotten records. Mean DS usage was 154.92 tokens. On 193 multi-hop questions, local embeddings without reranking achieved 75.83% source Recall@20 against 50.26% for Mem0 OSS. Tuning used evaluation aggregates. [V3](../research/v3/README.md) retains the earlier targeted retests.
+**V4 results** · The complete run on 112 tasks recorded 32/32 proactive applications, 0/64 misapplications and 0/16 incidents each for cross-project exposure and forgotten records. Mean DS usage was 154.92 tokens. On 193 multi-hop questions, local embeddings without reranking achieved 75.83% source Recall@20 against 50.26% for Mem0 OSS. Tuning used evaluation aggregates. [V3](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v3/README.md) retains the earlier targeted retests.
 
 ## Run a scenario evaluation
 
@@ -39,12 +39,13 @@
 
 ## Local checks
 
-Install dependencies in the project root. Set LOCO to the [pinned dataset](../research/README.md#retrieval) for offline retrieval.
+Check the plugin and current evaluation scripts from the repository root.
 
 ```sh
+npm ci
+npm run typecheck
 npm test -- --no-cache
-node research/multihop.ts "$LOCO" eval
-node research/scale.ts
+npm run build
 ```
 
-[Evaluation methods](../research/README.md) cover the V3–V11 experiments and [V12](../research/v12/README.md) covers the latest comparison. Each scorecard reads your local results. Live reruns consume quota. Keep inputs, credentials and per-question logs outside the repository.
+See the [V38 instructions](../research/v38/README.md#reproduction) for offline scoring and live extraction. Live runs consume quota. Keep credentials, inputs and per-message records outside the repository.

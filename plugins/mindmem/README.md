@@ -4,7 +4,7 @@
 
 # MindMem for coding agents
 
-Claude Code and Codex recognize English and Chinese task cues and explicit per-request memory opt-outs. Cursor loads recent notes at session start before the task is available. See [individual client results](../../research/v3/README.md).
+Claude Code and Codex recognize English and Chinese task cues and explicit per-request memory opt-outs. Cursor loads recent notes at session start before the task is available. See [individual client results](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v3/README.md).
 
 **English** · [简体中文](README.zh-CN.md) · [Apache 2.0](LICENSE)
 

@@ -59,8 +59,8 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | 配置项 | 作用 |
 |---|---|
 | `modelDirectory` | 从 `DSH_MINDMEM_MODEL` 读取可选的本地 BGE 目录。未配置模型或服务时用关键词关联检索。 |
-| `semanticPort` / `rerankPort` | 默认省略。按需启用[本机 Qwen3 服务](../research/v3/README.zh-CN.md)。重排依赖嵌入服务。启用后，任务、近期上下文和核实过的候选原文会发往指定回环端口，只配置可信服务。 |
-| `compactSemantic` | 默认关闭。设为 `true` 需同时配置 `semanticPort`。每条不同原话只嵌入一次，利用同会话相邻记录的相关度。优先保留相关性最强的前四分之一，再对较长的原话适当降权。返回的原话始终完整，长证据可能被排到候选之外。见[盲测与取舍](../research/v5/README.zh-CN.md)。 |
+| `semanticPort` / `rerankPort` | 默认省略。按需启用[本机 Qwen3 服务](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v3/README.zh-CN.md)。重排依赖嵌入服务。启用后，任务、近期上下文和核实过的候选原文会发往指定回环端口，只配置可信服务。 |
+| `compactSemantic` | 默认关闭。设为 `true` 需同时配置 `semanticPort`。每条不同原话只嵌入一次，利用同会话相邻记录的相关度。优先保留相关性最强的前四分之一，再对较长的原话适当降权。返回的原话始终完整，长证据可能被排到候选之外。见[盲测与取舍](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v5/README.zh-CN.md)。 |
 | `localEvidence` | 可选。须设置 `semanticPort`，不能同时开启 `compactSemantic`、`evidenceCandidates` 或 `rerankPort`。无近期上下文、无写入意图、仅含可核验项目原话且以问号结尾时，本地选取原话给回答模型。可按稀有字母数字编号关联最多三层记录，最多占候选名额的一半。可能多带无关原文。嵌入失败或超出输入上限时回到常规选择流程。 |
 | `adaptiveEvidence` | 可选，默认关闭。须开启 `localEvidence`。根据“名称：原文”关联记录，按问题选取最多 6 条普通记录、10 条时间相关记录或 18 条带名称或变更线索的记录。名称也可从排名靠前的原文推断。仍受候选和上下文上限约束。相同名称可能误关联，缩小候选可能漏掉证据。 |
 | `structuredEvidence` | 可选，默认关闭。须开启 `adaptiveEvidence`。在不超过 256 条的已核验原文中，先按标题间的双向引用或重复的英文专名筛选，未命中时沿用向量检索。标题模式降低重复匹配和较长原文的权重，最多取 19 条。时间问题可按原文日期补充相对天数。每条原文均有唯一明确日期且预算足够时，按日期先后展示。重名或词义相近可能误选、漏选。 |

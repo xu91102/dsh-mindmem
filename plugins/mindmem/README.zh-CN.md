@@ -4,7 +4,7 @@
 
 # MindMem 编程助手插件
 
-Claude Code 和 Codex 的提交钩子支持中英文任务提示和本次停用记忆。Cursor 在会话开始时加载最近记录，不能按后续问题过滤这批内容。见[各客户端的独立结果](../../research/v3/README.zh-CN.md)。
+Claude Code 和 Codex 的提交钩子支持中英文任务提示和本次停用记忆。Cursor 在会话开始时加载最近记录，不能按后续问题过滤这批内容。见[各客户端的独立结果](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v3/README.zh-CN.md)。
 
 [English](README.md) · **简体中文** · [Apache 2.0](LICENSE)
 

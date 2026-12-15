@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "tests", "research/*.ts", "research/v9/*.ts", "research/v10/*.ts", "research/v11/*.ts", "research/v12/*.ts", "research/v13/**/*.ts", "plugins/mindmem/*.ts"]
+  "include": ["src", "tests", "research/v38/*.ts", "plugins/mindmem/*.ts"]
 }
