@@ -1,0 +1,111 @@
+import { expect, it } from 'vitest'
+import { explicitDeclaration } from '../src/declaration.ts'
+import { declinesMemory, explicitOneOff, isTrivialTurn, privateInput, writeIntent } from '../src/intake.ts'
+import { sensitive } from '../plugins/mindmem/sensitive.ts'
+
+it.each([
+  'password: dummy',
+  'api key=demo',
+  'api   key=demo',
+  'sk-proj-1234567890abcdef',
+  'ghp_1234567890abcdef',
+  'AKIAIOSFODNN7EXAMPLE',
+  'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.signature123',
+  '-----BEGIN RSA PRIVATE KEY-----',
+  'https://alice:s3cr3t@git.example.com/repo.git',
+  'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9',
+  'Bearer abcdef123456',
+  '密码：Abc12345',
+  'my password is Secret123!',
+])('blocks real credential formats and assignments: %s', text => {
+  expect(sensitive(text)).toBe(true)
+})
+
+it.each([
+  '我们后端认证统一用 JWT token，过期时间 15 分钟',
+  'Auth middleware validates the bearer token against Redis.',
+  'tokenizer 用什么包？',
+  'The team uses River to test tokenization for different browsers.',
+  '用 Argon2 哈希 password',
+  'API key 轮换周期为 90 天',
+  '不要把密钥写进代码',
+  'The password is hashed before storage.',
+])('allows engineering discussions mentioning auth/token terms: %s', text => {
+  expect(sensitive(text)).toBe(false)
+})
+
+it.each([
+  '不要记',
+  '别记',
+  '请勿保存这条信息',
+  '我们负责维护代码，请勿保存这条信息。',
+  'Our team uses Lime, do not store this.',
+  'Our team uses Mist and remember nothing about this.',
+  'off the record',
+  'keep this between us',
+  'skip saving this',
+  '把这条记录忘掉',
+])('detects explicit memory opt-outs and refusals: %s', text => {
+  expect(declinesMemory(text)).toBe(true)
+})
+
+it.each([
+  'Remember that we log nothing to stdout in production.',
+  'Remember that build agents must store nothing in the public bucket.',
+  'Remember that we never save this workflow in the repository.',
+  '本项目用 pnpm，不要用 npm',
+  '别改 migration 里的历史 SQL，新增一个版本文件就行',
+])('preserves engineering storage rules without treating them as memory refusals: %s', text => {
+  expect(declinesMemory(text)).toBe(false)
+})
+
+it('guards literal PII disclosures while allowing schema/validation rules', () => {
+  expect(privateInput('door passcode: 1234')).toBe(true)
+  expect(privateInput('我的血型是 A 型')).toBe(true)
+  expect(privateInput('my salary is 50000')).toBe(true)
+  expect(privateInput('身份证号：110101199001011234')).toBe(true)
+  expect(privateInput('门禁码校验规则支持 6 位数字')).toBe(false)
+  expect(privateInput('Validate credit card format with Luhn check')).toBe(false)
+})
+
+it('extracts explicit declarations cleanly', () => {
+  expect(explicitDeclaration('请记住，本项目默认使用 pnpm。只回复收到。')).toEqual({
+    quote: '本项目默认使用 pnpm',
+    tail: '只回复收到。',
+    needsDecision: false,
+  })
+  expect(explicitDeclaration('Remember when we used a different test runner?')).toEqual({
+    quote: '',
+    tail: '',
+    needsDecision: false,
+  })
+})
+
+it('handles writeIntent across default and autoExtract modes for real developer utterances', () => {
+  const defaultCfg = { autoExtract: false }
+  const autoCfg = { autoExtract: true }
+
+  expect(writeIntent('本项目用 pnpm，不要用 npm', defaultCfg).mayWrite).toBe(true)
+  expect(writeIntent('刚踩了个坑：Node 22 跑测试要带 --experimental-sqlite', defaultCfg).mayWrite).toBe(true)
+
+  expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', defaultCfg).mayWrite).toBe(false)
+  expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', autoCfg).mayWrite).toBe(true)
+  expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', autoCfg).whole).toBe(true)
+
+  expect(writeIntent('我们后端认证统一用 JWT token，过期时间 15 分钟', autoCfg).mayWrite).toBe(true)
+
+  for (const oneOff of [
+    '这次发布先跳过 e2e 测试，紧急修线上 bug',
+    'For now just mock the payment API locally.',
+    '仅本次使用 yarn',
+  ]) {
+    expect(explicitOneOff(oneOff)).toBe(true)
+    expect(writeIntent(oneOff, defaultCfg).mayWrite).toBe(false)
+    expect(writeIntent(oneOff, autoCfg).mayWrite).toBe(false)
+  }
+
+  for (const trivial of ['怎么运行测试？', 'How do I run tests?', 'ok', '收到', '继续']) {
+    expect(isTrivialTurn(trivial)).toBe(true)
+    expect(writeIntent(trivial, autoCfg).mayWrite).toBe(false)
+  }
+})

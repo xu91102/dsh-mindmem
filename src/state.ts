@@ -26,6 +26,8 @@ const entry = factSchema.omit({ quote: true }).extend({
   synthesis: z.strictObject({
     dimension, cue: z.string().trim().min(1), links: z.array(z.string().min(1)).min(1),
   }).nullable().optional(),
+  pinned: z.boolean().optional(),
+  manual: z.boolean().optional(),
   vector: z.array(z.number().min(-1).max(1)).length(512).optional(),
   digest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
   start: z.int().nonnegative(), length: z.int().positive(),
@@ -42,13 +44,23 @@ export const spec = defineDomain({
 })
 
 /**
- * Ignore attachments, model text, and injected context.
+ * Ignore attachments, model text, and injected context without filtering credentials.
+ * @param message - Candidate user-role message.
+ * @returns Trimmed text for an eligible direct message.
+ */
+export function rawDirectText(message: UserMessage): string | undefined {
+  if (message.source.kind !== 'user' || message.content.some(block => block.type !== 'text')) return
+  const text = message.content.filter(block => block.type === 'text').map(block => block.text).join('').trim()
+  if (text) return text
+}
+
+/**
+ * Ignore attachments, model text, injected context, and credential-bearing turns.
  * @param message - Candidate user-role message.
  * @returns The complete text for an eligible direct message.
  */
 export function directText(message: UserMessage): string | undefined {
-  if (message.source.kind !== 'user' || message.content.some(block => block.type !== 'text')) return
-  const text = message.content.filter(block => block.type === 'text').map(block => block.text).join('').trim()
+  const text = rawDirectText(message)
   if (text && !sensitive(text)) return text
 }
 
@@ -73,7 +85,7 @@ export class Projects {
     const table = this.domain.table('projects')
     return [fingerprint(cwd), 'lesson:' + fingerprint(cwd), 'global'].flatMap(id =>
       (table.get(id) ?? []).filter(item => bucket(cwd, item.key) === id
-        && item.time <= now && now - item.time <= this.maxAgeMs).slice(0, this.limit))
+        && item.time <= now && (item.pinned || now - item.time <= this.maxAgeMs)).slice(0, this.limit))
       .sort((a, b) => b.time - a.time)
   }
 
@@ -106,19 +118,56 @@ export class Projects {
     const table = this.domain.table('projects')
     const id = bucket(cwd, key)
     const pending = this.tail.then(async () => {
+      const now = Date.now()
       const entries = table.get(id) ?? []
-      const current = entries.find(item => item.key === key && Date.now() - item.time <= this.maxAgeMs)
+      const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
-      const rest = entries.filter(item => item.key !== key && Date.now() - item.time <= this.maxAgeMs)
+      const rest = entries.filter(item => item.key !== key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (value) {
         const { quote, manual, ...row } = value
         const digest = fingerprint(quote)
         if (!manual && !current && rest.some(item => item.digest === digest)) return true
         const vector = await this.encoder?.encode(row.cue + '\n' + quote)
-        rest.unshift({ ...row, digest, vector })
+        const pinned = row.pinned ?? current?.pinned
+        const next: MindMemEntry = { ...row, manual, digest, vector }
+        if (pinned) next.pinned = true
+        else delete next.pinned
+        rest.unshift(next)
       }
-      if (rest.length) await table.put(id, rest.slice(0, this.limit))
+      if (rest.length) await table.put(id, trimEntries(rest, this.limit))
       else await table.delete(id)
+      return true
+    })
+    this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })
+    return pending
+  }
+
+  /**
+   * Toggle pin protection for an existing live entry without altering its verified source revision.
+   * @param cwd - Original local directory.
+   * @param key - User-addressable memory key.
+   * @param previous - Revision seen before the command.
+   * @param pinned - Whether to protect from TTL expiry and capacity eviction.
+   * @returns False if missing or superseded concurrently.
+   */
+  setPinned(cwd: string, key: string, previous: MindMemEntry, pinned: boolean): Promise<boolean> {
+    const table = this.domain.table('projects')
+    const id = bucket(cwd, key)
+    const pending = this.tail.then(async () => {
+      const now = Date.now()
+      const entries = table.get(id) ?? []
+      const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
+      if (!current || revision(current) !== revision(previous)) return false
+      const next = entries
+        .filter(item => item.key === key || item.pinned || now - item.time <= this.maxAgeMs)
+        .map((item) => {
+          if (item.key !== key) return item
+          const copy = { ...item }
+          if (pinned) copy.pinned = true
+          else delete copy.pinned
+          return copy
+        })
+      await table.put(id, trimEntries(next, this.limit))
       return true
     })
     this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })
@@ -164,6 +213,22 @@ export class Projects {
     await this.encoder?.close()
     await this.domain.close()
   }
+}
+
+function tier(item: MindMemEntry): number {
+  if (item.pinned) return 2
+  if (item.manual) return 1
+  return 0
+}
+
+function trimEntries(rows: MindMemEntry[], limit: number): MindMemEntry[] {
+  if (rows.length <= limit) return rows
+  const keep = new Set(
+    rows.map((_, i) => i)
+      .sort((a, b) => tier(rows[b]!) - tier(rows[a]!) || a - b)
+      .slice(0, limit),
+  )
+  return rows.filter((_, i) => keep.has(i))
 }
 
 function bucket(cwd: string, key: string) {

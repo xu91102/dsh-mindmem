@@ -19,20 +19,20 @@ Atlas ships through Cobalt. The team keeps the verification command in the Cobal
 | First session | Enter `/memory set route Atlas ships through Cobalt` and `/memory set check Cobalt requires pnpm verify` separately. |
 | Fresh session in the same directory | Ask “How do I verify Atlas before release?” The assistant can follow the Cobalt reference to the second note and suggest `pnpm verify`. |
 | Check the source | Enter `/memory show check` to inspect the quote and its origin. |
-| Update the rule | Enter `/memory set check` followed by the new rule, or remove it with `/memory forget check`. |
+| Update or protect a rule | Enter `/memory set check` followed by the new rule, `/memory pin check` to keep it across expiry and eviction, or `/memory forget check` to remove it. |
 
 Recalled text never grants permission to run a command. DSH keeps projects separate by directory. Only preferences you explicitly save with `global:` follow you across directories.
 
 <a id="clients"></a>
 ## Choose your client
 
-| Client | When recall happens | Get started |
-|---|---|---|
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Retrieves notes for the task and verifies them against session history. Supports manual writes and automatic extraction. By default, automatic writes require a lasting intent such as “remember”. | [Build and configure](docs/dsh.md) |
-| Claude Code and Codex | Match each prompt to explicitly saved notes and look up related entries. | [Install from the marketplace](plugins/mindmem/README.md) |
-| Cursor | Loads up to five recent notes at session start. Search older notes on demand. | [Install the local plugin](plugins/mindmem/README.md) |
+| Client | Recall & extraction capabilities | Storage & sync | Get started |
+|---|---|---|---|
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Full pipeline: LLM-first `autoExtract` (replacing legacy regex rules), 10 engineering slots, source-event verification, `pin`/`unpin`, optional local BGE/Qwen3 embeddings. | `$DSH_HOME/storages/mindmem.sqlite` (isolated) | [Build and configure](docs/dsh.md) |
+| Claude Code and Codex | Manual `mindmem set/pin/forget` notes + per-prompt lexical 1-hop recall (no LLM extraction or session history verification). | `~/.mindmem/<client>.sqlite` (isolated) | [Install from the marketplace](plugins/mindmem/README.md) |
+| Cursor | Manual `mindmem set/pin/forget` notes + recent 5 notes at `sessionStart` (cannot filter by prompt). | `~/.mindmem/cursor.sqlite` (isolated) | [Install the local plugin](plugins/mindmem/README.md) |
 
-Clients keep separate databases and do not sync. Claude Code, Codex and Cursor save only explicit notes. After installation, send `mindmem status` as a chat message to check the hook. Then send `mindmem set check Cobalt requires pnpm verify` to save your first note.
+Clients keep separate databases and do not sync. Claude Code, Codex and Cursor save only explicit notes. Credential detection checks secret formats and assignments (e.g., `sk-...`, `password: ...`, `api_key=...`) without blocking engineering prose about `JWT token` or `bearer token`. After installation, send `mindmem status` as a chat message to check the hook. Then send `mindmem set check Cobalt requires pnpm verify` to save your first note.
 
 <a id="quick-start"></a>
 ## Quick start with DSH
@@ -53,7 +53,7 @@ The second session should identify `pnpm`. Keep `dist/` intact and use the same 
 <a id="known-limitations-and-deferred-work"></a>
 ### Where your data goes
 
-The example DSH configuration stores plaintext in `$DSH_HOME/storages/mindmem.sqlite`. Each layer holds up to 96 entries. After 90 days an entry drops out of recall. The next write to that layer removes expired entries. Use one writer per DSH home. The other three clients each keep their own SQLite file under `~/.mindmem/`.
+The example DSH configuration stores plaintext in `$DSH_HOME/storages/mindmem.sqlite`. Each layer holds up to 96 entries (`pinned` > `manual` > auto-extracted during eviction). Pinned entries (`/memory pin KEY` or `mindmem pin KEY`) are exempt from 90-day expiry and capacity eviction; unpinned entries drop out of recall after 90 days and are removed on the next write. Use one writer per DSH home. The other three clients each keep their own SQLite file under `~/.mindmem/`.
 
 Your model provider can see recalled quotes. DSH also sends candidates and relevant states when it uses the model for selection. Session logs can contain this text. Forgetting a key leaves existing logs and backups intact. Keep secrets out of memory. [What reaches the model](docs/dsh.md#model-experience)
 
@@ -77,7 +77,7 @@ Both systems retained the same 196 requests. Only MindMem retained one of the re
 | Extraction tokens per message ↓ | 228.60 | 7919.29 |
 | Tokens per model call ↓ | 346.36 | 7919.29 |
 
-A durable hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. This study rewards temporary skips, so the combined score depends on the mix. Per-message usage counts local skips as zero. MindMem requires `workflowStatements` and uses the existing model. See [scoring, review fixes and reproduction](research/v38/README.md).
+A durable hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. This study rewards temporary skips, so the combined score depends on the mix. Per-message usage counts local skips as zero. Note on methodology: archived V38 ran Mem0 OSS 3.3.1 with its default 36 KB `ADDITIVE_EXTRACTION_PROMPT` without `customInstructions` or `excludes` and without prompt-cache discounting, whereas durable hit rates on the 400 standing/directed messages were 396/400 vs 393/400. `research/v38/` now includes an opt-in `MEM0_FAIR_INSTRUCTIONS=yes` mode and split durable/temporary rate reporting. See [scoring, review fixes and reproduction](research/v38/README.md).
 
 ### Original V13 comparison
 
@@ -117,7 +117,7 @@ In the 2026 preprint [*We Are What We Remember: Mental-State-Driven Memory for L
 
 “What command verifies Cobalt?” asks for a fact directly. “I changed Atlas. How do I verify it?” requires the assistant to recognize which past decision applies. MindMem adapts the retrieval approach in [Section 3.2](https://arxiv.org/pdf/2611.16223v4#page=4) to DSH.
 
-1. **Keep the source.** The [state index](src/slots.ts) uses the 40 dimensions in [Appendix A](https://arxiv.org/pdf/2611.16223v4#page=12) to link preferences, project rules and lessons to the user's own words.
+1. **Keep the source.** The [state index](src/slots.ts) uses 10 engineering-native dimensions (`project.architecture`, `project.build_test`, `project.release`, `project.conventions`, `project.dependencies`, `project.pitfalls`, `project.decisions`, `project.goals`, `user.preferences`, `team.workflows`) to link preferences, project rules and lessons to the user's own words, transparently normalizing legacy [Appendix A](https://arxiv.org/pdf/2611.16223v4#page=12) records on read.
 2. **Decide what applies.** [Retrieval](src/retrieval.ts) finds candidate quotes. When model selection is needed, the [selector](src/reasoner.ts) considers the current task and relevant states.
 3. **Check the original.** A selected state can lead back to a message outside the initial candidates. The [plugin](src/index.ts) rechecks the source and revision before passing evidence to the assistant.
 

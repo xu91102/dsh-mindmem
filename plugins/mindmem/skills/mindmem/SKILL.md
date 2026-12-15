@@ -7,6 +7,7 @@ Use the user's language. Management commands are plain single-line messages type
 
 - `mindmem set build Use pnpm test` saves or replaces a named note.
 - `mindmem search build`, `mindmem list` and `mindmem show build` inspect notes.
+- `mindmem pin build` and `mindmem unpin build` protect or unprotect a note from expiry and eviction.
 - `mindmem forget build` removes a note.
 - `mindmem pause`, `mindmem resume` and `mindmem status` control the current project.
 

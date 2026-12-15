@@ -21,7 +21,8 @@ try {
   }
   createRequire(import.meta.url)('openai/shims/web')
 } finally { globalThis.fetch = transport }
-const { openStore } = await import('./client.ts')
+const { openStore, FAIR_MEM0_INSTRUCTIONS } = await import('./client.ts')
+const customInstructions = process.env.MEM0_FAIR_INSTRUCTIONS === 'yes' ? FAIR_MEM0_INSTRUCTIONS : undefined
 try {
   for (const row of turns) {
     const [, id, text] = row
@@ -40,7 +41,7 @@ try {
       costs.push(reply.cost)
       return Response.json({ model, choices: [{ message: { role: 'assistant', content: reply.content }, finish_reason: 'stop' }] })
     }
-    const db = openStore(port)
+    const db = openStore(port, customInstructions)
     await db.add(text, { userId: id, infer: true })
     const saved = await db.getAll({ filters: { user_id: id }, topK: 20 })
     assert.equal(costs.length, 1)

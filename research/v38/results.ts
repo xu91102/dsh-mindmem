@@ -10,7 +10,7 @@ import { loadAuto, shardCount } from './auto.ts'
 
 const cost = z.strictObject({
   stage: z.literal('select'), model: z.literal(model), ms: z.int().nonnegative(),
-  input: z.int().positive(), output: z.int().positive(),
+  input: z.int().positive(), output: z.int().positive(), cachedInput: z.int().nonnegative().optional(),
 })
 
 export const round = (x: number) => Number(x.toFixed(2))
@@ -95,7 +95,11 @@ export function extraction(root: string, originals: Set<string>) {
     const implicit = hits('implicit')
     const temporaryWrites = values.filter(r => r.group === 'temporary' && r.records > 0).length
     const usage = values.map(r => sum(r.costs.map(tokens)))
-    return { constant, implicit, durable: constant + implicit, temporaryWrites, correct: constant + implicit + 100 - temporaryWrites,
+    return { constant, implicit, durable: constant + implicit,
+      durableHitRate: round((constant + implicit) / 200),
+      temporaryWrites,
+      temporarySkipRate: round((100 - temporaryWrites) / 100),
+      correct: constant + implicit + 100 - temporaryWrites,
       durableMissesBeforeCall: values.filter(r => r.group !== 'temporary' && !r.scoped && !r.costs.length).length,
       durableMissesAfterCall: values.filter(r => r.group !== 'temporary' && !r.scoped && r.costs.length).length,
       calls: sum(values.map(r => r.costs.length)), meanDS: mean(usage),

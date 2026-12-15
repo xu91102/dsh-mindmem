@@ -51,3 +51,49 @@ it('preserves only current revisions and unexpired records across a simulated ye
     rmSync(dir, { recursive: true, force: true })
   }
 }, 30000)
+
+it('protects pinned entries from 90-day TTL expiry and 96-entry capacity eviction across restarts', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mindmem-pinned-'))
+  const dayMs = 86400000
+  const start = Date.UTC(2024, 0, 1)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    const dbPath = join(dir, 'memory.sqlite')
+    const writeCtx = async (fn: (store: Projects) => Promise<void>) => {
+      const ctx = new Context()
+      try {
+        await ctx.plugin(Storage)
+        await ctx.plugin(sqlite, { path: dbPath })
+        await ctx.plugin(domains, { backend: 'sqlite' })
+        const store = new Projects(await ctx.storageDomain.open(spec), 96, 90 * dayMs, undefined)
+        try {
+          await fn(store)
+        } finally { await store.close() }
+      } finally { await ctx.fiber.dispose() }
+    }
+    vi.setSystemTime(start)
+    await writeCtx(async (store) => {
+      expect(await store.change('project', 'pinned-core', undefined, {
+        key: 'pinned-core', seq: 1, kind: 'project', quote: 'core', cue: 'core',
+        length: 4, start: 0, manual: true, session: 's1', time: Date.now(),
+      })).toBe(true)
+      const core = (await store.read('project')).find(r => r.key === 'pinned-core')!
+      expect(await store.setPinned('project', 'pinned-core', core, true)).toBe(true)
+    })
+    await writeCtx(async (store) => {
+      for (let i = 1; i <= 110; i++) {
+        vi.setSystemTime(start + (95 + i) * dayMs)
+        expect(await store.change('project', 'later-' + i, undefined, {
+          key: 'later-' + i, seq: i, kind: 'project', quote: 'later ' + i, cue: 'later ' + i,
+          length: 8, start: 0, manual: true, session: 's-' + i, time: Date.now(),
+        })).toBe(true)
+      }
+      const rows = await store.read('project')
+      expect(rows.find(r => r.key === 'pinned-core')?.pinned).toBe(true)
+      expect(rows.find(r => r.key === 'later-1')).toBeUndefined()
+    })
+  } finally {
+    vi.useRealTimers()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

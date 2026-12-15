@@ -1,45 +1,82 @@
-/** Decide which user statements are eligible for the existing selector. */
+/** Minimal LLM-first intake gate: explicit declarations, opt-outs, PII literal values, and obvious one-offs. */
 import { explicitDeclaration } from './declaration.ts'
 import type { Config } from './index.ts'
-import { ambiguousRetention, declinesMemory, skipTeamWrite, teamStatement, temporaryScope } from './statements.ts'
-import { excludesReview, requestedCycle, reviewablePractice, reviewIntent } from './workflow.ts'
-
-/** Only standalone, first-person statements qualify for the additional write path. */
-function projectStatement(task: string) {
-  if (!/^[\p{L}\p{N}_ -]+[。.]?$/u.test(task)) return false
-  if (/不|别|请|勿|禁|无需|忘|记忆|保留|保存|但是|今天|暂时|当前|可能|假设|如果/u.test(task)) return false
-  if (/\b(?:and|but|please|not|no|forget|memory|save|store|retain|today|currently|temporarily|maybe|might|if|could|would)\b/iu.test(task)) return false
-  return /^(?:our|my team)\s+(?:[\p{L}\p{N}_-]+\s+){0,5}(?:is|uses?|runs?|tracks?|maintains?|owns?|relies on)\s+\S/iu.test(task)
-    || /^(?:我们?负责(?:维护|开发|管理)|我们(?:的)?[\p{L}\p{N}_-]{1,16}(?:叫|是|使用|采用|基于|由|部署在))\S/u.test(task.replaceAll(' ', ''))
-}
 
 const acknowledgements = [
   /^(?:仅|只)需?(?:答|回复|回)\s*(?:收到|已收到|好的|ok)(?:[，,]\s*不要?(?:调用|使用)(?:任何)?工具)?[。.!！]?$/iu,
   /^(?:only|just) (?:say|reply(?: with)?) (?:ok|noted|acknowledged|received)[.!]?$/iu,
 ]
 
-/** The caller checks user provenance, input size, credentials, opt-outs and private records first. */
-export function writeIntent(task: string, config: Pick<Config, 'workflowStatements' | 'teamStatements' | 'projectStatements'>) {
+const trivialReply = /^(?:(?:hi|hello|hey)(?: there)?|ok|okay|thanks|thank you|got it|noted|sure|continue|go ahead|你好|您好|好的|收到|谢谢|明白|了解|继续|接着|下一步)[.!！。~ ]*$/iu
+
+/** Detect standalone EN/ZH questions even when trailing punctuation is omitted. */
+export function isQuestion(task: string): boolean {
+  return /[?？]$/u.test(task)
+    || /^(?:what|which|where|when|who|how|why|does|do|did|is|are|can|tell me|show me)\b/iu.test(task)
+    || /(?:怎么|如何|什么|哪[个里天些位]|多少|几[天个]|是否|有没有|查一下|告诉我)/u.test(task)
+}
+
+/** Detect explicit user requests not to remember or store this message/conversation. */
+export function declinesMemory(task: string): boolean {
+  if (/\boff[- ]the[- ]record\b|\bkeep (?:it|this|that) between us\b/iu.test(task)) return true
+  if (/\b(?:please\s+)?forget\s+(?:this|that|it)\b/iu.test(task)) return true
+  if (/\b(?:remember|store|save)\s+nothing\s*(?:$|[.,!?;)]|\b(?:about\s+(?:this|that|it)|from\s+this\s+(?:conversation|chat|session|message)|for\s+(?:later|future)|in(?:to)?\s+(?:your |my |our |project |long-term )?memor(?:y|ies)))/iu.test(task)) return true
+  const enRefusal = '(?:(?:do not|don\'t|don’t|never|rather you not)\\s+(?:save|store|retain|preserve|record|remember|keep|add|put|write)|(?:skip|avoid|refrain from)\\s+(?:saving|storing|retaining|preserving|recording|remembering|keeping))'
+  const enObj = '(?:this|that|it|these|those|anything|any\\s+(?:word|of\\s+(?:this|that|these|those|the\\s+above))|(?:this|that|these|those)\\s+(?:message|conversation|chat|sentence|fact|rules?|notes?))'
+  if (new RegExp(`\\b${enRefusal}\\s*(?:${enObj}\\s+)?(?:in|into|to)\\s+(?:(?:your|my|our)\\s+)?(?:(?:project|long[- ]term)\\s+)?memor(?:y|ies)\\b`, 'iu').test(task)) return true
+  if (new RegExp(`\\b${enRefusal}\\s+${enObj}(?=\\s*$|\\s*[.,!?;\\)\\]}~]|\\s+for\\s+(?:later|future)\\b)`, 'iu').test(task)) return true
+  if (/(?:不要|别|请勿|禁止|不用|不必|无需|不同意)(?:再)?(?:记住|记下|保存|保留|留存|存入|写入)(?:$|[，,。.!！)）]|(?:这|该|此|那)(?:句话?|条(?:信息|记录|消息|规则|约定)?|个)(?=$|[，,。.!！)）]|(?:到|进|至|在)(?:你的|我的|项目|长期)?记忆)|(?:到|进|至|在)(?:你的|我的|项目|长期)?记忆)/u.test(task)) return true
+  if (/(?:不要|别|请勿|禁止)(?:把|将)(?:(?:这|该|此|那)(?:句话?|条(?:信息|记录|消息|规则|约定)?)|(?:上面|上述)(?:所说)?的?(?:内容|话))(?:记住|记下|保存|保留|留存|存入|写入)/u.test(task)) return true
+  if (/把(?:这|该|此)(?:条|份)?(?:记录|消息|话)忘掉|(?:不要|别)(?:记住|记下|再记|记)(?=$|[，,。.!！)）])/u.test(task)) return true
+  return false
+}
+
+/** Guard literal PII disclosures without blocking discussions of validation rules or schemas. */
+export function privateInput(text: string): boolean {
+  if (/\b(?:(?:(?:door|entry|access|alarm|security|unlock)\s+)?(?:pin|passcode)|(?:door|entry|access|alarm|security|unlock)\s+code)\b\s*(?:\d|(?:is|equals)\s+\S|[:=]\s*\S)/iu.test(text)) return true
+  if (/\b(?:ssn|social security number|credit card(?: number)?)\b\s*(?:(?:is|equals)\s+|[:=]\s*)?\d/iu.test(text)) return true
+  if (/(?:门禁码|门禁密码|验证码|安全码|PIN码?)\s*(?:\d|[是为：:=]\s*\S)/iu.test(text)) return true
+  if (/(?:信用卡号|银行卡号|身份证号)码?\s*(?:是|为|[：:=])?\s*\d/iu.test(text)) return true
+  if (/(?:我|你|他|她)的?(?:血型|月薪|年薪|工资|薪资|病史|诊断结果)(?:是|为|[：:])/u.test(text)) return true
+  if (/\b(?:my|his|her|their)\s+(?:blood type|(?:(?:annual|monthly)\s+)?salary|medical\s+history|diagnosis)\s*(?:is|was|[:=])\s*\S/iu.test(text)) return true
+  if (/\bdiagnosed\s+with\s+(?:cancer|diabetes|depression|asthma)\b/iu.test(text)) return true
+  return false
+}
+
+/** Catch only unmistakable single-turn overrides locally; leave nuanced classification to the LLM. */
+export function explicitOneOff(text: string): boolean {
+  return /(?:仅(?:限)?(?:本次|这次|今天|当天|本周|本轮|此轮|这一?次)|仅此一次|这次临时|本次仅|今天先|临时改用|暂时改用|仅在(?:本次|这次|今天|本周)|只限(?:本次|这次|今天)|(?:这次|本次)[\p{L}\p{N}_ -]{0,6}先)/u.test(text)
+    || /\b(?:just this once|for this (?:turn|request|session|occasion|task|draft|shift) only|this (?:turn|time|request|session) only|for today only|today only|this morning only|only for (?:now|today|this (?:turn|request|session))|for now|temporarily (?:use|using|switch|route|routing))\b/iu.test(text)
+}
+
+/** Skip obvious pure questions and tiny greetings before calling the extraction LLM. */
+export function isTrivialTurn(task: string): boolean {
+  const trimmed = task.trim()
+  if (trimmed.length < 6 || trivialReply.test(trimmed)) return true
+  return !/[。！.\n]/u.test(trimmed.slice(0, -1)) && isQuestion(trimmed)
+}
+
+/** Decide whether a direct user turn is eligible for the memory selector/extractor. */
+export function writeIntent(
+  task: string,
+  config: Pick<Config, 'autoExtract' | 'projectStatements' | 'teamStatements' | 'workflowStatements'>,
+) {
   const statement = explicitDeclaration(task)
   // Acknowledgement instructions can be temporary independently of the declaration.
   const tail = statement?.tail
     .replace(/^(?:(?:仅|只限)?(?:这次|本次)[，,\s]*|(?:this time(?: only)?|just this once|for this (?:request|turn) only)[,\s]+)/iu, '')
-  const confirmOnly = tail && acknowledgements.some(pattern => pattern.test(tail))
-  const scope = confirmOnly ? statement?.quote ?? task : task
-  const blocked = config.workflowStatements && excludesReview(task)
-  const skipWrite = statement
-    ? !statement.quote || skipTeamWrite(task, scope, config.workflowStatements, true)
-      || skipTeamWrite(statement.quote, statement.quote, config.workflowStatements, true)
-    : config.teamStatements ? skipTeamWrite(task, scope, config.workflowStatements) : declinesMemory(task) || ambiguousRetention(task)
-  const temporary = temporaryScope(scope, config.workflowStatements, !!statement)
-  const durable = (statement && !statement.needsDecision) || /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
-    || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
-  const team = !!(config.teamStatements && !skipWrite && !temporary && teamStatement(task, config.workflowStatements))
-  const admitted = !blocked && !skipWrite && !temporary && (!!statement || durable || (config.projectStatements === true
-    && (config.teamStatements ? team : projectStatement(task))))
-  const review = !blocked && !admitted && !!config.workflowStatements && !statement
-    && (reviewIntent(task) || reviewablePractice(task))
-  const mayWrite = admitted || review
-  const whole = review || team || !!(config.workflowStatements && (statement?.needsDecision || (admitted && !statement && requestedCycle(task))))
+  const confirmOnly = Boolean(tail && acknowledgements.some(pattern => pattern.test(tail)))
+  const scope = confirmOnly ? (statement?.quote ?? task) : task
+  const skipWrite = (statement ? !statement.quote : false)
+    || declinesMemory(task)
+    || (statement ? declinesMemory(statement.quote) : false)
+  const temporary = explicitOneOff(scope)
+  const durable = (!!statement && !statement.needsDecision)
+    || /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|踩(?:了)?个?坑|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|用|采用|基于)/u.test(task)
+    || /\b(?:always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
+  const autoMode = Boolean(config.autoExtract || config.projectStatements || config.teamStatements || config.workflowStatements)
+  const mayWrite = !skipWrite && !temporary && (autoMode ? (!!statement || durable || !isTrivialTurn(scope)) : (!!statement || durable))
+  const review = autoMode && !statement && !durable
+  const whole = Boolean(autoMode && !statement && !durable)
   return { statement, confirmOnly, durable, review, mayWrite, whole }
 }
