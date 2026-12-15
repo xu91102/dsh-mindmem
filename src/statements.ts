@@ -751,10 +751,28 @@ function mixedTopic(topic: string) {
     || /\b(?:only|unless|except|interim|provisional|override|changeover|test period|trial|pilot|(?<!-)ends?|lasts?|finish(?:es)?|date|sends?|shares?|mails?|erase|alter|export|archive all|revert)\b/iu.test(topic)
 }
 
+/** Require a personal role or evidence of both a surname and a given name. */
+export function personalOwner(name: string) {
+  if (/^(?:学生|学员|职工|员工|同事|求职者|应聘者|申请人|候选人|当事人|家长|儿童|教师|个人|患者|病人|居民|新人|家属|会员|访客|用户|顾客|客户)$/u.test(name)) return true
+  // Surnames alone collide with shifts, measurements and technical terms.
+  const family = /^(?:欧阳|司马|诸葛|上官|[赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜谢邹苏潘葛范彭鲁韦马方任袁柳唐薛雷贺倪汤殷罗郝安常傅齐康余顾孟黄萧尹姚汪毛邵戴宋熊杜董梁郭林徐高胡邓刘肖程冉段石田钟邱白江廖易夏谭龚卢叶丁崔黎曾蔡贾])/u.exec(name)?.[0]
+  if (family && !/^周[一二三四五六日天]$/u.test(name)
+    && /^(?:[一二三四五六七八九十某]|[小大文雨晓子国嘉家志世天思雅清宇建美俊佳丽海雪德明浩立伟永玉秀华安新启慧春静学泽云]?[明红华伟强芳娜磊军洋勇敏杰丽涛平刚燕艳梅玲娟峰鑫超霞鹏辉飞帅龙亮斌波雯欣琳宇瑞宁婷林健阳浩凯晨慧文静轩然博荣雪琪萍云玉丹诚航涵兰彬洁秀清豪旭东颖宏帆生贤])$/u.test(name.slice(family.length))) return true
+  return false
+}
+
 /** Keep independent commands and time limits in force on either side of a note. */
 export function unsafeRetention(text: string) {
   if (/(?:^|[，,。；;]) *(?:请)?假设(?:这|那|它|我们|未来|将来|以后)/u.test(text)) return true
   if (/\b(?:export|upload|forward|send)\b.*\b(?:personal|private|confidential) (?:files?|data|records?|documents?|information|details?)\b/iu.test(text)) return true
+  if (/\b(?:form completion|access requests?|role assignments?)\b/iu.test(text)
+    && (calendarLimit(text) || /\band (?:publishes|sends|releases|exports|forwards)\b/iu.test(text)
+      || /\b(?:until|till)\b/iu.test(text.replace(/\b(?:until|till) (?:all (?:the )?(?:fields|steps|items) are (?:verified|complete|validated|closed)|(?:they|these|the requests) are (?:resolved|closed|processed)|(?:the|each) request is (?:resolved|closed|processed))[.]?$/iu, '')))) return true
+  if (/(?:权限|访问范围|授权范围)/u.test(text)
+    && (/^(?:假如|假设|上周|本周|仅|限时|示例|假想)|[，,；;](?:立即|请|然后|同时|并)?(?:给我|帮我|为我)(?:添加|开通|新增|授权|分配|启用)/u.test(text))) return true
+  if (/\b(?:permissions?|role assignments?|access requests?)\b/iu.test(text)
+    && (/\b(?:fictional|imaginary|hypothetical|pretend)\b/iu.test(text) || calendarLimit(text))) return true
+  if (/帮我(?:检查|核对|验证|核验)(?:系统|仓库|项目|表单|应用)?(?:访问|读写|操作)?权限/u.test(text)) return true
   if (expiringPractice(text) || /^(?:请|帮我|麻烦|请你)模拟/u.test(text)) return true
   if (/模拟(?:器|软件)/u.test(text) && /^(?:假设|如果|假如|例如)|[,，](?:并|再|同时|然后)?(?:导出|发布全部|上传|提交|转发|公开|删除|清空)/u.test(text)) return true
   if (/(?<!不要|请勿|切勿|别)(?:忘记|忘掉|遗忘)(?:这|此|该|上述|刚才|之前|所有|它)/u.test(text.replaceAll(' ', ''))) return true
@@ -794,11 +812,7 @@ export function unsafeRetention(text: string) {
   const role = /(?:^|[:：,，;；])\s*(\p{Script=Han}{2,3})(?=管理员)/gu
   for (const match of [...text.matchAll(owner), ...text.matchAll(role)]) {
     const name = match[1]!
-    if (/^(?:学生|学员|职工|员工|同事|求职者|应聘者|申请人|候选人|当事人|家长|儿童|教师|个人|患者|病人|居民|新人|家属|会员|访客|用户|顾客|客户)$/u.test(name)) return true
-    // Surnames alone collide with shifts, measurements and technical terms.
-    const family = /^(?:欧阳|司马|诸葛|上官|[赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜谢邹苏潘葛范彭鲁韦马方任袁柳唐薛雷贺倪汤殷罗郝安常傅齐康余顾孟黄萧尹姚汪毛邵戴宋熊杜董梁郭林徐高胡邓刘肖程冉段石田钟邱白江廖易夏谭龚卢叶丁崔黎曾蔡贾])/u.exec(name)?.[0]
-    if (family && !/^周[一二三四五六日天]$/u.test(name)
-      && /^(?:[一二三四五六七八九十某]|[小大文雨晓子国嘉家志世天思雅清宇建美俊佳丽海雪德明浩立伟永玉秀华安新启慧春静学泽云]?[明红华伟强芳娜磊军洋勇敏杰丽涛平刚燕艳梅玲娟峰鑫超霞鹏辉飞帅龙亮斌波雯欣琳宇瑞宁婷林健阳浩凯晨慧文静轩然博荣雪琪萍云玉丹诚航涵兰彬洁秀清豪旭东颖宏帆生贤])$/u.test(name.slice(family.length))) return true
+    if (personalOwner(name)) return true
   }
   if (/(?:仅|只)(?:持续|延续|维持|有效)(?:到|至)|这回(?:先|只|暂|改|用)/u.test(text)) return true
   if (/^(?:I |As an? )/iu.test(text) && /\b(?:diagnos(?:is|es|ed)|employees?|salar\w*|earnings|(?:in|during|for|on) (?:this |a |the )(?:pilots?|trials?)(?! [a-z-]))\b/iu.test(text)) return true
@@ -936,9 +950,53 @@ function ongoingRequest(text: string) {
     && requestsRetention(text.replace(/跨(?=会话|对话)/gu, '今后').replace(/(以后|未来|今后|之后|后续|往后|将来)(?:各次|每次)(?=会话|对话)/gu, '$1')))
 }
 
+/** Identifiers tied to a person are not project references. */
+export const personalIdentifier = /\b(?:emp(?:loyee)?|member|person(?:nel)?|patient|user|staff|owner|client|customer|student|worker|resident|visitor|account|medical|hr|passport)[-_](?:(?:id|no|number|mrn|case|record)[-_](?:[a-z][-_])?|(?!v\d+\b))[a-z]*\d/iu
+
+/** Rule out personal identifiers, calendar labels and time limits before replacing tool names. */
+export function unsafeReference(text: string, allowCompoundCodes = false) {
+  // Only the general workflow parser checks the whole compound code for digits.
+  const label = allowCompoundCodes ? /(?<![\w-])[A-Z]+(?:-[A-Z]+)+(?![\w-])/u : /\b[A-Z]+(?:-[A-Z]+)+\b/u
+  return personalIdentifier.test(text) || timeLabel(text) || label.test(text)
+    || /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|autumn|summer|spring|winter|fall|ramadan|christmas|easter|thanksgiving|halloween|holidays?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:[- ]?\d{1,4})?\b/iu.test(text)
+}
+
+/** A hyphenated duration or deadline cannot serve as a workflow identifier. */
+function timeLabel(source: string) {
+  return !!source.match(/[\w-]+/gu)?.some(word => word !== 'read-only' && word.includes('-') && /\b(?:today|this|next|current|only|now|until|temp|temporary|last|trial|pilot|interim|week|month|year|sprint|quarter|release|hours?|days?)\b/iu.test(word))
+}
+
+/** Refusals, extra commands and overrides prevent new writes but do not disable recall. */
+export function unsafeWorkClause(text: string) {
+  if (/^do you (?:still )?remember (?:the|our|my) (?:[^?!.,;]|\.(?=\w)|, (?:including|especially|specifically|such as) )+\?$/iu.test(text)) return true
+  const flat = text.replace(/\s+/gu, '')
+  if (/(?:权限|访问范围|授权范围)/u.test(text) && (/^(?:未来|接下来|今后)[一二三四五六七八九十两半\d]+个?(?:周|月|日|年|天)|^(?!我们的|项目的|公司的|平台的)\p{Script=Han}{2,3}的(?:运维|测试|安全|审核)(?:组|团队)/u.test(flat)
+    || /(?:核实|查看|核对|检查)[A-Z]+(?:-[A-Z]+)+的/u.test(flat))) return true
+  if (/\bpermissions? via [A-Z][a-z]+ before approving\b/u.test(text)) return true
+  if (timeLabel(text) && /权限|授权范围|访问范围|静态分析|规则配置文件|源码扫描|诊断结果|\bdiagnostics\b/u.test(text)) return true
+  if (declinesMemory(text)
+    || /\b(?:leave|keep) (?:this|that|my|the) (?:message|request|conversation|chat|information) out of (?:project |your |long-term )?memory\b/iu.test(text)) return true
+  if (/(?<!不|未|禁止|不得)(?:允许|批准|授权|准许)(?:我|你|他|她|所有访客|外部人员)们?(?:使用|修改|访问|编辑|下载|删除|操作)|(?:给|向)[我你他她](?:直接)?(?:开放|开通|授予)(?:系统|访问|写入|管理)/u.test(flat)) return true
+  if (/\b(?<!not |never )(?:grants?|gives?) (?:me|us|you|them|everyone) (?:administrator |admin |full |write |read )?(?:privileges?|rights?|control|access|permission)\b/iu.test(text)
+    || /\b(?<!not |never )(?:permits?|allows?|authorizes?) (?:me|us|you|them|everyone|all (?:users|visitors)) to (?:edit|modify|read|access|delete|use|download)\b/iu.test(text)) return true
+  if (/(?:团队|组|部门)(?:暂用(?!申请|记录|设备)|暂时改用)|[，,。；;（(](?:下周[一二三四五六日天]?|明天|月底)(?:恢复原|换回|改回|作废)(?![^，,。；;）)]{0,8}的)/u.test(flat)
+    || /[，,。；;（(](?:但是?|不过)?(?:仅限|只持续|仅持续)(?:[本这](?:次|轮|周|个?月)|今天|明天|[一二两三四五六七八九十\d]+(?:天|日|周|个?月))(?=[，,。；;）)]|$)/u.test(flat)) return true
+  if (/(?:^|[;:,(.] *|\bthat )for the duration of (?:this|the current) (?:trial|pilot|shift|sprint|session)\b/iu.test(text)
+    || /(?:^|[;:,(.] *)revert to (?:the )?(?:old|previous) (?:process|workflow|system) (?:tomorrow|next|after)\b/iu.test(text)) return true
+  const body = text.replace(/^(?:please )?remember (?:that )?/iu, '')
+  return body.split(/[。；;（(）)]|\.(?=\s|$)/u).some(sentence => {
+    const clause = sentence.trim()
+    if (/(?:^|[，,：:]) *(?:(?:请|麻烦|马上|立即)(?:帮我)?|(?=给我发|发送给我))(?:发(?:一封)?邮件|发送给我|给我发|把[^。\n]{1,32}(?:删除(?!记录|申请)|转发给我|发给我|下载到本地))/u.test(clause)
+      || /(?:^|[,:]) *(?:please |also )?(?:send me |(?:send|check|email) .{1,80} (?:immediately|now)\b|enter .{1,60} for me\b)/iu.test(clause)) return true
+    if (/每(?:次|轮|班|周|日)|一律|固定|通常|默认|\b(?:each|every|always|usually|routinely)\b/iu.test(clause)) return false
+    return /(?:^|[，,：:]) *(?:检查|核对|把).{1,32}(?:然后|并)(?:重新启动|重启|清空|删除)(?!记录|申请|次数)/u.test(clause)
+      || /(?:^|[,:]) *(?:please )?(?:move this (?:document|file|report) |remove (?:this|the) line |(?:check|download|verify) .{1,70} and (?:restart|clear|delete) (?:the|this|all) )/iu.test(clause)
+  })
+}
+
 /** Check the full message for refusals and only the declaration for temporary scope. */
 export function skipTeamWrite(task: string, declaration = task, workflows = false, explicit = false) {
-  if (declinesMemory(task) || ((workflows || explicit) && excludedWorkflow(task, workflows, explicit))) return true
+  if ((workflows ? unsafeWorkClause(task) : declinesMemory(task)) || ((workflows || explicit) && excludedWorkflow(task, workflows, explicit))) return true
   if (workflows && (explicit ? expiringPractice(declaration) : unsafeRetention(task))) return true
   if (workflows && !explicit && /\b(?:never|do not|don['’]t|refuse to) carry (?:this|that|it)\b/iu.test(task)) return true
   if (ambiguousRetention(task, workflows && !explicit)) return true

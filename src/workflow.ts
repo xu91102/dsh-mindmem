@@ -1,6 +1,7 @@
 /** Route uncertain work statements to the existing selector without weakening explicit declarations. */
+import { formProcedure } from './procedures.ts'
 import { explicitDeclaration } from './declaration.ts'
-import { calendarLimit, crossSessionRequest, declinesMemory, isolatedPractice, personalRecord, retentionSubject, sensitiveRecord, skipTeamWrite, teamStatement, temporaryScope, unsafeRetention } from './statements.ts'
+import { calendarLimit, crossSessionRequest, declinesMemory, isolatedPractice, personalIdentifier, personalOwner, personalRecord, retentionSubject, sensitiveRecord, skipTeamWrite, teamStatement, temporaryScope, unsafeReference, unsafeRetention, unsafeWorkClause } from './statements.ts'
 
 const recipient = /^(?:请|麻烦)?(?:[你您]?让)?(?:你的|您的|我的)?(?:AI)?(?:助手|助理)/iu
 const period = /(?:以后|今后|未来|后续|之后|往后|将来)的?(?:会话|对话|聊天|交流)[中里]?/u.source
@@ -624,6 +625,38 @@ function simulatorPractice(text: string) {
     && /核对|复核|验证|校验|检查|测试|汇总|记录/u.test(subject)
     && /版本|配置|基线|参数|组件|测试环境|回归测试|发布包/u.test(subject)
     && !temporaryScope(subject, true) && isolatedPractice(subject, true) && teamStatement(subject, true)
+}
+
+// Only a complete build or editor workflow makes a diagnostic a code result.
+// A check identifier can refer to this run without limiting the workflow.
+function sourceCodePractice(text: string) {
+  if (!/diagnostics|静态分析|源码扫描|诊断结果/u.test(text)) return false
+  if (calendarLimit(text) || unsafeReference(text) || personalRecord.test(text) || sensitiveRecord.test(text) || privateWorkflow(text)) return false
+  const fact = text.replace(/[。.]$/u, '')
+  let scope: string
+  if (teamStep.test(fact)) {
+    const role = /^(?:The|Our) (?:developer experience|compiler|tooling|platform|build|engineering|software|integration|development) (?:team|group) /u.exec(fact)
+    if (!role) return false
+    const work = fact.slice(role[0].length).replace(languageName, 'C')
+    const editor = /^maintains [A-Z][a-zA-Z]{1,24} editor integration(?: for [A-Z][A-Z0-9]{0,11}-[A-Z0-9]{1,12})? so (?:C|Rust|Go|Java|Python|TypeScript) (?:parser|compiler) diagnostics appear inline (?:during (?:local )?editing|while editing|in the editor)$/u
+    const build = /^(?:runs static analysis in [A-Z][a-zA-Z]{1,24}|uses [A-Z][a-zA-Z]{1,24} to scan source files) (?:before|after|on) (?:each|every) (?:commit|merge|build) and (?:writes|records) (?:C |Rust |Go |Java )?(?:compiler|parser) diagnostics (?:to|in) the (?:CI|build) log$/u
+    if (!editor.test(work) && !build.test(work)) return false
+    scope = role[0] + work.replace('maintains ', 'uses ').replace(' diagnostics ', ' results ').replace(' writes ', ' records ')
+  } else {
+    const compact = fact.replaceAll(' ', '')
+    const role = /^(?:平台|基础设施|开发|软件|前端|后端|编译|构建|持续集成|工程)(?:组|团队|部门)在/u.exec(compact)
+    if (!role) return false
+    const pair = compact.slice(role[0].length).split(/[,，]并(?:把|将)/u)
+    if (pair.length !== 2 || !pair[0] || !pair[1]) return false
+    const scan = /^(?:每次)?(?:代码评审|合并请求|合并|提交|构建)(?:前|后|时)(?:运行|执行)[A-Z][a-zA-Z]{1,24}的(?:静态分析(?:扫描|检查)|源码扫描)$/u
+    const rules = /^[A-Z][A-Z0-9]{0,11}-[A-Z0-9]{1,12}流程[里中](?:使用|用)[A-Z][a-zA-Z]{1,24}的(?:规则配置文件|静态分析规则)(?:统一)?检查(?:源文件|源代码|源码|IaC模板)$/u
+    if (!scan.test(pair[0]) && !rules.test(pair[0])) return false
+    if (!/^(?:[A-Z][A-Z0-9]{0,11}-[A-Z0-9]{1,12}作为本次(?:检查|扫描)的(?:流程|流水线)编号|(?:分析|诊断)结果)(?:写入(?:构建|检查|流水线|持续集成|CI)(?:日志|记录)|推送到代码评审页面)$/u.test(pair[1])) return false
+    if (fact.match(/[\w-]+/gu)?.some(word => !isolatedPractice(word, true))) return false
+    scope = fact.replace('本次', '每次').replace('诊断', '分析').replace(/运行|执行/u, '采用').replace('写入', '记录于')
+  }
+  return isolatedPractice(scope, true) && !temporaryScope(scope, true) && teamStatement(scope, true)
+    && !skipTeamWrite(scope, scope, true)
 }
 
 function engineeringCheck(text: string) {
@@ -1269,10 +1302,9 @@ function framedPolicy(text: string) {
 // Bare names after "through" or "under" can identify people or deadlines.
 // Only a labelled workflow reference with digits can fill this second slot.
 function referenceWords(work: string) {
-  if (/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|autumn|summer|spring|winter|fall|ramadan|christmas|easter|thanksgiving|halloween|holidays?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:[- ]?\d{1,4})?\b/iu.test(work)) return
+  if (unsafeReference(work, true)) return
   const references = work.replace(/\b(?=[A-Z0-9-]*\d)[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b/gu, 'workflow')
   if (/\b(?:through|under|via)\b/iu.test(references.replace(/\b(?:under|through|via) (?:workflow )?workflow\b/gu, ''))) return
-  if (/\b[A-Z]+(?:-[A-Z]+)+\b/u.test(references)) return
   return references
 }
 
@@ -1501,6 +1533,28 @@ function itemPolicy(fact: string, directed: boolean) {
 /** Keep sensitive descriptions out of both the workflow selector and auxiliary recall. */
 export function privateWorkflow(source: string) {
   const text = source.replace(/\s+/gu, ' ')
+  const flat = text.replaceAll(' ', '')
+  if (/(?:记录|复核|登记|核对|检查|收集|跟踪|病人|患者)\p{Script=Han}{1,4}的(?:基因检测结果|血型|血压(?!计|仪|监测设备)|病史|病历|用药记录|住院信息|诊疗记录|慢性病处方)/u.test(flat)
+    || /(?:患者|病人|员工|会员|客户|学生)(?:的?(?:身份证号|手机号|银行账户|体重|人脸识别记录)(?!脱敏|掩码|屏蔽|校验规则)|\p{Script=Han}{0,4}的\p{Script=Han}{0,4}(?:诊断|处方|病历))/u.test(flat)) return true
+  const people = text.replace(/\b[A-Z][a-z]+ [A-Z][a-z]+['’]s /gu, 'their ')
+  if (/\b(?:my|his|her|your|their|(?:intern|employee|patient|member|student)['’]s) (?:genetic test results?|blood (?:type|pressure)|medical (?:records?|history)|hospital admission|prescription history|diagnosis|weight|salary)\b/iu.test(people)
+    || /\b(?<!redacts? |masks? |hash(?:es)? )(?:employee|patient|member) (?:face scans?|id numbers?|fingerprints?)\b/iu.test(text)) return true
+  if (/\b(?:with|has|have|diagnosed with|being treated for) (?:cancer|diabetes|depression|asthma)\b/iu.test(text)) return true
+  // Treatment notes can describe a restoration conducted on an object.
+  const restoration = /\b(?:conservation|restoration) (?:team|group|department)\b/iu.test(text)
+    && /\b(?:paper|painting|manuscript|artwork|artifact|furniture|sculpture)\b/iu.test(text)
+    && !/\b(?:patients?|clinical|medical|medication|people|personal|health|employee)\b/iu.test(text)
+  if (/\b(?:intake|referral|registration|medical|patient) (?:forms?|details?|records?|notes?) (?:for|with|from|of) [A-Z][a-z]+\b/u.test(text)
+    || (!restoration && /\b(?:enters|logs|saves|records|transcribes) (?:medication|patient|medical|treatment|clinical) (?:notes|histories|narratives)\b/iu.test(text))) return true
+  if (/\b(?:employee performance reports?|access to (?:personnel files|payroll records))\b/iu.test(text)
+    || /(?:先生|女士|同学|老师|医生|护士|(?:成员|员工|客户|个人|会员|病人|患者|用户)(?:资料|记录|档案|信息))的(?:仓库|项目|系统|账户)?(?:访问|使用|读写)?权限/u.test(text)) return true
+  if (personalIdentifier.test(text)) return true
+  const access = /(?:确认|核对|复核|检查|验证|查看|核实)(\p{Script=Han}{2,4})的(?:仓库|项目|数据交换|转诊表单)?(?:访问|使用|读写)?权限/gu
+  for (const match of flat.matchAll(access)) {
+    if (personalOwner(match[1]!)) return true
+  }
+  if (/(?:患者|病人|客户|申请人)的?(?:姓名|实名|住址|电话|证号)/u.test(flat)
+    || /\b(?:checks|confirms|records|verifies|reviews|documents|updates|logs|enters|processes) [A-Z][a-z]+ [A-Z][a-z]+ (?:prescription|referral|patient|medical|appointment|pickup)\b/u.test(text)) return true
   return /家庭情况|宗教信仰|医疗记录|病历资料|家庭住址|护照号码|(?:员工|人员|客户|会员)(?:信息|资料|数据)(?:导出|转发|上传|发送)/u.test(text.replaceAll(' ', ''))
     || /\b(?:passport numbers?|religious beliefs?|nationality|medical histor(?:ies|y)|home address(?:es)?|personal phone numbers?)\b/iu.test(text)
     || /\bpermissions? (?:for|of) (?:an? )?(?:employee|user|member) [A-Z][a-z]+ [A-Z][a-z]+\b/u.test(text)
@@ -1677,8 +1731,11 @@ export function reviewablePractice(source: string) {
   // 识别记录 is a record of recognition. Keep any separate 别记 refusal.
   const text = source.replace(/((?:完成|核对|生成|检查|汇总|复核)(?:设备|缺陷|图像|图形|物种|文字|条码|物料|故障|异常|对象|场景|标记|语音|字符|模式|代码|变更|风险))识别记录(?=[，。,.、和与及]|$)/gu, '$1检测记录')
   if (text !== source && (privateDetail.test(source) || /生物|人脸|身份|指纹|虹膜|声纹|保护个人|人员|员工|学生|车牌|相貌|患者|记录这/u.test(source))) return false
-  if (declinesMemory(text)) return false
+  if (unsafeWorkClause(text)) return false
+  const handover = text.replace(/^((?:as a default )?for (?:each|every) )shift (?:change|handover), /iu, '$1handover, ')
+  if (handover !== text && !unsafeRetention(handover) && formProcedure(text)) return true
   if (unsafeRetention(text)) return false
+  if (sourceCodePractice(text) || formProcedure(text)) return true
   if (/模拟(?:器|软件)/u.test(text) && (calendarLimit(text) || /出勤|值班|听力|视力|排班|通讯录|简历|工作地点|联系|后(?:叫|让|给|找|发|请|停|改|转|移除)|并(?:停|移除|另存|安排|导出|重启|改|暂停)/u.test(text))) return false
   if (cycleReport(text)) return true
   // A result produced on every iteration does not bound the procedure.
