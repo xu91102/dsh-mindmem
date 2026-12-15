@@ -36,3 +36,18 @@ it('orders single-date quotes by event day while preserving ties and uncertain o
     expect(order([...rows, record(ambiguous, 4)], task)).toEqual(['1', '2', '4'])
   }
 })
+
+it.each(['谁最早签字？', '谁最后签字？', 'Who signed earliest?', 'Who signed last?'])(
+  'explains how to compare matching events and handles same-day ties for %s', question => {
+    const records = [...rows, record('2024-12-31 确认', 3)]
+    const text = render(records, 2000, false, undefined, question)!
+    expect(text).toContain('smaller')
+    expect(text).toContain('tie')
+    expect(text).toContain('{"2024-12-31":0,"2025-01-01":1}')
+    expect(text.split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line).quote))
+      .toEqual([records[1]!.quote, records[2]!.quote, records[0]!.quote])
+  })
+
+it('does not sort unrelated questions about a last name', () => {
+  expect(render(rows, 2000, false, undefined, 'What is her last name?')).toBe(render(rows, 2000))
+})

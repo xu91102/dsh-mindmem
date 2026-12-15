@@ -14,11 +14,12 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { project, revision } from './slots.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
+import { privateSelectionInput } from './workflow.ts'
+import { writeIntent } from './intake.ts'
 import { calendarLayout } from './calendar.ts'
 import { refine } from './evidence.ts'
 import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
-import { declinesMemory, skipTeamWrite, teamStatement, temporaryScope } from './statements.ts'
 import { localEvidencePool, semanticPool } from './semantic.ts'
 import { directText, fingerprint, keySchema, Projects, sensitive, spec, type MindMemEntry } from './state.ts'
 
@@ -197,21 +198,6 @@ async function verify(ctx: Context, cwd: string, item: MindMemEntry, signal: Abo
     return undefined
   }
 }
-
-/** Only standalone, first-person statements qualify for the additional write path. */
-function projectStatement(task: string) {
-  if (!/^[\p{L}\p{N}_ -]+[。.]?$/u.test(task)) return false
-  if (/不|别|请|勿|禁|无需|忘|记忆|保留|保存|但是|今天|暂时|当前|可能|假设|如果/u.test(task)) return false
-  if (/\b(?:and|but|please|not|no|forget|memory|save|store|retain|today|currently|temporarily|maybe|might|if|could|would)\b/iu.test(task)) return false
-  return /^(?:our|my team)\s+(?:[\p{L}\p{N}_-]+\s+){0,5}(?:is|uses?|runs?|tracks?|maintains?|owns?|relies on)\s+\S/iu.test(task)
-    || /^(?:我们?负责(?:维护|开发|管理)|我们(?:的)?[\p{L}\p{N}_-]{1,16}(?:叫|是|使用|采用|基于|由|部署在))\S/u.test(task.replaceAll(' ', ''))
-}
-
-const explicitDeclaration = /^(?:(?:请)?(?:长期|永久)?记住[，,:：\s]*|(?:please )?remember(?: that)?\s+)([^。！？\n]+?)(?:[。！？\n]|[.!?](?:\s|$)|$)/iu
-const acknowledgements = [
-  /^(?:仅|只)需?(?:答|回复|回)\s*(?:收到|已收到|好的|ok)(?:[，,]\s*不要?(?:调用|使用)(?:任何)?工具)?[。.!！]?$/iu,
-  /^(?:only|just) (?:say|reply(?: with)?) (?:ok|noted|acknowledged|received)[.!]?$/iu,
-]
 
 function declaration(task: string, stated: string | undefined, proposed: Choice['remember']): Pending['fact'] | undefined {
   if (/^[^。！？.!?\n]*[?？]/u.test(task)) return
@@ -427,18 +413,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         return respond('Project memory scheduled for storage after successful completion.')
       }
       if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task)) return decision
-      const statement = explicitDeclaration.exec(task)
-      // Acknowledgement instructions can be temporary independently of the declaration.
-      const tail = statement && task.slice(statement[0].length).trim()
-        .replace(/^(?:(?:仅|只限)?(?:这次|本次)[，,\s]*|(?:this time(?: only)?|just this once|for this (?:request|turn) only)[,\s]+)/iu, '')
-      const confirmOnly = tail && acknowledgements.some(pattern => pattern.test(tail))
-      const scope = confirmOnly ? statement?.[1] ?? task : task
-      const skipWrite = config.teamStatements ? skipTeamWrite(task, scope, config.workflowStatements) : declinesMemory(task)
-      const temporary = temporaryScope(scope, config.workflowStatements)
-      const durable = /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|采用|基于)/u.test(task)
-        || /\b(always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
-      const mayWrite = !skipWrite && !temporary && (durable || (config.projectStatements === true
-        && (config.teamStatements ? teamStatement(task, config.workflowStatements) : projectStatement(task))))
+      if (privateSelectionInput(task, config.workflowStatements)) return decision
+      const { statement, confirmOnly, durable, review, mayWrite, whole } = writeIntent(task, config)
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries: Evidence[] = []
       for (const entry of entries) {
@@ -446,7 +422,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         if (evidence) verifiedEntries.push(evidence)
       }
       if (!verifiedEntries.length && !mayWrite) return decision
-      const context = await recent(session, config.recentTurns)
+      const history = await recent(session, config.recentTurns)
+      const context = history.filter(text => !privateSelectionInput(text, config.workflowStatements))
       const plan = intent(task, context)
       const limits = mayWrite || plan.complex ? config : {
         ...config,
@@ -488,16 +465,16 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const episodes = localQuestion && semantic ? pool.map(entry => entry.key) : local ? directRead(task, pool) : undefined
       const choice: Choice | undefined = episodes
         ? { slots: [], episodes }
-        : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, mayWrite, limits, timer.signal, plan.needs).catch(() => {
+        : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, { mayWrite, whole }, limits, timer.signal, plan.needs).catch(() => {
           ctx.logger.warn('mindmem: selector unavailable, discarding model proposals')
           return undefined
         })
       timer.signal.throwIfAborted()
-      const fact = declaration(task, statement?.[1]?.trim(), choice?.remember)
+      const fact = statement?.needsDecision && !choice?.remember ? undefined : declaration(task, statement?.quote, choice?.remember)
       if (fact?.kind === 'lesson' && !fact.key.includes(':')) fact.key = 'lesson:' + fact.key
       let status = ''
       const previous = entries.find(item => item.key === fact?.key)
-      if (mayWrite && fact && (durable || !previous) && !fact.key.startsWith('global:') && task.includes(fact.quote)
+      if (mayWrite && fact && (!review || (!previous && fact.quote === task)) && (durable || !previous) && !fact.key.startsWith('global:') && task.includes(fact.quote)
         && !sensitive(JSON.stringify(fact))
         && Buffer.byteLength(JSON.stringify(fact)) <= config.maxContextBytes) {
         pending.set(session, { cwd, message, manual: false, route: modelSelection, fact, previous })

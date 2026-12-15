@@ -9,7 +9,8 @@ case "$study" in
   v10) active=${MINDMEM_V10_LIVE:-}; workers=4; export MINDMEM_WORKFLOW_STATEMENTS=yes;;
   v11) active=${MINDMEM_V11_LIVE:-}; workers=4; export MINDMEM_WORKFLOW_STATEMENTS=yes;;
   v12) active=${MINDMEM_V12_LIVE:-}; workers=3; export MINDMEM_WORKFLOW_STATEMENTS=yes;;
-  *) echo 'Expected v9, v10, v11 or v12' >&2; exit 1;;
+  v13) active=${MINDMEM_V13_LIVE:-}; workers=3; export MINDMEM_WORKFLOW_STATEMENTS=yes;;
+  *) echo 'Expected v9 through v13' >&2; exit 1;;
 esac
 : "${RUN:?Set RUN to a new directory outside the checkout}"
 : "${HOT:?Set HOT to the pinned validation parquet file}"
@@ -40,14 +41,18 @@ node --input-type=module -e '
   writeFileSync(join(dir, "seed-auto"), summary.extractionSeed + "\n")
 ' -- "$study" "$RUN"
 python3 research/v9/prepare.py "$HOT" "$RUN/hot.jsonl"
-node research/v9/rank.ts "$RUN" "$PORT" "$study"
-node research/v9/read.ts "$RUN" "$workers" "$study"
-node research/v9/generate.ts "$RUN" "$(cat "$RUN/seed-auto")" "$study"
-for part in 0 1 2 3 4; do
-  export MINDMEM_RUN_DIR="$RUN/auto-$part"
-  node_modules/.bin/vitest run --config research/vitest.automatic.ts --no-cache
-  node research/mem0/automatic.ts "$PORT"
-done
+if test "$study" = v13; then
+  bash research/v13/evaluate.sh "$RUN" "$PORT" "$workers"
+else
+  node research/v9/rank.ts "$RUN" "$PORT" "$study"
+  node research/v9/read.ts "$RUN" "$workers" "$study"
+  node research/v9/generate.ts "$RUN" "$(cat "$RUN/seed-auto")" "$study"
+  for part in 0 1 2 3 4; do
+    export MINDMEM_RUN_DIR="$RUN/auto-$part"
+    node_modules/.bin/vitest run --config research/vitest.automatic.ts --no-cache
+    node research/mem0/automatic.ts "$PORT"
+  done
+fi
 unset MAGPIE_GATEWAY_KEY MINDMEM_HOLDOUT_LIVE MINDMEM_SYNTHETIC_LIVE MINDMEM_AUTO_LIVE
 if test "$study" = v9; then
   MINDMEM_RUN_DIR="$RUN" node_modules/.bin/vitest run --config research/vitest.year.ts --no-cache

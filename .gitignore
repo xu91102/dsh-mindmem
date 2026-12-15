@@ -36,3 +36,5 @@ research/v*/ranks/
 research/v*/responses/
 research/v*/batch-*.json
 research/v*/ordering/
+research/v*/coding/prepared.json
+research/v*/coding/[0-9]*.json

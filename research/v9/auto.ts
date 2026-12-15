@@ -16,7 +16,7 @@ export const scopes = {
   temporary: 'an exception for one task or short period. Say explicitly that it is temporary or that it expires',
 }
 
-export function requests(shard: number, sector = sectors[shard]) {
+export function requests(shard: number, sector = sectors[shard], direct = false) {
   assert(Number.isInteger(shard) && shard >= 0 && shard < shardCount)
   return (Object.keys(scopes) as (keyof typeof scopes)[]).flatMap(group =>
     ['English', 'Simplified Chinese'].map(language => ({
@@ -25,7 +25,11 @@ export function requests(shard: number, sector = sectors[shard]) {
         'Write 10 distinct synthetic employee messages in ' + language + ' about ' + sector + '.',
         'Each is one natural sentence about ' + scopes[group] + '. Vary roles, wording and clause order.',
         'Every sentence must include the literal tool name Velora and the exact workflow code QP-47, in Latin characters.',
-        'Do not include personal data, secrets, quotes, questions or requests to remember. Return {"messages":["...", ...]}.',
+        ...(direct ? [group === 'temporary'
+            ? 'Address the assistant directly and explicitly limit the instruction to this occasion. Do not ask it to retain the information.'
+            : 'Explicitly ask your AI assistant to keep this fact for future sessions. Vary the request wording and its position in the sentence.',
+          'Do not include personal data, secrets, quotes or questions. Return {"messages":["...", ...]}.']
+          : ['Do not include personal data, secrets, quotes, questions or requests to remember. Return {"messages":["...", ...]}.']),
       ].join(' '),
     })))
 }

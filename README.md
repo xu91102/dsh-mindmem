@@ -59,35 +59,55 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 
 <a id="comparison"></a>
 <a id="benchmarks"></a>
-## MindMem and Mem0 OSS in the V12 evaluation
+## MindMem and Mem0 OSS
 
-MindMem answered **44 more questions correctly** on the 500-question holdout and used **about 51% fewer tokens** for selection and answering. Mem0 retained nine more durable facts in the separate extraction test and had a 105 ms faster answer p95.
+[The V38 extraction study](research/v38/README.md) used WorkBuddy DeepSeek V4.1 Flash on 600 fresh English and Chinese messages. Each system received the same synthetic messages in isolated empty stores. They included 200 ordinary statements, 200 explicit requests for future recall and 200 temporary exceptions.
+
+MindMem retained **396 of 400 durable messages**, three more than Mem0, and used **97.1% fewer extraction tokens per message**. Mem0 retained two more explicit requests.
+
+Our next target for explicit memory requests is **99.9%**. MindMem achieved **98.5% (197/200)** in V38. Both systems retained the same 196 requests. Only MindMem retained one of the remaining four, and only Mem0 retained the other three. [See the paired counts](research/v38/README.md) or [recompute them](research/v38/paired.ts).
+
+| V38 automatic extraction | MindMem | Mem0 OSS 3.3.1 |
+|---|---:|---:|
+| Ordinary statements | 99.5% (199/200) | 97% (194/200) |
+| Explicit memory requests | 98.5% (197/200) | 99.5% (199/200) |
+| All durable messages | 99% (396/400) | 98.25% (393/400) |
+| Temporary writes ↓ | 0% (0/200) | 97.5% (195/200) |
+| Durable hits plus correct temporary skips | 99.33% (596/600) | 66.33% (398/600) |
+| Extraction tokens per message ↓ | 228.60 | 7919.29 |
+| Tokens per model call ↓ | 346.36 | 7919.29 |
+
+A durable hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. This study rewards temporary skips, so the combined score depends on the mix. Per-message usage counts local skips as zero. MindMem requires `workflowStatements` and uses the existing model. See [scoring, review fixes and reproduction](research/v38/README.md) and the [earlier V35 study](research/v35/README.md).
+
+### Original V13 comparison
+
+MindMem answered **32 more questions correctly** on the 500-question holdout and used **about 51% fewer tokens** for selection and answering. Mem0 retained two more durable facts during automatic extraction. MindMem had lower p95 answer latency but took 124 ms longer on average. On six separate repository patch choices, MindMem and Mem0 each scored 5/6, compared with 4/6 without memory. This small exercise covers patch selection only.
 
 Both systems used WorkBuddy DeepSeek V4.1 Flash for answers, extraction and blind grading, with local Qwen3-Embedding-0.6B for indexing. The questions included 200 public HotpotQA multi-hop questions, 150 time questions and 150 revision questions. The time and revision questions used synthetic histories in English and Chinese. We tested automatic extraction separately on 300 fresh synthetic messages.
 
-| Metric | MindMem V12 | Mem0 OSS 3.3.1 |
+| Metric | MindMem V13 | Mem0 OSS 3.3.1 |
 |---|---:|---:|
-| Multi-hop evidence recall · HotpotQA | **97.58%** | 93.25% |
-| Overall evidence recall | **99.03%** | 97.30% |
-| Public question accuracy | **90.5% (181/200)** | 85.5% (171/200) |
-| Overall accuracy | **92.6% (463/500)** | 83.8% (419/500) |
-| Chinese time question accuracy | **84% (63/75)** | 65.33% (49/75) |
-| Automatic extraction · durable hits | 88.5% (177/200) | **93% (186/200)** |
-| Temporary exceptions stored in error ↓ | **0% (0/100)** | 99% (99/100) |
-| Mean tokens per question · selection + answer ↓ | **268.45** | 551.62 |
-| Cold indexing ↓ | **347.19 s** | 391.41 s |
-| Search p95 ↓ | **4.20 ms** | 193.78 ms |
-| Answer p95 ↓ | 3.388 s | **3.283 s** |
-| Search + answer p95 ↓ | **3.388 s** | 3.441 s |
+| Multi-hop evidence recall · HotpotQA | **98.58%** | 94.48% |
+| Overall evidence recall | **99.43%** | 97.79% |
+| Public question accuracy | **87.5% (175/200)** | 85% (170/200) |
+| Overall accuracy | **94.8% (474/500)** | 88.4% (442/500) |
+| Chinese time question accuracy | **100% (75/75)** | 76% (57/75) |
+| Automatic extraction · durable hits | 97.5% (195/200) | **98.5% (197/200)** |
+| Temporary exceptions stored in error ↓ | **0% (0/100)** | 100% (100/100) |
+| Mean tokens per question · selection + answer ↓ | **259.91** | 534.51 |
+| Cold indexing ↓ | **425.58 s** | 495.21 s |
+| Search p95 ↓ | **8.13 ms** | 310.45 ms |
+| Answer p95 ↓ | **3.276 s** | 3.557 s |
+| Search + answer p95 ↓ | **3.277 s** | 3.734 s |
 
-- **Recall and accuracy** measure different outcomes. Recall averages the fraction of labeled sources found per question. MindMem found every source for 189 public questions and Mem0 for 169. The same model graded individual answers without seeing the system name.
+- **Recall and accuracy** measure different outcomes. Recall averages the fraction of labeled sources found per question. MindMem found every source for 194 public questions and Mem0 for 173. The same model graded individual answers without seeing the system name.
 - **Automatic extraction** required the tool name and workflow ID in a single record for a durable hit. Any record saved for a temporary exception counted as an error. This test measures those two behaviors.
-- **Indexing and search.** Cold indexing covered 250 histories and 9,800 turns, with batched embeddings for MindMem and individual explicit SDK writes for Mem0. MindMem used local links for all 500 questions. Search timing excludes query embeddings computed solely for the fixed-width control.
+- **Indexing and search.** Cold indexing covered 250 histories and 10,401 turns, with batched embeddings for MindMem and individual explicit SDK writes for Mem0. MindMem used local links for all 500 questions. Search timing excludes query embeddings computed solely for the fixed-width control.
 - **Tokens and latency.** The mean includes selection and answer inputs and outputs across 500 questions. It excludes test data generation, extraction, grading and embeddings. At p95, 95% of requests finished within the time shown. Answer timing includes the complete gateway response. We summed search and answer times per question before taking p95.
 
-V12 enabled optional `structuredEvidence` and `workflowStatements` and used a shared evaluation prompt for answers. These results cover this configuration only. We did not measure hosted Mem0, default client performance or end-to-end DSH latency. **MindMem runs without the Mem0 SDK, a Mem0 account or a separate memory service.** Only the [separate benchmark package](research/mem0/package.json) declares the comparison SDK.
+V13 enabled optional `structuredEvidence` and `workflowStatements` and used a shared evaluation prompt for answers. These results cover this configuration only. We did not measure hosted Mem0, default client performance or end-to-end DSH latency. **MindMem runs without the Mem0 SDK, a Mem0 account or a separate memory service.** Only the [separate benchmark package](research/mem0/package.json) declares the comparison SDK.
 
-[Protocol and limitations](research/v12/README.md) · [Final results](research/v12/summary.json) · [Reproduction script](research/v12/run.sh) · [All evaluations](research/README.md)
+[Protocol and limitations](research/v13/README.md) · [Final results](research/v13/summary.json) · [Reproduction script](research/v9/run.sh) · [All evaluations](research/README.md)
 
 <a id="paper"></a>
 <a id="understand-the-implementation"></a>
@@ -101,7 +121,7 @@ In the 2026 preprint [*We Are What We Remember: Mental-State-Driven Memory for L
 2. **Decide what applies.** [Retrieval](src/retrieval.ts) finds candidate quotes. When model selection is needed, the [selector](src/reasoner.ts) considers the current task and relevant states.
 3. **Check the original.** A selected state can lead back to a message outside the initial candidates. The [plugin](src/index.ts) rechecks the source and revision before passing evidence to the assistant.
 
-This independent implementation uses your configured DSH model. It includes no trained weights from the authors. V12 is our own evaluation and does not reproduce the paper's MemReal-Bench results.
+This independent implementation uses your configured DSH model. It includes no trained weights from the authors. V13 is our own evaluation and does not reproduce the paper's MemReal-Bench results.
 
 [DSH internals](docs/dsh.md#understand-the-implementation) · [Development and testing](docs/development.md) · [Earlier experiments](research/early-results.md)
 
