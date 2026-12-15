@@ -320,3 +320,9 @@ it('detects 100% of edited or deleted workspace files in staleFiles and formats 
   expect(summary.stalenessDetectionRate).toBe(1)
   expect(formatFidelityMarkdown([{ name: 'MindMem', summary }])).toContain('100.0%')
 }, 15000)
+
+it('distinguishes an unmeasured stale-file capability from zero detections', () => {
+  const summary = summarizeFidelity({ paramResults: [], overrideResults: [], lessonResults: [], stalenessResults: [] })
+  expect(summary.stalenessDetectionRate).toBeNull()
+  expect(formatFidelityMarkdown([{ name: 'no file adapter', summary }])).toContain('N/A')
+})

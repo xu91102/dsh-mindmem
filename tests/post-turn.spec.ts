@@ -135,6 +135,7 @@ it('AC-1: captures execution-backed lesson after error->fix->pass loop on empty 
           slot: 'project.pitfalls',
           cue: 'node:sqlite test flag',
           quote,
+          filePaths: ['test.mjs'],
           evidenceSeqs: [observedToolSeqs[1], observedToolSeqs[3]],
         },
       }))
@@ -154,11 +155,14 @@ it('AC-1: captures execution-backed lesson after error->fix->pass loop on empty 
     const listed = (await send('list-' + Math.random().toString(36).slice(2), 'memory list')).mindmem.join('')
     expect(listed).toContain(quote)
     expect(listed).toContain('"source":"execution"')
-    expect(listed).toContain(`"evidenceSeqs":[${observedToolSeqs[1]},${observedToolSeqs[3]}]`)
+    expect(listed).toContain(`"evidenceSeqs":[${observedToolSeqs.join(',')}]`)
   })
 
   const recalled = await send('ask-next', 'How do I run node:sqlite tests here?')
   expect(recalled.mindmem.join('')).toContain(quote)
+  expect(recalled.mindmem.join('')).toContain('"filesUnverified":true')
+  expect(recalled.mindmem.join('')).toContain('"failedCommand":"node test.mjs"')
+  expect(recalled.mindmem.join('')).toContain('"verifiedCommand":"node --experimental-sqlite test.mjs"')
   expect(recalled.mindmem.join('')).toContain('"source":"execution"')
 })
 
@@ -455,11 +459,18 @@ it('AC-5: tracks workspace fileRefs inside cwd, rejects escaping symlinks, and f
 
   const agent = await env.ctx.agentLoop.create(SessionId('show-interactive'), {}, { cwd: env.dir })
   const shown = await env.ctx.commands.execute(agent, '/memory show lesson:helper-strict', [], new AbortController().signal)
-  expect(shown?.result.text).toContain('[execution, stale: scripts/helper.mjs]')
+  expect(shown?.result.text).toContain('[execution, 文件版本未核验, stale: scripts/helper.mjs]')
 
   const recalled = (await env.send('q1', 'How should I run helper.mjs?')).mindmem.join('')
   expect(recalled).toContain('Re-verify records listing staleFiles')
   expect(recalled).toContain('"staleFiles":["scripts/helper.mjs"]')
+
+  expect(recalled).toContain('"recheckCommand":"node scripts/helper.mjs --strict"')
+  expect(recalled).not.toContain('"invalidatedCommand"')
+  await vi.waitFor(async () => {
+    const list = await env.send('updated-' + Math.random().toString(36).slice(2), 'memory list')
+    expect(list.mindmem.join('')).toContain('"successCount":1')
+  })
 
   // Deleting file still keeps staleFiles flagged
   unlinkSync(scriptPath)
@@ -517,7 +528,7 @@ it('AC-6: drops tampered execution lessons during verify, consolidates lessons w
       return
     }
     const toolCount = options.messages.filter(m => m.role === 'tool').length
-    if (toolCount === 0) { yield* toolCallResponse('e1', 'run_shell', { cmd: 'embed --port 48626' }); return }
+    if (toolCount === 0) { yield* toolCallResponse('e1', 'run_shell', { cmd: 'scripts/embed.sh --port 48626' }); return }
     const answer = round === 0 ? quote1 : quote2
     yield* textResponse('Confirmed: ' + answer + '.')
   })
@@ -650,4 +661,178 @@ it('redacts JSON-escaped secrets in tool payloads and suppresses multi-steered r
   await handle.agent.whenIdle()
   await new Promise(resolve => setTimeout(resolve, 40))
   expect(steerEnv.adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
+})
+
+it.each([false, true])('cancels a staged automatic write on later refusal with image = %s', async image => {
+  const quote = '本项目默认用 pnpm'
+  const env = await createEnv([
+    JSON.stringify({ decision: 'store', remember: { key: 'pkg', kind: 'project', cue: 'package manager', quote } }),
+    toolCallResponse('call', 'run_shell', { cmd: 'check' }), 'OK', 'OK',
+  ], { autoExtract: true })
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  registerShellTool(env.ctx, async () => { started.resolve(); await release.promise; return 'ok' })
+  const task = env.ctx.agents.create({
+    sessionId: SessionId('stage'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd: env.dir },
+  })
+  const { agent } = await task
+  agent.followup(createUserMessage({ content: [{ type: 'text', text: quote + '，请运行检查。' }], source: { kind: 'user' } }))
+  await started.promise
+  const ref: import('@deepseek-ai/dsh-llm').ImageBlock = {
+    type: 'image', attachment: { attachmentId: 'a'.repeat(64) as typeof ref.attachment.attachmentId,
+      mediaType: 'image/png', bytes: 128, width: 1, height: 1 },
+  }
+  agent.steer(createUserMessage({ content: [{ type: 'text', text: '请不要记住这件事' }, ...(image ? [ref] : [])],
+    source: { kind: 'user' } }))
+  release.resolve()
+  await agent.whenIdle()
+  expect((await env.send('audit', 'memory list')).mindmem.join('')).toContain('No verified')
+})
+
+it.each(['[exit code: 1]', '[timed out after 200ms]', '[killed by signal: SIGTERM]', '[stopped: cancelled]'])(
+  'does not convert a rendered failure into a pass even after a long log %s', async marker => {
+    const env = await createEnv([toolCallResponse('c', 'run_shell', { cmd: 'test' }), 'Done.', '{"decision":"skip"}'])
+    registerShellTool(env.ctx, () => 'x'.repeat(800) + '\n' + marker)
+    await env.send('fail', 'Run tests')
+    await env.ctx.fiber.dispose()
+    expect(env.adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
+  })
+
+it('binds lessons to the file at execution and refuses implicit reflection writes', async () => {
+  for (const decision of [undefined, 'store']) {
+    const env = await createEnv([])
+    const file = join(env.dir, 'test.mjs')
+    writeFileSync(file, 'v1')
+    registerShellTool(env.ctx, () => 'ok')
+    const quote = 'node test.mjs --strict'
+    const reflected = Promise.withResolvers<void>()
+    vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+      if (o.purpose === 'mindmem') {
+        const frame = JSON.parse((o.messages[0]!.content[0] as {text: string}).text)
+        writeFileSync(file, 'v2')
+        yield* textResponse(JSON.stringify({ decision, lesson: { key: 'lesson:check', cue: 'check', quote,
+          filePaths: ['test.mjs'], evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+        reflected.resolve()
+      } else if (o.messages.some(m => m.role === 'tool') || JSON.stringify(o.messages).includes('memory list')) {
+        yield* textResponse(quote)
+      } else yield* toolCallResponse('test', 'run_shell', { cmd: quote })
+    })
+    const { agent } = await env.send('work', 'Run checks')
+    await reflected.promise
+    await memory.whenPublished(agent.session)
+    const result = (await env.send('audit', 'memory list')).mindmem.join('')
+    expect(result).toContain(decision ? '"staleFiles":["test.mjs"]' : 'No verified')
+  }
+})
+
+it('credits only recalled commands actually replayed and flags a failed reuse', async () => {
+  const env = await createEnv([])
+  const selecting = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  let cmd = 'check --strict'
+  let result = 'ok'
+  const quote = 'check --strict'
+  registerShellTool(env.ctx, () => result)
+  let learned = false
+  let conflicts = 0
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const frame = JSON.parse((o.messages[0]!.content[0] as {text: string}).text)
+      if (frame.toolSteps) {
+        yield* textResponse(JSON.stringify(learned ? { decision: 'skip' } : { decision: 'store',
+          lesson: { key: 'lesson:check', cue: 'check', quote, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+        learned = true
+      } else {
+        if (frame.task === 'Review previous checks' && conflicts++ === 0) {
+          return yield* textResponse(JSON.stringify({ tau: 'No applicable memory', S: ['lesson:check'], V: [] }))
+        }
+        if (frame.task === 'Forget before reconsidering') {
+          if (conflicts++ === 4) {
+            const editor = await env.ctx.agentLoop.create(SessionId('editor'), {}, { cwd: env.dir })
+            await env.ctx.commands.execute(editor, '/memory forget lesson:check', [], new AbortController().signal)
+          }
+          return yield* textResponse(JSON.stringify({ tau: 'No applicable memory', S: ['lesson:check'], V: [] }))
+        }
+        if (frame.task === 'Contradict twice') {
+          conflicts++
+          return yield* textResponse(JSON.stringify({ tau: 'No applicable memory', S: ['lesson:check'], V: [] }))
+        }
+        if (frame.task === 'Wait for concurrent checks') {
+          selecting.resolve()
+          await resume.promise
+        }
+        yield* textResponse(JSON.stringify({ tau: 'verify', S: ['lesson:check'], V: [] }))
+      }
+    } else if (o.messages.some(m => m.role === 'tool') || JSON.stringify(o.messages).includes('memory list')) {
+      yield* textResponse(quote)
+    } else yield* toolCallResponse('test', 'run_shell', { cmd })
+  })
+  let n = 0
+  const listed = async () => (await env.send('audit-' + n++, 'memory list')).mindmem.join('')
+  await env.send('learn', 'Run checks')
+  await vi.waitFor(async () => expect(await listed()).toContain(quote))
+  cmd = 'other'
+  const recovered = await env.send('recover', 'Review previous checks')
+  expect(recovered.mindmem.join('')).toContain(quote)
+  expect(conflicts).toBe(2)
+  const rejected = await env.send('reject', 'Contradict twice')
+  expect(rejected.mindmem).toEqual([])
+  expect(conflicts).toBe(4)
+  await env.send('unrelated', 'Run checks')
+  expect(await listed()).not.toContain('successCount')
+  cmd = quote
+  await env.send('pass', 'Run checks')
+  await vi.waitFor(async () => expect(await listed()).toContain('"successCount":1'))
+  const waiting = env.send('waiting', 'Wait for concurrent checks')
+  await selecting.promise
+  result = 'failure\n[exit code: 1]'
+  await env.send('fail', 'Run checks')
+  await vi.waitFor(async () => expect(await listed()).toContain('"failureCount":1'))
+  expect(await listed()).toContain('"needsReview":true')
+  cmd = 'different'
+  resume.resolve()
+  const concurrent = (await waiting).mindmem.join('')
+  expect(concurrent).toContain('"invalidatedCommand":"check --strict"')
+  expect(concurrent).not.toContain('Tentative context')
+  cmd = quote
+  result = 'ok'
+  const retry = await env.send('retry', 'Run checks')
+  expect(retry.mindmem.join('')).toContain('"invalidatedCommand":"check --strict"')
+  await memory.whenPublished(retry.agent.session)
+  expect(await listed()).toContain('"needsReview":false')
+  const forgotten = await env.send('forget', 'Forget before reconsidering')
+  expect(forgotten.mindmem).toEqual([])
+  expect(await listed()).not.toContain(quote)
+  expect(conflicts).toBe(5)
+})
+
+it('does not mark a build command as failed when only its separate prerequisite was retried', async () => {
+  const env = await createEnv([])
+  const quote = 'node check.mjs then node build.mjs'
+  let learning = true
+  registerShellTool(env.ctx, () => learning ? 'ok' : '[exit code: 1]')
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const frame = JSON.parse((o.messages[0]!.content[0] as { text: string }).text)
+      if (!frame.toolSteps) return yield* textResponse(JSON.stringify({ tau: 'verify', S: ['lesson:build'], V: [] }))
+      return yield* textResponse(JSON.stringify({ decision: 'store', lesson: {
+        key: 'lesson:build', quote, cue: 'build', evidenceSeqs: [frame.toolSteps[1].seq, frame.toolSteps[3].seq],
+      } }))
+    }
+    const count = o.messages.filter(message => message.role === 'tool').length
+    if (!count && !JSON.stringify(o.messages).includes('memory list')) {
+      return yield* toolCallResponse('c1', 'run_shell', { cmd: 'node check.mjs' })
+    }
+    if (learning && count === 1) return yield* toolCallResponse('c2', 'run_shell', { cmd: 'node build.mjs' })
+    yield* textResponse(quote)
+  })
+  await memory.whenPublished((await env.send('learn', 'Verify build')).agent.session)
+  learning = false
+  const retry = await env.send('check', 'Recheck the build prerequisites')
+  expect(retry.mindmem.join('')).toContain(quote)
+  await memory.whenPublished(retry.agent.session)
+  const audit = (await env.send('audit', 'memory list')).mindmem.join('')
+  expect(audit).toContain(quote)
+  expect(audit).not.toContain('"invalidatedCommand"')
+  expect(audit).not.toContain('"failureCount"')
 })

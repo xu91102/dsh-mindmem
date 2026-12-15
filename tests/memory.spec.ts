@@ -1800,3 +1800,26 @@ it('reads historical v1 and v2 stored entries seamlessly under the v3 schema', a
       ? e.data.content.flatMap(b => b.type === 'text' ? [b.text] : []) : []).join('')
   expect(recalled).toContain('always run typecheck')
 })
+
+it('requires an exact correction key even when a sanitized alias exists', async () => {
+  const update = JSON.stringify({ decision: 'update', tau: 'test', S: [], V: [],
+    remember: { key: 'pkg/manager', kind: 'decision', cue: 'new', quote: '默认用新规则' } })
+  const { send } = await setup([proposal.replace('entry', 'pkg-manager'), 'ok', update, 'ok', 'ok'])
+  await send('initial', fact)
+  await send('update', '默认用新规则')
+  const list = (await send('list', 'memory list')).join('')
+  expect(list).toContain(fact)
+  expect(list).not.toContain('默认用新规则')
+})
+
+it('does not redirect a bare correction key into the lesson namespace', async () => {
+  const original = proposal.replace('entry', 'lesson:ci').replace('decision', 'lesson')
+  const update = JSON.stringify({ decision: 'update', tau: 'test', S: [], V: [],
+    remember: { key: 'ci', kind: 'pitfall', cue: 'new', quote: '默认用新规则' } })
+  const { send } = await setup([original, 'ok', update, 'ok', 'ok'])
+  await send('initial', fact)
+  await send('update', '默认用新规则')
+  const list = (await send('list', 'memory list')).join('')
+  expect(list).toContain(fact)
+  expect(list).not.toContain('默认用新规则')
+})

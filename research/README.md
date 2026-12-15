@@ -1,6 +1,6 @@
 # V38 · MindMem 与 Mem0 OSS 3.3.1
 
-[PR #9 三组对照 / Current three-arm comparison](v38/pr9.md) · 以下为历史 V38 数据 / Historical V38 results below.
+[PR #10 任务复用 / Task reuse](fidelity/README.md) · [PR #9 三组对照 / Three-arm comparison](v38/pr9.md) · 以下为历史 V38 数据 / Historical V38 results below.
 
 [盲测报告 / Study](v38/README.md) · [实测汇总 / Results](v38/summary.json) · [复现步骤 / Reproduction](v38/README.md#reproduction)
 
@@ -14,6 +14,6 @@ Both systems processed the same 600 synthetic messages with WorkBuddy DeepSeek V
 | 从本地记录复算 / Rescore a completed run | [score-intent.ts](v38/score-intent.ts) |
 | 核对逐题命中和输入指纹 / Verify paired results and the input fingerprint | [paired.ts](v38/paired.ts) |
 
-当前目录只维护 V38。原始消息、模型输出和用量账本保存在仓库外。在线复跑会消耗模型额度。
+原始消息、模型输出和用量账本保存在仓库外。在线复跑会消耗模型额度。
 
-This directory contains only V38. Keep messages, model replies and usage ledgers outside the repository. Live runs consume model quota.
+Keep messages, model replies and usage ledgers outside the repository. Live runs consume model quota.

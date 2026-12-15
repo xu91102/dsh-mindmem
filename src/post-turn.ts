@@ -23,11 +23,15 @@ export interface ObservedToolEvent {
   time: number
   type: 'tool/call' | 'tool/result'
   callId: string
+  step: number
   name?: string
   isError: boolean
   summary: string
   digest: string
   sensitive: boolean
+  callSeq?: number
+  files?: Promise<FileRef[]>
+  incomplete?: boolean
 }
 
 export interface TurnTrace {
@@ -37,6 +41,7 @@ export interface TurnTrace {
   userPrompt: string
   suppressed: boolean
   tools: ObservedToolEvent[]
+  recalled?: Map<string, { entry: import('./reasoner.ts').Evidence; after: number }>
   assistant?: { seq: number; time: number; text: string; interrupted?: boolean }
 }
 
@@ -51,6 +56,7 @@ export interface PostTurnCandidate {
     sourceKind: 'execution'
     evidence: EvidenceAnchor[]
     fileRefs?: FileRef[]
+    filesUnverified?: true
   }
   start: number
   length: number
@@ -166,16 +172,40 @@ function boundedSummary(raw: string): string {
   return clean.length <= MAX_TOOL_SUMMARY_CHARS ? clean : clean.slice(0, MAX_TOOL_SUMMARY_CHARS - 3) + '...'
 }
 
+/** Interpret DSH's complete terminal status before truncating model-visible output. */
+export function toolOutcome(event: SessionEvent<'tool/result'>): 'failed' | 'incomplete' | 'passed' {
+  if (event.data.message.isError || event.data.error) return 'failed'
+  const output = rawContentBlocksText(event.data.message.content)
+  if (/^started background job |\[still running after [^\n]+moved to background job /mu.test(output)) return 'incomplete'
+  if (/^\[(?:exit code: (?!0\])|timed out after |killed by signal: |stopped: |sandbox denial)/mu.test(output)) return 'failed'
+  return 'passed'
+}
+
+/** Only tool arguments can introduce file dependencies. Do not read model-invented paths. */
+function snapshotArguments(cwd: string, args: string): Promise<FileRef[]> {
+  const paths = args.split(/[\s"'=,;{}[\]()]+/u).filter(part =>
+    part.length <= 512 && (part.includes('/') || part.includes('.') || part === 'Makefile')
+    && !part.includes('..') && !isAbsolute(part) && !sensitive(part) && !privateInput(part))
+  // A script may resolve input filenames relative to its own directory.
+  const script = paths.find(path => path.includes('/'))
+  if (script) {
+    const dir = script.slice(0, script.lastIndexOf('/') + 1)
+    for (const name of paths.filter(path => !path.includes('/'))) paths.push(dir + name)
+  }
+  return resolveSafeFileRefs(cwd, paths.slice(0, MAX_FILE_REFS))
+}
+
 /** Record an execution event for the tracked turn while redacting sensitive payloads. */
 export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/call'> | SessionEvent<'tool/result'>): void {
   if (trace.suppressed || event.data.turn !== trace.turn) return
   const payload = canonicalToolEventPayload(event)
   const isSensitive = isSensitiveToolEvent(event)
   const callId = event.type === 'tool/call' ? event.data.callId : event.data.message.toolCallId
-  const name = event.type === 'tool/call'
-    ? event.data.name
-    : trace.tools.findLast(item => item.type === 'tool/call' && item.callId === callId)?.name
-  const isError = event.type === 'tool/result' ? Boolean(event.data.message.isError) : false
+  const call = event.type === 'tool/result'
+    ? trace.tools.findLast(item => item.type === 'tool/call' && item.callId === callId && item.step === event.data.step) : undefined
+  const name = event.type === 'tool/call' ? event.data.name : call?.name
+  const outcome = event.type === 'tool/result' ? toolOutcome(event) : undefined
+  const isError = outcome !== undefined && outcome !== 'passed'
   const rawPreview = event.type === 'tool/call'
     ? event.data.name + ' ' + event.data.arguments
     : rawContentBlocksText(event.data.message.content) + (event.data.error?.code ? ' [' + event.data.error.code + ']' : '')
@@ -183,12 +213,15 @@ export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/cal
     seq: event.seq,
     time: event.time,
     type: event.type,
-    callId,
+    callId, step: event.data.step,
     ...(name ? { name } : {}),
     isError,
     summary: isSensitive ? '[REDACTED]' : boundedSummary(rawPreview),
     digest: fingerprint(payload),
-    sensitive: isSensitive,
+    sensitive: isSensitive || Boolean(call?.sensitive),
+    ...(call ? { callSeq: call.seq } : {}),
+    ...(outcome === 'incomplete' ? { incomplete: true } : {}),
+    ...(event.type === 'tool/call' && !isSensitive ? { files: snapshotArguments(trace.cwd, event.data.arguments) } : {}),
   })
 }
 
@@ -209,8 +242,7 @@ export function shouldReflectTurn(trace: TurnTrace, reasonKind: TurnEndReason['k
   const assistant = trace.assistant
   if (!assistant || assistant.interrupted || !assistant.text.trim()) return false
   if (sensitive(assistant.text) || privateInput(assistant.text) || declinesMemory(assistant.text)) return false
-  return trace.tools.some(item => item.type === 'tool/call')
-    && trace.tools.some(item => item.type === 'tool/result' && !item.isError && !item.sensitive)
+  return trace.tools.some(item => item.callSeq !== undefined && !item.isError && !item.sensitive)
 }
 
 const postTurnSystem = [
@@ -220,11 +252,13 @@ const postTurnSystem = [
   'To store a new lesson or update an existing lesson, return {"decision":"store"|"update","lesson":{"key":"lesson:topic-slug","slot":"project.pitfalls","cue":"concise cue in user language","quote":"exact verbatim substring from assistantText","evidenceSeqs":[seq1,seq2],"filePaths":["optional/relative/file"]}}.',
   'lesson.key MUST start with "lesson:" and use only letters, digits, dots, underscores, or hyphens. Never propose global: or bare keys.',
   'lesson.quote MUST be an exact verbatim substring of assistantText describing the durable lesson. evidenceSeqs MUST list 1 to 4 seq numbers from toolSteps including at least one non-error tool/result.',
-  '在非错即停的普通一次性操作返回 skip；只有经过“工具报错→修正通过”或明确工具验证的长期复用经验才写入 lesson:。',
+  'When a failure was corrected, cite both result IDs (failed then passed). Calls are paired automatically. Cite at most two results. Preserve the exact working command, component and constraints in the quote.',
+  'When a prior lesson already captures the same method, skip it. An update requires a verified change to the same component and workflow.',
+  '只有工具结果支持的、能用于后续任务的经验才保存。保留命令原文、使用条件和组件名。',
 ].join('\n')
 
 const reflectionResponse = z.object({
-  decision: z.enum(['store', 'update', 'skip']).optional(),
+  decision: z.enum(['store', 'update', 'skip']),
   lesson: z.object({
     key: z.string().trim().optional(),
     slot: z.string().optional(),
@@ -239,8 +273,8 @@ function buildBoundedInput(
   trace: TurnTrace, existingLessons: Pick<MindMemEntry, 'key' | 'cue'>[], maxBytes: number,
 ): string | undefined {
   const activeTools = trace.tools.filter(item => !item.sensitive)
-  const formatSteps = (steps: ObservedToolEvent[]) => steps.map(({ seq, type, name, isError, summary }) => ({
-    seq, type, ...(name ? { name } : {}), isError, summary,
+  const formatSteps = (steps: ObservedToolEvent[]) => steps.map(({ seq, type, name, isError, summary, callSeq }) => ({
+    seq, type, callSeq, ...(name ? { name } : {}), isError, summary,
   }))
   const lessons = existingLessons.slice(0, 12).map(({ key, cue }) => ({ key, cue }))
   const makeFrame = (task: string, steps: ObservedToolEvent[], assistantText: string) =>
@@ -281,11 +315,12 @@ export async function reflectTurn(
   if (budget <= 0) return
   const input = buildBoundedInput(trace, existingLessons, budget)
   if (!input) return
+  await Promise.all(trace.tools.map(call => call.files))
   const raw = await request(ctx, session, trace.route, postTurnSystem, input, config, signal)
   if (raw === undefined) return
   const parsed = reflectionResponse.safeParse(raw)
   if (!parsed.success || parsed.data.decision === 'skip' || !parsed.data.lesson) return
-  const decision: 'store' | 'update' = parsed.data.decision ?? 'store'
+  const decision = parsed.data.decision
   const { lesson } = parsed.data
   if (!lesson.key || !lesson.key.startsWith('lesson:') || !keySchema.safeParse(lesson.key).success) return
   if (sensitive(lesson.key) || privateInput(lesson.key)) return
@@ -295,20 +330,37 @@ export async function reflectTurn(
   const start = trace.assistant.text.indexOf(quote)
   if (start < 0) return
 
+  // Bind each cited outcome to its own call, even when the model cites the result alone.
+  const cited = new Set(lesson.evidenceSeqs)
+  const pairs = new Map<number, ObservedToolEvent>()
+  const files = new Map<string, FileRef>()
   const evidence: EvidenceAnchor[] = []
   let hasPassingResult = false
-  for (const seq of new Set(lesson.evidenceSeqs ?? [])) {
-    if (evidence.length >= MAX_EVIDENCE_ANCHORS) break
+  for (const seq of cited) {
     const observed = trace.tools.find(item => item.seq === seq)
     if (!observed || observed.sensitive) return
-    if (observed.type === 'tool/result' && !observed.isError) hasPassingResult = true
-    evidence.push({ seq: observed.seq, time: observed.time, type: observed.type, digest: observed.digest })
+    if (observed.type === 'tool/call') continue
+    const call = trace.tools.find(item => item.seq === observed.callSeq)
+    if (!call || call.sensitive || observed.incomplete) return
+    pairs.set(call.seq, call)
+    pairs.set(seq, observed)
+    if (!observed.isError) {
+      hasPassingResult = true
+      for (const ref of await call.files ?? []) files.set(ref.path, ref)
+    }
+  }
+  if (pairs.size > MAX_EVIDENCE_ANCHORS || [...cited].some(seq => !pairs.has(seq))) return
+  for (const { seq, time, type, digest } of pairs.values()) {
+    evidence.push({ seq, time, type, digest })
   }
   if (!evidence.length || !hasPassingResult) return
 
   const slotResult = dimension.safeParse(lesson.slot)
   const slot: DevDimension = slotResult.success ? slotResult.data : 'project.pitfalls'
-  const fileRefs = lesson.filePaths?.length ? await resolveSafeFileRefs(trace.cwd, lesson.filePaths) : []
+  const fileRefs = [...files.values()]
+  if (fileRefs.length > MAX_FILE_REFS) return
+  const filesUnverified = lesson.filePaths?.some(path =>
+    !files.has(path.replace(/^\.\//u, '')))
 
   return {
     decision,
@@ -321,6 +373,7 @@ export async function reflectTurn(
       sourceKind: 'execution',
       evidence,
       ...(fileRefs.length ? { fileRefs } : {}),
+      ...(filesUnverified ? { filesUnverified: true } : {}),
     },
     start,
     length: quote.length,

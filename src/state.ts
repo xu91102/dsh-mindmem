@@ -52,8 +52,14 @@ const entry = factSchema.omit({ quote: true }).extend({
   pinned: z.boolean().optional(),
   manual: z.boolean().optional(),
   sourceKind: sourceKindSchema.optional(),
+  feedback: z.strictObject({
+    successCount: z.int().nonnegative(), failureCount: z.int().nonnegative(),
+    lastAttemptAt: z.int().nonnegative(), lastVerifiedAt: z.int().nonnegative().optional(),
+    needsReview: z.boolean(),
+  }).optional(),
   evidence: z.array(evidenceAnchor).min(1).max(4).optional(),
   fileRefs: z.array(fileRef).max(6).optional(),
+  filesUnverified: z.literal(true).optional(),
   vector: z.array(z.number().min(-1).max(1)).length(512).optional(),
   digest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
   start: z.int().nonnegative(), length: z.int().positive(),
@@ -194,6 +200,28 @@ export class Projects {
       return true
     })
     this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })
+    return pending
+  }
+
+  /** Serialize a single reuse outcome against the exact version shown to the agent. */
+  feedback(cwd: string, seen: MindMemEntry, passed: boolean, time: number): Promise<void> {
+    const pending = this.tail.then(async () => {
+      const table = this.domain.table('projects')
+      const id = bucket(cwd, seen.key)
+      const entries = table.get(id) ?? []
+      const current = entries.find(row => revision(row) === revision(seen))
+      if (!current || current.sourceKind !== 'execution' || current.manual !== false) return
+      const old = current.feedback
+      const feedback = {
+        successCount: (old?.successCount ?? 0) + Number(passed),
+        failureCount: (old?.failureCount ?? 0) + Number(!passed),
+        lastAttemptAt: Math.max(time, old?.lastAttemptAt ?? 0),
+        lastVerifiedAt: passed ? Math.max(time, old?.lastVerifiedAt ?? 0) : old?.lastVerifiedAt,
+        needsReview: old && old.lastAttemptAt > time ? old.needsReview : !passed,
+      }
+      await table.put(id, entries.map(row => row === current ? { ...row, feedback } : row))
+    })
+    this.tail = pending.catch(() => { /* Caller logs failed feedback. */ })
     return pending
   }
 

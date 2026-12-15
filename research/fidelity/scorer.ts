@@ -41,7 +41,7 @@ export interface FidelitySummary {
   overrideRecoveryRate: number
   taskLessonCaptureRate: number
   failedTurnFalseStoreRate: number
-  stalenessDetectionRate: number
+  stalenessDetectionRate: number | null
   paramCases: FidelityOutcome[]
   overrideCases: FidelityOutcome[]
   positiveLessonCases: FidelityOutcome[]
@@ -117,7 +117,7 @@ export function summarizeFidelity(input: {
     overrideRecoveryRate: rate(overrideCases.filter(item => item.passed).length, overrideCases.length),
     taskLessonCaptureRate: rate(positiveLessonCases.filter(item => item.passed).length, positiveLessonCases.length),
     failedTurnFalseStoreRate: rate(falseStores, negativeLessonCases.length),
-    stalenessDetectionRate: rate(stalenessCases.filter(item => item.passed).length, stalenessCases.length),
+    stalenessDetectionRate: stalenessCases.length ? rate(stalenessCases.filter(item => item.passed).length, stalenessCases.length) : null,
     paramCases,
     overrideCases,
     positiveLessonCases,
@@ -133,6 +133,6 @@ export function formatFidelityMarkdown(arms: readonly { name: string; summary: F
   const header = '| System | Param Fidelity | Override Recovery | Task Lesson Capture | Failed-Turn False Store ↓ | Staleness Detection | Total Tokens | Cached Input |'
   const rule = '|---|---:|---:|---:|---:|---:|---:|---:|'
   const rows = arms.map(({ name, summary }) =>
-    `| ${name} | ${pct(summary.paramFidelityRate)} | ${pct(summary.overrideRecoveryRate)} | ${pct(summary.taskLessonCaptureRate)} | ${pct(summary.failedTurnFalseStoreRate)} | ${pct(summary.stalenessDetectionRate)} | ${summary.totalTokens ?? '-'} | ${summary.cachedTokens ?? '-'} |`)
+    `| ${name} | ${pct(summary.paramFidelityRate)} | ${pct(summary.overrideRecoveryRate)} | ${pct(summary.taskLessonCaptureRate)} | ${pct(summary.failedTurnFalseStoreRate)} | ${summary.stalenessDetectionRate === null ? 'N/A' : pct(summary.stalenessDetectionRate)} | ${summary.totalTokens ?? '-'} | ${summary.cachedTokens ?? '-'} |`)
   return [header, rule, ...rows].join('\n')
 }

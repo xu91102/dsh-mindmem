@@ -61,6 +61,8 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
 
+[PR #10 task evaluation](research/fidelity/README.md) ran real commands on generated projects. With two attempts per task, #10 with `postTurnLessons` passed 30/36, #9 passed 17/36, and Mem0 OSS with default and coding instructions passed 34/36 and 32/36 respectively in round C before review fixes. The tasks cover constrained command selection. On a separate project with 12 tasks repeated three times, #10 passed 33/36 and each Mem0 configuration passed 32/36. The one-task difference came from the first pass.
+
 [PR #9 evaluation](research/v38/pr9.md) used WorkBuddy DeepSeek V4.1 Flash on 600 synthetic English and Chinese messages. MindMem enabled `autoExtract`. Mem0 OSS 3.3.1 ran with defaults and with custom instructions to keep durable facts only.
 
 | Metric | MindMem recheck | Mem0 default | Mem0 durable only |
