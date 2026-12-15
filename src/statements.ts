@@ -703,6 +703,7 @@ export function retentionSubject(text: string, includeRequests = false) {
 
 /** Keep independent commands and time limits in force on either side of a note. */
 export function unsafeRetention(text: string) {
+  if (/(?:^|[，,。；;]) *(?:请)?假设(?:这|那|它|我们|未来|将来|以后)/u.test(text)) return true
   if (expiringPractice(text)) return true
   if (/(?<!不要|请勿|切勿|别)(?:忘记|忘掉|遗忘)(?:这|此|该|上述|刚才|之前|所有|它)/u.test(text.replaceAll(' ', ''))) return true
   if (/(?:仅|只)(?:限|在|限于)?(?:未来|接下来|今后|之后|后续)[一二三四五六七八九十百两半\d]+(?:分钟|小时|天|日|周|个?月|年)/u.test(text)) return true

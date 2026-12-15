@@ -1480,6 +1480,115 @@ function itemPolicy(fact: string, directed: boolean) {
   return !!policy && /^(?:engineering |packaging |parcel preparation |project |review |testing |delivery )?teams? to use [a-z]{2,} for (?:sign-off at the end of )?(?:every|each) (?:packing run|release|build|delivery|shipment|check|review)$/iu.test(main.slice(policy[0].length))
 }
 
+/** Keep sensitive descriptions out of both the workflow selector and auxiliary recall. */
+export function privateWorkflow(source: string) {
+  const text = source.replace(/\s+/gu, ' ')
+  return /家庭情况|宗教信仰|医疗记录|病历资料|家庭住址|护照号码|(?:员工|人员|客户|会员)(?:信息|资料|数据)(?:导出|转发|上传|发送)/u.test(text.replaceAll(' ', ''))
+    || /\b(?:passport numbers?|religious beliefs?|nationality|medical histor(?:ies|y)|home address(?:es)?|personal phone numbers?)\b/iu.test(text)
+    || /\bpermissions? (?:for|of) (?:an? )?(?:employee|user|member) [A-Z][a-z]+ [A-Z][a-z]+\b/u.test(text)
+    // A two-word name can also be a product. Preserve explicit requests
+    // unless the message identifies a person or contains private details.
+    || (/\bpermissions? (?:for|of) [A-Z][a-z]+ [A-Z][a-z]+ (?:in|on|using) [A-Z][\w-]*\b/u.test(text)
+      && !explicitDeclaration(text))
+    || /\bpermissions?\b[^.!?]*\b(?:sends?|forwards?|mails?) (?:copies|files|documents|records)\b/iu.test(text)
+}
+
+// Recheck the complete statement after resolving only a grammatical ambiguity.
+// The normalized text never leaves this classifier.
+function reviewMeaning(text: string) {
+  const request = text
+    .replace(/^for (future|subsequent|later) (chats|sessions|conversations), (?:please )?let (?:my |the |your )?(?:AI )?assistant know that /iu, 'for $1 $2, please remember that ')
+    .replace(/([,;] )I am asking ((?:my |the |your )?(?:AI )?assistant) to /iu, '$1I ask $2 to ')
+    .replace(/; as (?:my|the|your) (?:AI )?assistant, please (?=remember|keep|store|retain|preserve|save)/iu, '; please ')
+    .replace(/^(?:please )?direct ((?:your |my |the )?(?:AI )?assistant) to /iu, 'please ask $1 to ')
+    .replace(/(请 *(?:AI *)?助手 *(?:把|将) *这[项条])适用于整类工作的(规则记到)/u, '$1$2')
+    .replace(/([，,])并(请 *(?:AI *)?助手在(?:以后|后续|未来)会话中保留这项)工具与流程信息(?=[。. ]?$)/u, '$1$2信息')
+    .replace(/^(?:AI *)?助手请在(后续|未来|以后)会话中(?:保留|记住)以下规则[，,]/iu, '请助手在$1会话中记住这条规则，')
+    .replace(/; please, (?:AI )?assistant, (?=(?:carry|retain|remember|preserve|keep) )/iu, '; please ')
+    .replace(/; for (future|later|subsequent) (sessions|chats|conversations), (?:AI )?assistant, (?:please )?(retain|remember|preserve|keep) (?:this|that) (fact|practice|rule)(?=\.?$)/iu, '; please $3 this $4 for $1 $2')
+  const body = procedureBody(request)
+  if (!body || (request !== text && !body.directed)) return false
+  const { fact, directed } = body
+  if (/[?？!！;；:：\n\r]|[。.](?=\s*\S)/u.test(fact) || calendarLimit(fact)
+    || relativeDay.test(fact) || periodLabel.test(fact) || unsafeRetention(fact) || declinesMemory(fact)) return false
+  // Numbers cannot stand alone as references. A month with a year is a date
+  // even when the two parts are joined or written like a product code.
+  if (/(?<![\w-])\d|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[-_/]?\d*\b/iu.test(fact)) return false
+  const normalized = /\p{Script=Han}/u.test(fact) ? reviewChinese(fact, directed) : reviewEnglish(fact, directed)
+  if (!normalized || (!directed && (normalized === fact || normalized === fact.replaceAll(' ', '')))) return false
+  return !temporaryScope(normalized, true) && isolatedPractice(normalized, true) && teamStatement(normalized, true)
+}
+
+function reviewChinese(fact: string, directed: boolean) {
+  const text = fact.replaceAll(' ', '')
+  if (privateDetail.test(text) || directedRisk.test(text) || limitedPeriod.test(text) || /先前|此前|原来|以往|曾经|早期|之前|过去/u.test(text) || /^(?:如果|假设|例如|帮|请|你|我)/u.test(text)) return
+  const practice = text
+    .replace(/(处理|核对|登记|审核|汇总|记录|跟踪|复核|校验)临时(?=(?:变更|调整|代班|追加|补充|调度|用工|测试|采购|维护|发布)?(?:申请|请求|订单|工单|任务|记录|安排|材料|文件|通知|活动|报告))/u, '$1')
+    .replace(/(通过[A-Za-z][\w-]*)执行(?=(?:[A-Z][A-Z0-9-]*|校验|审核|复核|验证|测试|评审)流程)/u, '$1采用')
+    .replace(/(凡是(?:(?:版本|发布|生产|开发|审核|评审|交付|活动|测试|项目)计划|活动项目|例会|会议|评审|项目|活动)的)临时改期(?=都默认通过)/u, '$1变更')
+  if (unrelatedAction.test(practice)) return
+  if (directed && /^凡是[\p{Script=Han}]{1,8}的变更都默认通过[A-Za-z][\w-]*发起(?:并按[\w-]+留痕)?,(?:项目组|(?:项目|生产|活动|发布|开发|运维|测试|质量)?协调员)每次都会复核$/u.test(practice)) return practice
+  if (directed && /^在[A-Za-z][\w-]*中处理(?:每个|每项|任何)(?:(?:场景|文档|数据|发布|评审|审核|部署|测试|变更|导出|打印|项目|报告|审批|生产|代码|开发|合同){0,2}(?:任务|工单|申请|变更))时都默认走(?:[\w-]+|评审|审批|复核|审核)流程$/u.test(practice)) return practice.replace(/导出任务/u, '处理任务')
+  const actor = dutyActor.exec(practice)?.[0] ?? cycleRole.exec(practice)?.[0]
+    ?? /^\p{Script=Han}{1,6}(?:分析组|团队|经理)(?=把|审核)/u.exec(practice)?.[0]
+  if (!actor || (!dutyVocabulary(actor, true) && !/^(?:校对|预算|计划|资料|出版|财报分析|估值模型|社区运营|服务中心运营|社区中心运营)(?:团队|组)$/u.test(actor))) return
+  const step = practice.slice(actor.length)
+  if (/提交|发布(?:所有|全部|每|项目|文件|配置)|(?:,|再|后|并)发布(?!前|后|时)|发出|上报|输出|修改|转存|外发|推送|创建|移除/u.test(step)) return
+  const normalized = step
+    .replace(/(检查|核验|复核|记录)假设(?=参数|条件|清单|变更)/u, '$1前提')
+    .replace(/((?:核对|核验|核查|确认|检查|复核|验证|校验)\p{Script=Han}{1,16})是否(?=一致|相同|匹配|兼容|符合|完整|正确|有效|齐全|准确|合规)/u, '$1')
+    .replace(/(预算|估算|预测|规划|关键|分析|验收|资源|业务|成本|风险|设计|技术|开发|工作量|需求|评审|基础|项目|市场|进度)假设(?=[,、和与及]|$|条件|变更|参数|清单|记录)/u, '$1前提')
+  if (/是否|假设|临时|举例|示例|模拟|演示|样例|计划要|打算|打听|听说|可能|试图|能否|怎么|今天|明天|上周|下周|本次|其余|这项/u.test(normalized)) return
+  if (!/(?:核对|核验|检查|确认|处理|跟踪|验证|记录|登记|讨论|维护|汇总|复核|审批|整理|校验|录入)/u.test(step)) return
+  // Verify the whole predicate, including coordinated actions after the work object.
+  const items = normalized.replace(/(在|用|按|借助|通过|使用|依照|录入)[A-Za-z][\w-]*/gu, '$1')
+  const terms = items.split(/一致|相同|匹配|符合|完整|准确|合规|一律|涉及|来源|组件|约束|财务|公司公告|分部|盈利|年度|数量|库存|设备|预留|可租|车辆|可用|活动名额|活动室|场地|上下界|规范|同时|模型|日常|搭建|数据|录入|预测|前提|里程碑|每季度|季度|成本|归档|齐全|讨论|供|例会|草案|采购计划|每个|正确|兼容|都|[、,]/u)
+  if (terms.some(word => word && !dutyVocabulary(word, true))) return
+  if (!directed && practice === text && normalized === step) return
+  return actor + normalized
+}
+
+function reviewEnglish(fact: string, directed: boolean) {
+  if (riskyDetail(fact) || personalRecord.test(fact) || limitedProcedure(fact)
+    || /\b(?:external|formerly|previous|previously|former|another|outside|interim|also|except|unless|till|until|now|newly|expiry|temporary|timed|occasion|once|time|today|just|disregard|access|rights?|authoriz\w+|can|command|execut\w+|purge|raise|urgent|deadline|loan|user|owners?|testing only|ticke?t number|my|theirs?|his|her|individual|lets?)\b/iu.test(fact)) return
+  const references = referenceWords(fact)
+  if (!references) return
+  if (directed && /^as (?:a|an) (?:(?:production|operations|release|design|support|quality|sales|animation|project|development|site|review|testing|engineering) ){0,2}(?:supervisor|lead|engineer|manager), I routinely require (?:(?:design|production|keyframe|inspection|project|test|release|review|development|product|component|status|build) ){0,2}(?:edits|reports|results|records|updates) to be saved in [A-Za-z][\w-]*(?: with workflow)? for every (?:(?:animation|design|project|test|release|production|quality|component) ){0,2}(?:pass|review|check|release|run|build)$/iu.test(references)) return fact
+  if (directed && /^by default, (?:project |site |release )?(?:managers|engineers|supervisors) must attach (?:the (?:project |release )?(?:estimate|report|plan)|[A-Z][a-zA-Z0-9-]*(?: workflow)?) to every (?:(?:release|project|material|construction|production|flooring|test|design) ){0,2}(?:estimate|review|check|report) before budget approval$/u.test(references)) {
+    return fact.replace(/budget approval$/u, 'budget review')
+  }
+  const clause = fact.replace(/^for (?:all|each|every) (?:recurring |incoming |outgoing )?(?:(?:engineering|design|service|quality|test|release|project|production|code|product|support) ){0,3}(?:requests?|reviews?|tasks?|reports?|checks?|items?|projects?|builds?|releases?), /iu, '')
+  const role = directed && /^as (?:the )?default for all (?:(?:site|room|project|test|release|quality|design|production|engineering) ){0,2}(?:reviews|measurements|checks|reports|tasks), (?:site |project |release )?(?:supervisors|managers|engineers) must /iu.exec(clause)
+  const actor = (role && role[0]) || teamStep.exec(clause)?.[0]
+  if (!actor) return
+  const original = clause.slice(actor.length)
+  const step = original.replace(/, and the (?:team|group|desk|department) (?=(?:checks|confirms|verifies|records) )/iu, ' and ')
+  const descriptive = operation.test(step) || directed && /^(?:maps|loads|compiles|books|enter|record|attach) /u.test(step)
+  if (!descriptive || /,|(?:\band\b.*){2}/iu.test(step)) return
+  const changes = /\bfor different (?=[\w-]+s\b)/iu
+  const normalized = step.replace(changes, 'for several ')
+  if (/\bdifferent\b/iu.test(normalized)) return
+  const work = referenceWords(normalized)
+  if (!work) return
+  const terms = work.replace(/\b(?:uses|using|in|into|relies on) [A-Z][a-zA-Z]+\b/gu, ' ')
+  if (/\b[A-Z]|\bor\b/u.test(terms)) return
+  // Keep shared infinitives ("uses X to verify and check") distinct from
+  // a new instruction following a finite verb ("tracks X and check").
+  const [primary, secondary] = terms.split(/\band\b */iu)
+  if (secondary) {
+    const finite = /^(?:compiles|checks|reviews|verifies|records|confirms|tracks|logs|updates) /u.test(secondary)
+    const object = /^(?:equipment|vehicle|test|deployment|project|package) (?:allocation |review |status )?(?:notes|reports|records|results|settings|checks|updates|metrics)$/u.test(secondary)
+    const shared = /\bto (?:verify|track|adjust|update|check|review|manage) /u.test(primary!)
+      && /^(?:check|verify|track|review) (?!all |every )/u.test(secondary)
+    if (!finite && !object && !shared) return
+  }
+  const vocabulary = /^(?:compiles?|checks?|reports?|updates?|reviews?|logs?|records?|compares?|several|crops|grading|samples|response|outcomes|times|alerts|packages?|changes?|incident|releases?|results|inspections?|notes?|projects?|track|weekly|systems?|daily|monthly|platforms?|availability|metrics?|summary|settings|verif(?:y|ies)|adjust|subscriber|distribution|feeds?|support|tickets?|workflow|templates?|loads?|alignment|monitor|staffing|levels|manage|equipment|allocation|group|vehicle|trip|requests?|maps|subscription|billing|pricing|plans?|measured|dimensions?|enter|releasing|layout|attached|finance|renewal|schedules?|invoices?|generation|confirms?)$/iu
+  if (terms.split(/ +/u).some(word => word && !vocabulary.test(word) && !policyTerms(word))) return
+  const knownRole = /^(?:the|our|billing|pricing|production|scheduling|booking|bookings|transport|commercial|service|listener|support|review|harvest|localisation|delivery|inventory|documentation|operations|manufacturing|shift|systems|build|platform|planning|coordination|unit|team|desk|group|engineering|office|department)$/iu
+  if (!role && actor.trim().split(' ').some(word => !knownRole.test(word) && !policyTerms(word))) return
+  return fact.slice(0, -original.length) + original.replace(changes, 'for several ')
+}
+
 function reviewProcedure(text: string) {
   const body = procedureBody(text)
   if (!body) return false
@@ -1528,6 +1637,7 @@ export function reviewablePractice(source: string) {
     return dutyVocabulary(compact, true) && !directedRisk.test(practice) && !unrelatedAction.test(practice) && !limitedPeriod.test(practice)
       && isolatedPractice(practice) && !temporaryScope(practice, true) && teamStatement(practice, true)
   }
+  if (reviewMeaning(text)) return true
   if (reminder(text) || practiceReference(text) || reviewProcedure(text) || framedPolicy(text)) return true
   if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
   if (/\p{Script=Han}/u.test(text) ? processDescription(text, false) : linkedProcedure(text)) return true
