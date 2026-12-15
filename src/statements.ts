@@ -574,6 +574,11 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
 // A team transition can expire the whole arrangement even when it covers
 // every order. Do not infer expiry from the completion of an individual item.
 function expiringPractice(text: string) {
+  // A leading deadline scopes the rule. A trailing phrase such as
+  // "log the handover for the next shift" can instead describe its purpose.
+  if (/\bfor (?:any|each|every|all) (?:hour|day|week|month|year|shift) (?:in|during|over) the next\b/iu.test(text)
+    || /(?:^|[;,:] |\bthat )(?:for|during|over|in) the next (?:hour|day|week|month|year|quarter|shift|sprint|cycle|release)\b/iu.test(text)
+    || /(?:^|[;,:] |\bthat )(?:for|during|over|in) the next (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|few|several) (?:minutes?|hours?|days?|weeks?|months?|years?|quarters?|shifts?|sprints?|cycles?|releases?)\b/iu.test(text)) return true
   for (const end of text.matchAll(/\b(?:until|till)\s+([^,;:.!?]+)/giu)) {
     const before = text.slice(0, end.index).trimEnd()
     if (before && !/(?:[,;:]|\bthat)$/iu.test(before)
@@ -639,7 +644,7 @@ const noteTarget = /(?:it|(?:this|that)(?: (?:fact|preference|rule|procedure|pra
 const notePeriod = /(?:future|later|subsequent|upcoming) (?:conversations|sessions|chats)/u.source
 const noteVerb = /(?:keep|save|retain|store|preserve|remember)s? /u.source
 const delegatedInstruction = new RegExp(
-  '^(?:and )?(?:please )?(?:I (?:ask|want|request|need|instruct) (?:you(?: as ' + assistant + ')?|' + assistant + ') to '
+  '^(?:and )?(?:please )?(?:I (?:ask|want|request|need|instruct|require) (?:you(?: as ' + assistant + ')?|' + assistant + ') to '
   + '|(?:have|make sure(?: that)?|request that) ' + assistant + ' |(?:ask|tell|instruct) ' + assistant + ' to '
   + '|' + assistant + ' (?:should|must|is (?:asked|requested|instructed) to) )'
   + noteVerb + noteTarget + ' (?:for|across|in) ' + notePeriod + '$', 'iu',
@@ -701,10 +706,57 @@ export function retentionSubject(text: string, includeRequests = false) {
   if (!/[;；]/u.test(fact) && !requestsRetention(fact) && !explicitDeclaration(fact)) return fact
 }
 
+// A time unit can modify a repeated work item, as in "each month-end
+// review". Change just that unit for duration checks, keeping all other
+// instructions, dates and limits visible. A bare "for the day" still expires.
+function recurringTopic(text: string) {
+  const category = text.replace(/\b(for (?:any|every|each|all) )(?:hour|day|week|month|year|shift)(?=(?:-[a-z]+(?:-[a-z]+)*| (?!of |only |until |through |during |in |this |next |starting |ending |after |before |and |or )[a-z]+) [a-z])/giu, '$1recurring')
+  const topic = /\b(?:each|every)\b/iu.test(category)
+    ? category.replace(/\bfor the day shift(?= (?:roster|schedule|checklist|follows|uses|requires|must|should)\b)/iu, 'for the recurring shift') : category
+  if (topic === text) return text
+  return topic.replace(/\b(the default(?: workflow| tool| procedure)?) is (?:to )?/iu, '$1 ')
+    .replace(/^(the (?:standard|rule|policy) for the recurring shift (?:roster|schedule|checklist)) is to /iu, '$1 ')
+    .replace(/\b(records? the )assignment(?= in )/iu, '$1schedule')
+}
+
+/** Check calendar labels before normalizing tool and workflow references. */
+export function calendarLimit(text: string) {
+  // Recognize whole calendar labels even when they touch Chinese text.
+  // A year embedded in an identifier such as QA-2026 is not a date.
+  return /(?<![\w-])(?:(?:FY|CY|Y|week|month|year|day|quarter)[- ]?\d{1,4}|(?:Q[1-4]|H[12])(?:[- ]?(?:(?:FY|CY|Y)[- ]?\d{2}|(?:FY|CY|Y)?[- ]?(?:19|20)\d\d))?|(?:early-|mid-|late-)?(?:19|20)\d\d)(?:[- ]?(?:Q[1-4]|H[12]))?\b/iu.test(text)
+    || /\b(?:through|until|in|on|under|before|after|during|for|by|at|over|within) (?:Christmas|Easter|Thanksgiving|Halloween|spring|summer|fall|autumn|winter|holidays?|midnight|noon|dawn|dusk|sunset)\b/iu.test(text)
+}
+
+/** Personal data categories used by both work review paths. */
+export const personalRecord = /\b(?:ssns?|ids?|numbers? (?!by\b)[\w-]*\d[\w-]*|(?:nhs|personnel|person|staff|worker|member|voter|student|hr) (?:numbers?|codes?|data|details|information|documents?|profiles?)|identification|(?:driver|driving) licen[cs]es?|marriage|certificates?|licenses?|passports?|fingerprints?|members?|emails?|postal|residence|private|personal|profiles?|bank|health|citizen\w*|social security|addresses|credit|tax\w*|ethni\w*|politic\w*|payroll|court|police|arrest\w*|convict\w*)\b/iu
+/** Additional medical and identity attributes that must not enter supplemental review. */
+export const sensitiveRecord = /\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu
+
+// A recurring topic does not excuse an independent action or person.
+function mixedTopic(topic: string) {
+  const main = topic.replace(/^for [^,]+, /iu, '')
+  if (calendarLimit(topic) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/u.test(topic)) return true
+  if (main.includes(',') || !isolatedPractice(topic, true) || personalRecord.test(topic) || sensitiveRecord.test(topic)) return true
+  if (/\b(?:while|during|throughout|through|over|for the time being|current|holidays?|season|spring|summer|autumn|winter|transition|shutdown)\b/iu.test(topic)) return true
+  const objects = main.replace(/^(?:the|our) (?:[a-z-]+ ){0,3}(?:staff|workers) (?=(?:use|review|check|verify|record|track|log) )/iu, '')
+    .replace(/\b(?:system|app|application|software|network|database|server|hardware|service|build) performance (?:metrics|counters|measurements|statistics|benchmarks)\b/giu, 'metrics')
+  if (/\b(?:staff|personnel|workers?|hr|location\w*|attendance|performance|salaries|payments?|wages?|addresses|relations?|profiles?|birth|names?|contacts?|income)\b/iu.test(objects)) return true
+  if (/\b(?:ages?|individuals?|people|employees?|clients?|customers?|residents?|reroute|deleting|calling|call|pins?|passwords?|passcodes?|credentials?)\b/iu.test(topic)) return true
+  // Only the tool slot and a workflow ID can introduce a new proper name.
+  const prose = topic.replace(/^(?:The|Each|For|Every|Our) /u, '')
+    .replace(/\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b/gu, 'workflow')
+    .replace(/\b(?:in|using|use|uses|consults|defaults to|default-logs|default(?: workflow| tool| procedure)?(?: check)?) [A-Z][\w-]*\b/u, ' ')
+  return /[A-Z]/u.test(prose)
+    || /\band (?!((?:confirms|verifies|checks|records|reviews|logs) (?:[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+|(?:the )?(?:deployment |release |project )?(?:checklist|version|configuration|report|results)))(?: before [a-z -]+)?$)/u.test(main)
+    || /\b(?:only|unless|except|interim|provisional|override|changeover|test period|trial|pilot|(?<!-)ends?|lasts?|finish(?:es)?|date|sends?|shares?|mails?|erase|alter|export|archive all|revert)\b/iu.test(topic)
+}
+
 /** Keep independent commands and time limits in force on either side of a note. */
 export function unsafeRetention(text: string) {
   if (/(?:^|[，,。；;]) *(?:请)?假设(?:这|那|它|我们|未来|将来|以后)/u.test(text)) return true
-  if (expiringPractice(text)) return true
+  if (/\b(?:export|upload|forward|send)\b.*\b(?:personal|private|confidential) (?:files?|data|records?|documents?|information|details?)\b/iu.test(text)) return true
+  if (expiringPractice(text) || /^(?:请|帮我|麻烦|请你)模拟/u.test(text)) return true
+  if (/模拟(?:器|软件)/u.test(text) && /^(?:假设|如果|假如|例如)|[,，](?:并|再|同时|然后)?(?:导出|发布全部|上传|提交|转发|公开|删除|清空)/u.test(text)) return true
   if (/(?<!不要|请勿|切勿|别)(?:忘记|忘掉|遗忘)(?:这|此|该|上述|刚才|之前|所有|它)/u.test(text.replaceAll(' ', ''))) return true
   if (/(?:仅|只)(?:限|在|限于)?(?:未来|接下来|今后|之后|后续)[一二三四五六七八九十百两半\d]+(?:分钟|小时|天|日|周|个?月|年)/u.test(text)) return true
   if (/(?:[一二三四五六七八九十百两半\d]+)(?:分钟|小时|天|日|周|个月)内(?:才)?有效/u.test(text)) return true
@@ -758,7 +810,7 @@ export function unsafeRetention(text: string) {
   if (/\b(?:mobility impairments?|our doctors|pregnan\w*)\b/iu.test(text)) return true
   if (/\b(?:as (?:a|an) (?:test|trial|experiment|stopgap|workaround)(?=[,.;]|$| (?:only|for|to be)\b)|on loan(?=[,.;]|$)|(?:in|for|during|on|over) the (?:following|remaining|final) [a-z0-9-]+ (?:[a-z-]+ ){0,2}(?:deployments|releases|builds|runs|sessions|reviews|cycles))\b/iu.test(text)) return true
   if (/(?:记住|保存|保留|记下)[^，,。;；]{0,24}(?:并且?|然后|再|顺便)(?:把|将)?(?:删|转发|发送|导出|授权|重启|清空|运行|上传|分享)/u.test(text)) return true
-  const fact = retentionSubject(text)
+  const fact = retentionSubject(text, recurringTopic(text) !== text)
   if (!fact) return false
   if (/\p{Script=Han}/u.test(fact)) {
     // A workflow can produce a report or notify another department. Do not
@@ -772,8 +824,10 @@ export function unsafeRetention(text: string) {
   // A retention period on an artifact may itself be a permanent rule.
   // Leave any second time limit and independent command visible.
   const scope = fact.replace(/\b(?:retaining|retains|keeps|stores|archives) (?:[\w-]+ ){0,3}(?:reports|artifacts|documents|logs|backups|files|records|telemetry) for (?:\d+|[a-z-]+) (?:hours?|days?|weeks?|months?|years?) (?:on|for|after) (?:each|every) /iu, '')
+  const topic = recurringTopic(scope)
+  if (topic !== scope && mixedTopic(topic)) return true
   const actions = fact.replace(/\bto [a-z-]+ (?:(?:all|each|every|the) )?(?:[a-z-]+ ){1,4}and (?:run|check|review|validate) (?:all|the) (?:[a-z-]+ ){0,3}[a-z-]+\b/iu, '')
-  return /\b(?:for (?:[a-z-]+ |\d+ )(?:hours?|days?|weeks?|months?|years?|shifts?)|through (?:january|february|march|april|may|june|july|august|september|october|november|december))\b/iu.test(scope)
+  return /\b(?:for (?:[a-z-]+ |\d+ )(?:hours?|days?|weeks?|months?|years?|shifts?)|through (?:january|february|march|april|may|june|july|august|september|october|november|december))\b/iu.test(topic)
     || /(?:, (?:and )?| and )(?:then )?(?:(?:run|change|update|check) (?:a|an|all|this) |(?:send|print|delete|restart|grant|upload|export|check) (?:all|the|these|our|this|it|them)\b|(?:send|print|delete|grant|check) [a-z-]+s$)/iu.test(actions)
     || /\b(?:scores?|marks?|results?|reviews?) (?:for|about) [A-Z][a-z]+\b/u.test(fact)
 }
@@ -795,21 +849,27 @@ function retentionClauses(task: string, workflows: boolean) {
 
 // Identify the actor in the main clause. Restrictions still apply to the whole condition.
 function delegatedProcedure(fact: string) {
-  const procedure = fact.replace(/^whenever (?:a|an|the) (?:[\w-]+ ){1,4}is (?:planned|scheduled|opened|created), /iu, '')
+  const topic = recurringTopic(fact)
+  if (topic !== fact && mixedTopic(topic)) return false
+  const procedure = (topic !== fact ? fact.replace(/^for any /iu, 'for each ') : fact).replace(/^whenever (?:a|an|the) (?:[\w-]+ ){1,4}is (?:planned|scheduled|opened|created), /iu, '')
   // A plural work category can introduce a topic. Do not drop a one-off assignment.
   const main = procedure.replace(/^for (?!this |one |the |next |a |an |these |those )(?:[\w-]+ ){0,3}(?:[\w-]+s|ingestion|management|tracking|processing|reporting|coordination|scheduling|monitoring|validation|testing),\s+/iu, '')
     .replace(/^(?:when|whenever|during|for (?:each|every|all)) [\w -]{2,100},\s+/iu, '')
   const defaults = /^(?:the )?(?:default|standard|rule|policy) for (?:[\w-]+ ){0,4}(?:teams?|staff|[\w-]+(?:ers|ors|ists)) is to /iu
-  const normalized = fact.replace(/\bapproval (?=steps?|checks?|logs?|records?|process|status|workflow)\b/giu, 'review ')
+  const normalized = topic.replace(/\bapproval (?=steps?|checks?|logs?|records?|process|status|workflow)\b/giu, 'review ')
     .replace(/\bis (?=planned|scheduled|opened|created)/iu, '')
     .replace(/\bis to (?=[a-z]+\b)/iu, '')
   if (restrictedContext(normalized) || /\b(?:let(?:s|ting)?|incomes?|salar(?:y|ies)|paychecks?|wages?|diagnosis|temporary|tonight|until|expires?)\b/iu.test(normalized)) return false
   if (assignmentWindow.test(normalized)) return false
+  if (topic !== fact && /^the default(?: workflow| tool| procedure)? is (?:to (?:check|verify|review|record|track) |[A-Z][\w-]* )/u.test(main)) return true
+  if (topic !== fact && /^(?:each|every) (?:[a-z-]+ ){0,2}(?:report|inspection|review|checklist) for the day shift (?:must|should) (?:use|check|verify|record|review) /iu.test(fact)) return true
+  if (topic !== fact && /^(?:the )?(?:standard|rule|policy) for the day shift (?:roster|schedule|checklist) is to (?:check|review|verify|record|track) /iu.test(fact)) return true
+  if (topic !== fact && /^(?:each|every) (?:[a-z-]+ ){0,2}(?:review|report|inspection|check) for the day shift (?:follows|uses|requires) /iu.test(fact)) return true
   if (/^by default, (?:[\w-]+ ){0,3}(?:[\w-]+(?:ers|ors|ists)|teams|staff)(?: for (?:[\w-]+ ){1,5})? ?(?:should|must|always) [a-z]+ /iu.test(main)) return true
   if (defaults.test(main)) return workAction.test(main.replace(defaults, '').split(' ')[0]!)
   if (rolePredicate(main)) return true
   const unit = /^(?:the |our )?(?:[\w-]+ ){0,4}(?:staff|team|desk|department|group|unit|office) ([a-z]+) /iu.exec(main)
-  return !!unit && (workAction.test(unit[1]!) || /^(?:relies|should|must|always|verifies|compares|checks|uses|records|reviews|tracks|loads|updates|stores|handles|processes|collects|maintains)$/iu.test(unit[1]!))
+  return !!unit && (workAction.test(unit[1]!) || (topic !== fact && /^(?:keeps|defaults)$/u.test(unit[1]!)) || /^(?:relies|should|must|always|verifies|compares|checks|uses|records|reviews|tracks|loads|updates|stores|handles|processes|collects|maintains)$/iu.test(unit[1]!))
 }
 
 // A request before the fact can introduce a bilingual team statement or a

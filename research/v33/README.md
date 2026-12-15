@@ -57,6 +57,10 @@ V32 and V33 selected the same 196 ordinary and 192 directed inputs with identica
 
 ## 复现 / Reproduction
 
+请从 [V33 实测提交](https://github.com/xu91102/dsh-mindmem/tree/9f9bdd772ec6502737300e0e17040d88683e540c) 运行本页命令。后续版本调整了工作流的时限检查。
+
+Run these commands from the [measured V33 commit](https://github.com/xu91102/dsh-mindmem/tree/9f9bdd772ec6502737300e0e17040d88683e540c). Later versions changed how MindMem checks time limits.
+
 按 [V12 环境说明](../v12/README.md)准备 Node.js 24.22.3、用于 Mem0 的本地嵌入服务和 WorkBuddy 网关。网关在本机 3425 端口提供 `workbuddy/deepseek-v4.1-flash`，私下配置 `MAGPIE_GATEWAY_KEY`。从仓库根目录运行以下命令。在线复跑消耗模型额度，通常需要 60 次出题和最多 1,200 次提取。每组最多允许续跑 7 次出题，只补缺失批次。
 
 Follow the [V12 setup](../v12/README.md) for Node.js, the Mem0 embedding server and the local WorkBuddy gateway. Set the gateway key privately. Run from the repository root. Live runs consume quota for 60 successful generation calls and up to 1,200 extraction calls. Each panel permits seven generation resumes for missing batches.

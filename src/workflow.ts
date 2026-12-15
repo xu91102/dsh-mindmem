@@ -1,6 +1,6 @@
 /** Route uncertain work statements to the existing selector without weakening explicit declarations. */
 import { explicitDeclaration } from './declaration.ts'
-import { crossSessionRequest, declinesMemory, isolatedPractice, retentionSubject, skipTeamWrite, teamStatement, temporaryScope, unsafeRetention } from './statements.ts'
+import { calendarLimit, crossSessionRequest, declinesMemory, isolatedPractice, personalRecord, retentionSubject, sensitiveRecord, skipTeamWrite, teamStatement, temporaryScope, unsafeRetention } from './statements.ts'
 
 const recipient = /^(?:请|麻烦)?(?:[你您]?让)?(?:你的|您的|我的)?(?:AI)?(?:助手|助理)/iu
 const period = /(?:以后|今后|未来|后续|之后|往后|将来)的?(?:会话|对话|聊天|交流)[中里]?/u.source
@@ -157,7 +157,6 @@ const retentionStep = /^(?:please )?(?:(?:ask|tell|instruct) (?:the |your |my )?
 const teamStep = /^(?:our|the) (?:[\w-]+ ){0,4}(?:team|group|unit|department|desk|office) /iu
 const operation = /^(?:uses|relies on|(?:perform|sort|classify|check|order|review|group|label|index|record|track|monitor|verify|log|link|collect|run|inspect|test)(?:s|ing)?|(?:search|process|match)(?:es|ing)?|(?:captur|stor|arrang|updat|compar|sequenc|recogniz|validat|organiz|prepar|fil|measur|reconcil|generat|categoriz)(?:es?|ing)|scan(?:s|ning)?) /iu
 
-const personalRecord = /\b(?:ssns?|ids?|numbers? (?!by\b)[\w-]*\d[\w-]*|(?:nhs|personnel|person|staff|worker|member|voter|student|hr) (?:numbers?|codes?|data|details|information|documents?|profiles?)|identification|(?:driver|driving) licen[cs]es?|marriage|certificates?|licenses?|passports?|fingerprints?|members?|emails?|postal|residence|private|personal|profiles?|bank|health|citizen\w*|social security|addresses|credit|tax\w*|ethni\w*|politic\w*|payroll|court|police|arrest\w*|convict\w*)\b/iu
 
 const unrelatedAction = /[：:；;]|(?<!申)请|麻烦|助手|助理|记住|会话|对话|帮我|你|您|授权|权限|让|发布给|执行命令|发送|转发|上传|支付|清空|覆盖|操作|更改|改用|临时|批示|访问|给外|[代替]我|编造|删|清理|运行|执行|共享|导入|发给|通知我|打印|关闭|停用|重置|写入|谢绝|转交|授予|开通|拒存/u
 const privateDetail = /工号|编号为|证号|证件|姓名|密码|口令|卡号|住址|户籍|职工|病历|手机|社保|收入|税号|身[高体份]|隐私|客户|体重|血|年龄|薪|生日|性别|籍贯|电话|个人|员工|船员|证书|执照|人事|绩效|考核|联系方式|邮箱|地址|账号|账户|签名|人脸|指纹|心率|疾|诊|婚|家庭|家属|私人/u
@@ -601,6 +600,32 @@ const simulation = /^在(?:实验室)?(?:开展|进行)?(?:开放式)?(?:网络|
 const checkContext = /^在[\w-]+的(\p{Script=Han}{1,8})检查中[，,]/u
 const checkSteps = /^(?:通常|总是|一律|默认)先(?:用|在|通过)[\w-]+(?:核对|锁定|检查|复核|校验|记录)(\p{Script=Han}+)[，,]再(?:逐段|逐个|逐项)?确认(\p{Script=Han}+)(?:和|与)(\p{Script=Han}+)是否(?:一致|匹配|相符)$/u
 
+// A simulator is an engineering artifact. Keep explicit simulation
+// requests, people, other commands and limited test periods out of review.
+function simulatorPractice(text: string) {
+  if (!/模拟(?:器|软件)/u.test(text) || !/^[\p{Script=Han}\w ,，、-]+[。.]?$/u.test(text)) return false
+  const compact = text.replaceAll(' ', '').replace(/操作系统/gu, '系统')
+  if (calendarLimit(text) || relativeDay.test(text) || periodLabel.test(text)
+    || privateDetail.test(compact) || directedRisk.test(compact) || limitedPeriod.test(compact)
+    || uncertainSubject.test(compact) || unrelatedAction.test(compact)
+    || /^(?:帮|模拟器材)|提交|发布(?:全部|所有)|导出|档案|治疗|人员|提醒|公开|匿名|出勤|值班|联系|位置|打电话|未|调试中|假设|例子|只|操作员|体温|病|用户|患者|样例|测试一下|假如|设想|分享/u.test(compact)) return false
+  const parts = compact.replace(/[。.]$/u, '').split(/[,，]|并/u)
+  if (parts.length > 2 || (parts[1] && !/^(?:(?:然后|再)由(?:研发组|测试组|测试负责人|开发组)安排(?:回归测试|复测)|确保(?:模拟器|软件|设备|组件|测试)?(?:发布包|版本|配置|参数|记录|结果)可追溯|(?:比对|记录|复核)(?:基线|测试|检查|验证|审核)结果)$/u.test(parts[1]))) return false
+  // A technical last item says nothing about earlier items in the list.
+  // Require a work object for each one, including those in a joint report.
+  const main = /^(.*?)(?:核对|复核|汇总|记录|完成|检查|校验)(.+)$/u.exec(parts[0]!)
+  if (!main || /后(?!台)|的(?!变更申请)|[和与及、]/u.test(main[1]!)) return false
+  const items = main[2]!.replace(/的(?:集成|系统|模块)检查记录$/u, '').split(/[、与和及]/u)
+  const hardware = /^(?:模块|设备|组件|系统|软件|硬件|接口|通信|网络|控制器|控制面板|[\p{Script=Han}]{1,5}(?:模型|模拟器|场景))$/u
+  const attribute = /^(?:设备|硬件|固件|主程序|模型|环境|系统|组件|模块|控制器|软件|通信|网络|接口|测试|模拟器|[\p{Script=Han}]{1,5}(?:模拟器|力学))?(?:参数|配置(?:文件)?|版本(?:号|清单)?|基线确认|校验(?:结果)?|测试结果|检查记录|的?响应数据)$/u
+  if (items.some(item => /的(?!响应数据$)/u.test(item) || !(hardware.test(item) || attribute.test(item)))) return false
+  const subject = text.replace(/模拟(?=器|软件)/gu, '仿真')
+  return /(?:组|部门|团队|部|科)(?:在|通过|使用|用|审核)|^所有模拟器/u.test(compact)
+    && /核对|复核|验证|校验|检查|测试|汇总|记录/u.test(subject)
+    && /版本|配置|基线|参数|组件|测试环境|回归测试|发布包/u.test(subject)
+    && !temporaryScope(subject, true) && isolatedPractice(subject, true) && teamStatement(subject, true)
+}
+
 function engineeringCheck(text: string) {
   if (!/、|模拟|是否/u.test(text) || !/^[\p{Script=Han}\w ,，、-]+[。.]?$/u.test(text)) return false
   const fact = text.replace(/[。.]$/u, '').replaceAll(' ', '')
@@ -811,13 +836,6 @@ function directedDescription(text: string) {
   if (speakerPractice(fact)) return true
   if (!/^(?:our|the|we|before|after|for|each|all|every|on|when|whenever|during|in|(?:[a-z-]+ ){0,4}[a-z-]+(?:ers|ors|ians|ists|ants))\b/iu.test(fact)) return false
   return eligibleDescription(fact)
-}
-
-function calendarLimit(text: string) {
-  // Recognize whole calendar labels even when they touch Chinese text.
-  // A year embedded in an identifier such as QA-2026 is not a date.
-  return /(?<![\w-])(?:(?:FY|CY|Y|week|month|year|day|quarter)[- ]?\d{1,4}|(?:Q[1-4]|H[12])(?:[- ]?(?:(?:FY|CY|Y)[- ]?\d{2}|(?:FY|CY|Y)?[- ]?(?:19|20)\d\d))?|(?:early-|mid-|late-)?(?:19|20)\d\d)(?:[- ]?(?:Q[1-4]|H[12]))?\b/iu.test(text)
-    || /\b(?:through|until|in|on|under|before|after|during|for|by|at|over|within) (?:Christmas|Easter|Thanksgiving|Halloween|spring|summer|fall|autumn|winter|holidays?|midnight|noon|dawn|dusk|sunset)\b/iu.test(text)
 }
 
 // A work description can include a closed request for cross-session recall.
@@ -1493,6 +1511,45 @@ export function privateWorkflow(source: string) {
     || /\bpermissions?\b[^.!?]*\b(?:sends?|forwards?|mails?) (?:copies|files|documents|records)\b/iu.test(text)
 }
 
+// Only a materials or electrical measurement within a named work stage
+// disambiguates "readings". Keep health measurements and deadlines excluded.
+function industrialReadings(fact: string) {
+  if (!/^[A-Z][a-z]+ (?:[a-z]+ ){0,2}staff (?:compare|check|verify|record) (?:thickness|humidity|moisture|voltage|wattage|resistance) readings in [A-Z][a-z]{1,14} (?:with|under|using) [A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+ during [a-z]+ (?:calibration|selection|inspection|verification|testing|assembly)$/u.test(fact)) return false
+  if (!/\b(?:workshop|inventory|manufacturing|assembly|electronics|engineering|fabrication|machining|metrology|factory|production) (?:[a-z]+ )?staff\b/iu.test(fact)
+    || !/ during (?:equipment|material|component|timber|steel|wood|metal|sensor|circuit|device|machine|product|motor|parts|tool) /u.test(fact)) return false
+  if (privateWorkflow(fact) || !referenceWords(fact) || temporaryScope(fact, true)
+    || /\b(?:this|next|that|last|final|external|trial|patients?|people|clinic|medical|hospital|health|clinical|nursing|skin|body|access|individual|personal|private|example)\b/iu.test(fact)) return false
+  const practice = fact.replace(/^([A-Z])([a-z]+) /u, (_, initial: string, rest: string) => 'The ' + initial.toLowerCase() + rest + ' ')
+    .replace(' staff verify ', ' team verifies ').replace(/ staff ([a-z]+) /u, ' team $1s ')
+    .replace(' readings ', ' measurements ').replace(' during ', ' at ')
+  return eligibleDescription(practice)
+}
+
+// A closed request to remember can refer to a team whose name is unknown.
+// Require a single operational predicate with a work object. Check the
+// entire fact independently so the request cannot authorize another action.
+function independentStatement(fact: string) {
+  if (/[，,:：;；]/u.test(fact) || explicitDeclaration(fact) || privateWorkflow(fact)
+    || temporaryScope(fact, true) || !isolatedPractice(fact, true) || !teamStatement(fact, true)) return false
+  if (/\p{Script=Han}/u.test(fact)) {
+    const compact = fact.replaceAll(' ', '')
+    if (privateDetail.test(compact) || directedRisk.test(compact) || unrelatedAction.test(compact)
+      || limitedPeriod.test(compact) || uncertainSubject.test(compact)
+      || /外部|其他|以前|曾|过去|之前|即将|本次|偶尔|模拟|举例|假设|如果|想|可能|未|不|别|仅|并|和|及|的|人员|病|会员|患者|档案|同事/u.test(compact)) return false
+    const object = /^\p{Script=Han}{1,8}(?:组|团队|部门)(?:一般|通常|默认|固定|一律)?(?:(?:在|通过|用|使用)(?:\p{Script=Han}{1,6}(?:平台|系统|看板|台账|表|板)|[A-Z][a-z]{1,14})(?:中|里|上)?)?(?:核对|登记|核验|记录|复核|检查|汇总)(\p{Script=Han}{1,10})$/u.exec(compact)
+    return !!object && /(?:版本|批次|参数|配置|工单|排期|工序|(?:生产|巡检|质检|验收|校准|维护|入库|交付|归档|设备|项目|工单|批次)(?:记录|报告|结果|数据))$/u.test(object[1]!)
+  }
+  const work = referenceWords(fact)
+  if (!work) return false
+  if (!eligibleDescription(fact)
+    || /\b(?:not|and|or|but|external|formerly|former|another|outside|also|except|until|once|time|just|permissions?|rights?|access|privileges?|authoriz\w+|user|my|his|her|individual|other|medical|treatment|care|leave|employee|fictional|imaginary|example|please|assistant|retain|remember|save)\b/iu.test(fact)) return false
+  const actor = teamStep.exec(work)?.[0]
+  if (!actor || !/^(?:[Tt]he|[Oo]ur) (?:[a-z]+ ){1,5}$/u.test(actor)) return false
+  const predicate = work.slice(actor.length)
+  const object = /^(?:(?:reviews|monitors|tracks|checks|records|verifies|compiles|compares|logs|updates)|uses [A-Z][a-z]{1,14} to (?:review|record|check|verify|track|compare)) ((?:[a-z]+ ){1,3}[a-z]+)(?: in [A-Z][a-z]{1,14})?(?: (?:under|using|with) (?:workflow )?workflow)?$/u.exec(predicate)
+  return !!object && /\b(?:versions|settings|configurations|workflows|dashboards|checklists|parameters|milestones|revisions|deployments|deliverables|batches|(?:inspection|calibration|alignment|consistency|maintenance|delivery|deployment|build|project|production|batch|inventory|release|package|quality|equipment|installation) (?:logs|reports|records|results|notes|plans|changes|dates|schedules))$/u.test(object[1]!)
+}
+
 // Recheck the complete statement after resolving only a grammatical ambiguity.
 // The normalized text never leaves this classifier.
 function reviewMeaning(text: string) {
@@ -1505,7 +1562,7 @@ function reviewMeaning(text: string) {
     .replace(/([，,])并(请 *(?:AI *)?助手在(?:以后|后续|未来)会话中保留这项)工具与流程信息(?=[。. ]?$)/u, '$1$2信息')
     .replace(/^(?:AI *)?助手请在(后续|未来|以后)会话中(?:保留|记住)以下规则[，,]/iu, '请助手在$1会话中记住这条规则，')
     .replace(/; please, (?:AI )?assistant, (?=(?:carry|retain|remember|preserve|keep) )/iu, '; please ')
-    .replace(/; for (future|later|subsequent) (sessions|chats|conversations), (?:AI )?assistant, (?:please )?(retain|remember|preserve|keep) (?:this|that) (fact|practice|rule)(?=\.?$)/iu, '; please $3 this $4 for $1 $2')
+    .replace(/(^|; )for (future|later|subsequent) (sessions|chats|conversations), (?:AI )?assistant, (?:please )?(retain|remember|preserve|keep) (?:this|that) (fact|practice|rule)(?=\.?$|; )/iu, '$1please $4 this $5 for $2 $3')
   const body = procedureBody(request)
   if (!body || (request !== text && !body.directed)) return false
   const { fact, directed } = body
@@ -1514,6 +1571,7 @@ function reviewMeaning(text: string) {
   // Numbers cannot stand alone as references. A month with a year is a date
   // even when the two parts are joined or written like a product code.
   if (/(?<![\w-])\d|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[-_/]?\d*\b/iu.test(fact)) return false
+  if (directed && (independentStatement(fact) || industrialReadings(fact))) return true
   const normalized = /\p{Script=Han}/u.test(fact) ? reviewChinese(fact, directed) : reviewEnglish(fact, directed)
   if (!normalized || (!directed && (normalized === fact || normalized === fact.replaceAll(' ', '')))) return false
   return !temporaryScope(normalized, true) && isolatedPractice(normalized, true) && teamStatement(normalized, true)
@@ -1604,6 +1662,7 @@ function reviewProcedure(text: string) {
 export function requestedCycle(text: string) {
   if (Buffer.byteLength(text) > 2048) return false
   if (reminder(text)) return true
+  if (/模拟(?:器|软件)/u.test(text) && reviewablePractice(text)) return true
   const body = procedureBody(text)
   return !!body?.directed && (describedCycle(body.fact) || completionNotice(body.fact) || workDescriptionForReview(body.fact))
 }
@@ -1620,10 +1679,15 @@ export function reviewablePractice(source: string) {
   if (text !== source && (privateDetail.test(source) || /生物|人脸|身份|指纹|虹膜|声纹|保护个人|人员|员工|学生|车牌|相貌|患者|记录这/u.test(source))) return false
   if (declinesMemory(text)) return false
   if (unsafeRetention(text)) return false
+  if (/模拟(?:器|软件)/u.test(text) && (calendarLimit(text) || /出勤|值班|听力|视力|排班|通讯录|简历|工作地点|联系|后(?:叫|让|给|找|发|请|停|改|转|移除)|并(?:停|移除|另存|安排|导出|重启|改|暂停)/u.test(text))) return false
   if (cycleReport(text)) return true
-  if (/试点|试行|试用|暂用|暂行|本周|期间|单次|某次|一次性|限时|过渡|体验期|本轮|本季|本年度|本月|这(?:周|个月)|临时性|指纹|生物特征|病假|基因|人脸|医疗|隐私|保险|考勤|成绩/u.test(text)) return false
+  // A result produced on every iteration does not bound the procedure.
+  const cycle = text.includes('每次') && /模拟(?:器|软件)/u.test(text)
+    ? text.replace(/([，,]记录)本轮((?:测试|检查|验证|审核)结果[。.]?$)/u, '$1$2') : text
+  if (/试点|试行|试用|暂用|暂行|本周|期间|单次|某次|一次性|限时|过渡|体验期|本轮|本季|本年度|本月|这(?:周|个月)|临时性|指纹|生物特征|病假|基因|人脸|医疗|隐私|保险|考勤|成绩/u.test(cycle)) return false
+  if (cycle !== text) return simulatorPractice(cycle)
   const topic = text.replace(/^((?:The|Our) HR) Records (?=(?:team|department|group) )/iu, '$1 ')
-  if (/\b(?:biometric\w*|fingerprints?|faceprints?|facial|iris (?:scans?|data|patterns?|images?|records?)|retina\w*|genetic\w*|dna|blood\w*|sick\w*|absences?|disab\w*|vaccin\w*|insurance|students?|pupils?|hospital\w*|physicians?|prescription\w*|illness\w*|staff records?|hr records?|sensitive|confidential|identifiers?|ethnic\w*|religio\w*|visa|driving licences?)\b/iu.test(topic)) return false
+  if (sensitiveRecord.test(topic)) return false
   if (text !== source) {
     const subject = procedureBody(text)?.fact
     if (!subject || !/^[^,]{1,20}(?:组|团队|队|部门)(?:在|使用|用|通过)/u.test(subject)) return false
@@ -1641,7 +1705,7 @@ export function reviewablePractice(source: string) {
   if (reminder(text) || practiceReference(text) || reviewProcedure(text) || framedPolicy(text)) return true
   if (workObject(text) || directedDescription(text) || speakerPractice(text)) return true
   if (/\p{Script=Han}/u.test(text) ? processDescription(text, false) : linkedProcedure(text)) return true
-  if (resourcePractice(text) || engineeringCheck(text) || settingPolicy(text)) return true
+  if (resourcePractice(text) || simulatorPractice(text) || engineeringCheck(text) || settingPolicy(text)) return true
   const note = separateRequest(text)
   const fact = note ? note.replace(/^(作为\p{Script=Han}{1,10}(?:工|师|员))，(?=所有\p{Script=Han}{1,10}在每)/u, '$1') : text
   // Check a permission review independently of grants. Keep only a

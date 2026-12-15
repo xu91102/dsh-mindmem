@@ -6,7 +6,7 @@ test "${MINDMEM_INTENT_LIVE:-}" = yes || { echo 'Enable live intent evaluation e
 : "${MAGPIE_GATEWAY_KEY:?Configure your local gateway}" "${RUN:?Use a new directory outside the checkout}"
 test ! -e "$RUN"
 study=${1-intent}
-case "$study" in intent|semantic|v14|v15|v16|v17|v18|v19|v20|v21|v22|v23|v24|v25|v26|v27|v28|v29|v30|v31|v32|v33) ;; *) echo 'Expected intent, semantic, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32 or v33' >&2; exit 1;; esac
+case "$study" in intent|semantic|v14|v15|v16|v17|v18|v19|v20|v21|v22|v23|v24|v25|v26|v27|v28|v29|v30|v31|v32|v33|v34) ;; *) echo 'Expected intent, semantic, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33 or v34' >&2; exit 1;; esac
 resumes=${MINDMEM_GENERATION_RESUMES:-0}
 case "$resumes" in [0-7]) ;; *) echo 'Expected 0 to 7 generation resumes' >&2; exit 1;; esac
 RUN=$(cd -- "$(dirname -- "$RUN")" && pwd -P)/$(basename -- "$RUN")
