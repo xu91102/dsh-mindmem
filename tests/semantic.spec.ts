@@ -368,5 +368,11 @@ it('clears and recovers VectorCache automatically if the embedding dimension cha
     const hits = await localEvidencePool(48626, rows, 'Which pnpm package manager?', 1, 4096, AbortSignal.timeout(1000), false, false, cache)
     expect(hits).toEqual(rows)
     expect(cache.values().next().value).toHaveLength(4)
+
+    dim = 6
+    await localEvidencePool(48626, [{ quote: 'Cache tier', session: 's2' }], 'cache tier?', 1, 4096, AbortSignal.timeout(1000), false, false, cache)
+    const combined = await localEvidencePool(48626, [rows[0]!, { quote: 'Cache tier', session: 's2' }], 'Which pnpm package manager?', 2, 4096, AbortSignal.timeout(1000), false, false, cache)
+    expect(combined).toHaveLength(2)
+    expect([...cache.values()].every(vector => vector.length === 6)).toBe(true)
   } finally { post.mockRestore() }
 })

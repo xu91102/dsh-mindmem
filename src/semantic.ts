@@ -90,26 +90,28 @@ async function cachedLocalVectors(port: number, texts: string[], signal: AbortSi
       missing.push(text)
     }
   }
-  if (missing.length) {
-    const insert = (text: string, vector: number[]) => {
-      cache.set(keys.get(text)!, vector)
-      resolved.set(text, vector)
-      if (cache.size > MAX_VECTOR_CACHE) {
-        const oldest = cache.keys().next().value
-        if (oldest !== undefined) cache.delete(oldest)
-      }
+  const insert = (text: string, vector: number[]) => {
+    cache.set(keys.get(text)!, vector)
+    resolved.set(text, vector)
+    if (cache.size > MAX_VECTOR_CACHE) {
+      const oldest = cache.keys().next().value
+      if (oldest !== undefined) cache.delete(oldest)
     }
+  }
+  const reembedAll = async () => {
+    cache.clear()
+    const uniqueTexts = [...keys.keys()]
+    const fresh = await localVectors(port, uniqueTexts, signal)
+    for (const [i, text] of uniqueTexts.entries()) insert(text, fresh[i]!)
+  }
+  if (missing.length) {
     const vectors = await localVectors(port, missing, signal)
     const dim = vectors[0]?.length
     const mismatch = dim !== undefined && [...resolved.values()].some(vector => vector.length !== dim)
-    if (mismatch) {
-      cache.clear()
-      const uniqueTexts = [...keys.keys()]
-      const fresh = await localVectors(port, uniqueTexts, signal)
-      for (const [i, text] of uniqueTexts.entries()) insert(text, fresh[i]!)
-    } else {
-      for (const [i, text] of missing.entries()) insert(text, vectors[i]!)
-    }
+    if (mismatch) await reembedAll()
+    else for (const [i, text] of missing.entries()) insert(text, vectors[i]!)
+  } else if (new Set([...resolved.values()].map(vector => vector.length)).size > 1) {
+    await reembedAll()
   }
   return texts.map(text => resolved.get(text)!)
 }

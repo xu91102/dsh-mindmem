@@ -52,6 +52,7 @@ it.each([
   'Use bearer validation in middleware',
   'We check bearer credentials on every request',
   'my token is expired',
+  'The token is valid for 15 minutes',
   '令牌过期时间设为 15 分钟',
 ])('allows engineering discussions mentioning auth/token terms: %s', text => {
   expect(sensitive(text)).toBe(false)
@@ -125,7 +126,7 @@ it('handles writeIntent across default and autoExtract modes for real developer 
 
   expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', defaultCfg).mayWrite).toBe(false)
   expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', autoCfg).mayWrite).toBe(true)
-  expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', autoCfg).whole).toBe(true)
+  expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', autoCfg).review).toBe(true)
 
   expect(writeIntent('我们后端认证统一用 JWT token，过期时间 15 分钟', autoCfg).mayWrite).toBe(true)
 

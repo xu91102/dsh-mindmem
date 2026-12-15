@@ -104,6 +104,5 @@ export function writeIntent(
   const autoMode = Boolean(config.autoExtract || config.projectStatements || config.teamStatements || config.workflowStatements)
   const mayWrite = !skipWrite && !temporary && (autoMode ? (!!statement || durable || !isTrivialTurn(scope)) : (!!statement || durable))
   const review = autoMode && !statement && !durable
-  const whole = Boolean(autoMode && !statement && !durable)
-  return { statement, confirmOnly, durable, review, mayWrite, whole }
+  return { statement, confirmOnly, durable, review, mayWrite }
 }

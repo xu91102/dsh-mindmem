@@ -186,7 +186,7 @@ export async function recent(session: Session, limit: number): Promise<string[]>
  */
 export async function reason(
   ctx: Context, session: Session, route: ModelSelection, task: string, context: string[],
-  slots: Slot[], pool: Evidence[], writing: { mayWrite: boolean; whole?: boolean; autoMode?: boolean }, config: Config, signal: AbortSignal,
+  slots: Slot[], pool: Evidence[], writing: { mayWrite: boolean; autoMode?: boolean }, config: Config, signal: AbortSignal,
   needs: string[] = [],
 ): Promise<Choice | undefined> {
   const { mayWrite, autoMode = Boolean(config.autoExtract || config.projectStatements || config.teamStatements || config.workflowStatements) } = writing

@@ -449,7 +449,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const entries = await projects.read(cwd)
       timer.signal.throwIfAborted()
       if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task) || privateInput(task)) return decision
-      const { statement, confirmOnly, durable, review, mayWrite, whole } = writeIntent(task, config)
+      const { statement, confirmOnly, durable, review, mayWrite } = writeIntent(task, config)
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries = await verifyAll(ctx, cwd, entries, timer.signal)
       if (!verifiedEntries.length && !mayWrite) return decision
@@ -462,6 +462,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         maxTokens: Math.min(config.maxTokens, config.simpleMaxTokens ?? config.maxTokens),
       }
       const explicitRecall = /记忆|记得|回忆|之前|先前|过去|上次|保存过|\b(?:recall|remind|saved|memory|memories|previously)\b/iu.test(task)
+      const metaRecall = /记忆|记得|回忆|保存过|\b(?:recall|remind|saved\s+memor(?:y|ies)|my\s+memor(?:y|ies)|what\s+(?:did|do)\s+(?:you|we)\s+(?:remember|save))\b/iu.test(task)
       const localEligible = verifiedEntries.every(entry =>
         !entry.key.startsWith('global:')
         && !entry.key.startsWith('lesson:')
@@ -469,7 +470,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         && (entry.kind === 'project' || entry.kind === 'decision')
         && entry.slot !== 'user.preferences')
       const originals = localEligible && verifiedEntries.every(entry => !entry.slot && entry.cue === entry.quote)
-      const localQuestion = config.localEvidence === true && !mayWrite && localEligible
+      const localQuestion = config.localEvidence === true && !metaRecall && !mayWrite && localEligible
         && isQuestion(task) && (!context.length || !isFollowUp(task))
       const reviewWidth = mayWrite ? undefined : config.evidenceCandidates
       const query = localQuestion ? task : [task, ...context].join('\n')
@@ -502,7 +503,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const episodes = localQuestion && semantic ? pool.map(entry => entry.key) : local ? directRead(task, pool) : undefined
       const choice: Choice | undefined = episodes
         ? { slots: [], episodes }
-        : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, { mayWrite, whole }, limits, timer.signal, plan.needs).catch(() => {
+        : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, { mayWrite }, limits, timer.signal, plan.needs).catch(() => {
           ctx.logger.warn('mindmem: selector unavailable, discarding model proposals')
           return undefined
         })

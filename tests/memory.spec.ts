@@ -1529,6 +1529,26 @@ it('keeps localQuestion safe for preferences and elliptical follow-ups while pre
     expect((await fastCtx.send('q2', '之前发布流程是什么？')).join('')).toContain('Cobalt')
     expect((await fastCtx.send('q3', 'What is the memory limit for Node.js?')).join('')).toContain('4GB')
     expect(fastCtx.adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
+
+    const recallCtx = await setup([
+      'ok',
+      '{"tau":"Use the saved location","S":["address"],"V":[]}', 'ok',
+      '{"tau":"Use the saved location","S":["address"],"V":[]}', 'ok',
+      '{"tau":"Use the saved location","S":["address"],"V":[]}', 'ok',
+      '{"tau":"Use the saved location","S":["address"],"V":[]}', 'ok',
+    ], {
+      ...config, semanticPort: 48626, localEvidence: true,
+    })
+    await recallCtx.send('addr', 'memory set address Meet at the north gate')
+    for (const q of [
+      '请回忆一下集合地点',
+      'Where is the place I asked you to recall?',
+      'Remind me of the meeting location.',
+      '保存过什么规则？',
+    ]) {
+      expect((await recallCtx.send(q, q)).join('')).toContain('north gate')
+    }
+    expect(recallCtx.adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(4)
   } finally { post.mockRestore() }
 })
 
