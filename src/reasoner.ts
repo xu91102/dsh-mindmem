@@ -115,9 +115,10 @@ function normalizeRemember(
   if (raw.key.startsWith('global:')) return
   const candidateKey = keySchema.safeParse(raw.key).success
     ? raw.key
-    : raw.key.replace(/[^\p{L}\p{N}_.:-]+/gu, '-').replace(/^-+|-+$/gu, '')
+    : raw.key.replace(/[^\p{L}\p{N}_.:-]+/gu, '-').replace(/^-+/u, '').replace(/-+$/u, '')
   if (!keySchema.safeParse(candidateKey).success || candidateKey.startsWith('global:')) return
-  const kind = kindAliases[raw.kind.toLowerCase()] ?? 'project'
+  const rawKind = raw.kind.toLowerCase()
+  const kind = Object.hasOwn(kindAliases, rawKind) ? kindAliases[rawKind]! : 'project'
   const slotParsed = dimension.safeParse(raw.slot)
   const slot = slotParsed.success ? slotParsed.data : undefined
   const cue = raw.cue.trim()

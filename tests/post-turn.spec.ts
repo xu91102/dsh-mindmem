@@ -303,10 +303,11 @@ it('AC-4: protects pinned/manual/user entries from execution overwrite, deduplic
   const quote1 = 'pass --frozen-lockfile in CI'
   const quote2 = 'second lesson on same slug'
   const quote3 = 'third lesson evicts auto before manual'
-  const env = await createEnv([], { maxEntries: 2, consolidateEvery: 2, consolidationWindow: 4 })
+  const env = await createEnv([], { maxEntries: 3, consolidateEvery: 2, consolidationWindow: 4 })
   registerShellTool(env.ctx, () => 'CI ok')
 
-  let mode: 'overwrite-user' | 'store-collision' | 'evict' = 'overwrite-user'
+  let mode: 'overwrite-user' | 'overwrite-pinned' | 'store-collision' | 'evict' = 'overwrite-user'
+  let onReflectionDone: (() => void) | undefined
   vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (options) {
     if (options.purpose === 'mindmem') {
       const msg = options.messages[0]!.content[0]!
@@ -314,48 +315,73 @@ it('AC-4: protects pinned/manual/user entries from execution overwrite, deduplic
       if (text.includes('toolSteps')) {
         const steps = (JSON.parse(text) as { toolSteps: { seq: number }[] }).toolSteps
         const seqs = steps.slice(-2).map(s => s.seq)
-        if (mode === 'overwrite-user') {
-          yield* textResponse(JSON.stringify({
-            decision: 'update',
-            lesson: { key: 'lesson:core', slot: 'project.pitfalls', cue: 'ci', quote: quote1, evidenceSeqs: seqs },
-          }))
-          return
-        }
-        if (mode === 'store-collision') {
+        try {
+          if (mode === 'overwrite-user') {
+            yield* textResponse(JSON.stringify({
+              decision: 'update',
+              lesson: { key: 'lesson:core', slot: 'project.pitfalls', cue: 'ci', quote: quote1, evidenceSeqs: seqs },
+            }))
+            return
+          }
+          if (mode === 'overwrite-pinned') {
+            yield* textResponse(JSON.stringify({
+              decision: 'update',
+              lesson: { key: 'lesson:pinned-core', slot: 'project.pitfalls', cue: 'ci pinned', quote: quote1, evidenceSeqs: seqs },
+            }))
+            return
+          }
+          if (mode === 'store-collision') {
+            yield* textResponse(JSON.stringify({
+              decision: 'store',
+              lesson: { key: 'lesson:core', slot: 'project.pitfalls', cue: 'ci second', quote: quote2, evidenceSeqs: seqs },
+            }))
+            return
+          }
           yield* textResponse(JSON.stringify({
             decision: 'store',
-            lesson: { key: 'lesson:core', slot: 'project.pitfalls', cue: 'ci second', quote: quote2, evidenceSeqs: seqs },
+            lesson: { key: 'lesson:third', slot: 'project.pitfalls', cue: 'ci third', quote: quote3, evidenceSeqs: seqs },
           }))
           return
+        } finally {
+          onReflectionDone?.()
         }
-        yield* textResponse(JSON.stringify({
-          decision: 'store',
-          lesson: { key: 'lesson:third', slot: 'project.pitfalls', cue: 'ci third', quote: quote3, evidenceSeqs: seqs },
-        }))
-        return
       }
       yield* textResponse(JSON.stringify({ tau: 'No applicable memory', S: [], V: [] }))
       return
     }
     const toolCount = options.messages.filter(m => m.role === 'tool').length
     if (toolCount === 0) { yield* toolCallResponse('c1', 'run_shell', { cmd: 'pnpm test' }); return }
-    const answer = mode === 'overwrite-user' ? quote1 : mode === 'store-collision' ? quote2 : quote3
+    const answer = mode === 'overwrite-user' || mode === 'overwrite-pinned' ? quote1 : mode === 'store-collision' ? quote2 : quote3
     yield* textResponse('Confirmed: ' + answer)
   })
 
-  // Manual lesson:core exists
+  // Manual and pinned entries exist
   await env.send('manual', 'memory set lesson:core manual core lesson')
+  await env.send('pinned-set', 'memory set lesson:pinned-core pinned core lesson')
+  await env.send('pinned-pin', 'memory pin lesson:pinned-core')
   expect((await env.send('check0', 'memory list')).mindmem.join('')).toContain('manual core lesson')
+  expect((await env.send('check0p', 'memory list')).mindmem.join('')).toContain('pinned core lesson')
 
   // Execution update targeting manual key must be refused
+  const waitManualUpdate = new Promise<void>((resolve) => { onReflectionDone = resolve })
   await env.send('t1', 'Check CI run')
-  await new Promise(resolve => setTimeout(resolve, 60))
+  await waitManualUpdate
   let listed = (await env.send('check1', 'memory list')).mindmem.join('')
   expect(listed).toContain('manual core lesson')
   expect(listed).not.toContain(quote1)
 
+  // Execution update targeting pinned key must also be refused
+  mode = 'overwrite-pinned'
+  const waitPinnedUpdate = new Promise<void>((resolve) => { onReflectionDone = resolve })
+  await env.send('t1p', 'Check CI pinned run')
+  await waitPinnedUpdate
+  listed = (await env.send('check1p', 'memory list')).mindmem.join('')
+  expect(listed).toContain('pinned core lesson')
+  expect(listed).not.toContain(quote1)
+
   // Execution store with colliding key gets deduplicated suffix instead of failing silently
   mode = 'store-collision'
+  onReflectionDone = undefined
   await env.send('t2', 'Check CI run 2')
   await vi.waitFor(async () => {
     listed = (await env.send('check2-' + Math.random().toString(36).slice(2), 'memory list')).mindmem.join('')
@@ -363,12 +389,13 @@ it('AC-4: protects pinned/manual/user entries from execution overwrite, deduplic
     expect(listed).toContain(quote2)
   })
 
-  // Third lesson evicts auto execution entry before manual core lesson under maxEntries: 2
+  // Fourth entry under maxEntries: 3 evicts auto execution entry before pinned/manual core lessons
   mode = 'evict'
   await env.send('t3', 'Check CI run 3')
   await vi.waitFor(async () => {
     listed = (await env.send('check3-' + Math.random().toString(36).slice(2), 'memory list')).mindmem.join('')
     expect(listed).toContain('manual core lesson')
+    expect(listed).toContain('pinned core lesson')
     expect(listed).toContain('"key":"lesson:third"')
   })
 })
@@ -551,4 +578,76 @@ it('AC-6: drops tampered execution lessons during verify, consolidates lessons w
   await hangEnv.send('hang-turn', 'Run tool check')
   await reflectionStarted.promise
   await expect(hangEnv.ctx.fiber.dispose()).resolves.toBeUndefined()
+})
+
+it('redacts JSON-escaped secrets in tool payloads and suppresses multi-steered refusals on step >= 2', async () => {
+  // 1) JSON-formatted secrets inside tool arguments/results must NOT leak into reflection prompts
+  const secretEnv = await createEnv([])
+  let stepCall = 0
+  registerShellTool(secretEnv.ctx, () => {
+    stepCall++
+    return stepCall === 1 ? '{"password":"mysecret123"}' : 'clean passing output'
+  })
+  const reflectionInputs: string[] = []
+  const secretQuote = 'keep clean output verified'
+  const reflected = Promise.withResolvers<void>()
+  vi.spyOn(secretEnv.adapter, 'stream').mockImplementation(async function* (options) {
+    if (options.purpose === 'mindmem') {
+      const msg = options.messages[0]!.content[0]!
+      const text = msg.type === 'text' ? msg.text : ''
+      if (text.includes('toolSteps')) {
+        reflectionInputs.push(text)
+        const parsed = JSON.parse(text) as { toolSteps: { seq: number; isError: boolean }[] }
+        const passSeqs = parsed.toolSteps.filter(s => !s.isError).map(s => s.seq)
+        yield* textResponse(JSON.stringify({
+          decision: 'store',
+          lesson: { key: 'lesson:clean-check', slot: 'project.pitfalls', cue: 'clean check', quote: secretQuote, evidenceSeqs: passSeqs },
+        }))
+        reflected.resolve()
+        return
+      }
+      yield* textResponse(JSON.stringify({ tau: 'No applicable memory', S: [], V: [] }))
+      return
+    }
+    const toolCount = options.messages.filter(m => m.role === 'tool').length
+    if (toolCount === 0) { yield* toolCallResponse('s1', 'run_shell', { payload: '{"api_key":"secret_val_123"}' }); return }
+    if (toolCount === 1) { yield* toolCallResponse('s2', 'run_shell', { cmd: 'echo ok' }); return }
+    yield* textResponse('Done: ' + secretQuote)
+  })
+  await secretEnv.send('sec-turn', 'Run checks without leaking secrets')
+  await reflected.promise
+  expect(reflectionInputs).toHaveLength(1)
+  expect(reflectionInputs[0]).not.toContain('secret_val_123')
+  expect(reflectionInputs[0]).not.toContain('mysecret123')
+  expect(reflectionInputs[0]).toContain('clean passing output')
+
+  // 2) Steered refusal on step >= 2 followed by a benign steered message must still suppress reflection
+  const steerEnv = await createEnv([])
+  const toolStarted = Promise.withResolvers<void>()
+  const releaseTool = Promise.withResolvers<void>()
+  registerShellTool(steerEnv.ctx, async () => {
+    toolStarted.resolve()
+    await releaseTool.promise
+    return 'steered ok'
+  })
+  vi.spyOn(steerEnv.adapter, 'stream').mockImplementation(async function* (options) {
+    if (options.purpose === 'mindmem') {
+      yield* textResponse(JSON.stringify({ decision: 'skip' }))
+      return
+    }
+    const toolCount = options.messages.filter(m => m.role === 'tool').length
+    if (toolCount === 0) { yield* toolCallResponse('st1', 'run_shell', { cmd: 'run' }); return }
+    yield* textResponse('Completed steered turn.')
+  })
+  const handle = await steerEnv.ctx.agents.create({
+    sessionId: SessionId('steer-multi'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd: steerEnv.dir },
+  })
+  handle.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Run check' }], source: { kind: 'user' } }))
+  await toolStarted.promise
+  handle.agent.steer(createUserMessage({ content: [{ type: 'text', text: '请不要记住这件事' }], source: { kind: 'user' } }))
+  handle.agent.steer(createUserMessage({ content: [{ type: 'text', text: '继续运行即可' }], source: { kind: 'user' } }))
+  releaseTool.resolve()
+  await handle.agent.whenIdle()
+  await new Promise(resolve => setTimeout(resolve, 40))
+  expect(steerEnv.adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
 })

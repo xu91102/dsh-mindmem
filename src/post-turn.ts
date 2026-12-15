@@ -83,6 +83,21 @@ export function canonicalToolEventPayload(event: SessionEvent<'tool/call'> | Ses
   ])
 }
 
+/** Check raw unescaped tool text, unescaped nested quotes, and canonical payload so escaping cannot hide secrets or PII. */
+export function isSensitiveToolEvent(event: SessionEvent<'tool/call'> | SessionEvent<'tool/result'>): boolean {
+  const payload = canonicalToolEventPayload(event)
+  const raw = event.type === 'tool/call'
+    ? event.data.name + '\n' + event.data.arguments
+    : rawContentBlocksText(event.data.message.content) + '\n' + (event.data.error?.reason ?? '')
+  const unescaped = raw.replace(/\\+(["'])/gu, '$1').replace(/\\+[nrt]/gu, ' ')
+  return sensitive(raw)
+    || privateInput(raw)
+    || sensitive(unescaped)
+    || privateInput(unescaped)
+    || sensitive(payload)
+    || privateInput(payload)
+}
+
 async function resolveInsideWorkspace(realCwd: string, candidate: string) {
   const trimmed = candidate.trim()
   if (!trimmed || isAbsolute(trimmed)) return
@@ -155,7 +170,7 @@ function boundedSummary(raw: string): string {
 export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/call'> | SessionEvent<'tool/result'>): void {
   if (trace.suppressed || event.data.turn !== trace.turn) return
   const payload = canonicalToolEventPayload(event)
-  const isSensitive = sensitive(payload) || privateInput(payload)
+  const isSensitive = isSensitiveToolEvent(event)
   const callId = event.type === 'tool/call' ? event.data.callId : event.data.message.toolCallId
   const name = event.type === 'tool/call'
     ? event.data.name
@@ -216,7 +231,7 @@ const reflectionResponse = z.object({
     cue: z.string().trim().optional(),
     quote: z.string().optional(),
     evidenceSeqs: z.array(z.int().nonnegative()).optional(),
-    filePaths: z.array(z.string()).optional(),
+    filePaths: z.array(z.string()).max(16).optional(),
   }).optional(),
 })
 
@@ -273,6 +288,7 @@ export async function reflectTurn(
   const decision: 'store' | 'update' = parsed.data.decision ?? 'store'
   const { lesson } = parsed.data
   if (!lesson.key || !lesson.key.startsWith('lesson:') || !keySchema.safeParse(lesson.key).success) return
+  if (sensitive(lesson.key) || privateInput(lesson.key)) return
   const cue = lesson.cue?.trim()
   const quote = lesson.quote?.trim()
   if (!cue || !quote || sensitive(cue) || privateInput(cue) || sensitive(quote) || privateInput(quote)) return

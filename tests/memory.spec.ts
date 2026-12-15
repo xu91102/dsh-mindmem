@@ -1738,6 +1738,10 @@ it('tolerates benign extra fields, kind aliases, and invalid slots under autoExt
     decision: 'store',
     remember: { key: 'global:sneaky', kind: 'preference', cue: 'global', quote: '我们默认用空格缩进' },
   })
+  const replyProto = JSON.stringify({
+    decision: 'store',
+    remember: { key: 'proto-safe', kind: 'constructor', cue: 'proto rule', quote: '请勿用原型属性命名类型' },
+  })
   const { send } = await setup([reply1, 'ok', reply2, 'ok', 'ok'], { ...config, autoExtract: true })
   await send('t1', '本项目统一使用 pnpm 工作区')
   await send('t2', 'CI 构建必须携带 --frozen-lockfile')
@@ -1748,6 +1752,10 @@ it('tolerates benign extra fields, kind aliases, and invalid slots under autoExt
   expect(list).toContain('"key":"lesson:ci-flag"')
   expect(list).toContain('"kind":"lesson"')
   expect(list).toContain('CI 构建必须携带 --frozen-lockfile')
+
+  const protoCheck = await setup([replyProto, 'ok', 'ok'], { ...config, autoExtract: true })
+  await protoCheck.send('p', '请勿用原型属性命名类型')
+  expect((await protoCheck.send('pl', 'memory list')).join('')).toContain('"key":"proto-safe"')
 
   const globalCheck = await setup([rejectGlobal, 'ok', 'ok'], { ...config, autoExtract: true })
   await globalCheck.send('g', '我们默认用空格缩进')

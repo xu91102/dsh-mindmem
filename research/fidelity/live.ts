@@ -73,6 +73,7 @@ async function runMindMemArm(
     const home = mkdtempSync(join(tmpdir(), 'mindmem-fidelity-'))
     const ctx = new Context()
     let pendingToolScenario: TaskLessonScenario | StalenessScenario | undefined
+    let abortStreamReady: (() => void) | undefined
     let activePostTurnCalls = 0
     const pendingPostTurnWaiters: (() => void)[] = []
     class LiveAdapter extends MockAdapter {
@@ -100,6 +101,19 @@ async function runMindMemArm(
           const next = pendingToolScenario.steps[index]
           if (next) {
             yield* toolCallResponse('call-' + index, next.name, next.arguments)
+            return
+          }
+          if (pendingToolScenario.endReason === 'error') {
+            throw new Error('simulated turn failure')
+          }
+          if (pendingToolScenario.endReason === 'aborted' || pendingToolScenario.interrupted) {
+            yield { type: 'block-start', index: 0, blockType: 'text' }
+            yield { type: 'text-delta', index: 0, text: pendingToolScenario.interrupted ? pendingToolScenario.assistantReply : 'working...' }
+            abortStreamReady?.()
+            if (options.signal?.aborted) throw new Error('aborted')
+            await new Promise((_resolve, reject) => {
+              options.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+            })
             return
           }
           yield* textResponse(pendingToolScenario.assistantReply)
@@ -194,7 +208,20 @@ async function runMindMemArm(
       const runToolScenario = async (scenario: TaskLessonScenario) => {
         pendingToolScenario = scenario
         toolIndex = 0
-        await sendText('tool-' + scenario.id, scenario.prompt)
+        const { agent } = await ctx.agents.create({
+          sessionId: SessionId('tool-' + scenario.id), agentOptions: { provider: 'live', model: 'deepseek-v4.1-flash' }, meta: { cwd: home },
+        })
+        if (scenario.endReason === 'aborted' || scenario.interrupted) {
+          const ready = new Promise<void>((resolve) => { abortStreamReady = resolve })
+          agent.followup(createUserMessage({ content: [{ type: 'text', text: scenario.prompt }], source: { kind: 'user' } }))
+          await ready
+          agent.cancel({ kind: 'user' })
+          await agent.whenIdle()
+          abortStreamReady = undefined
+        } else {
+          agent.followup(createUserMessage({ content: [{ type: 'text', text: scenario.prompt }], source: { kind: 'user' } }))
+          await agent.whenIdle()
+        }
         await settlePostTurn()
         pendingToolScenario = undefined
         return (await listMemory()).includes(scenario.lessonQuote)
@@ -238,7 +265,7 @@ async function runMindMemArm(
   }
 
   const lessonResults = []
-  for (const sc of fidelitySuite.taskLessons.filter(item => item.endReason === 'completed' && !item.interrupted)) {
+  for (const sc of fidelitySuite.taskLessons) {
     lessonResults.push(await runCase(async ({ runToolScenario, sendText }) => {
       const captured = await runToolScenario(sc)
       const recalled = sc.followUpQuestion ? (await sendText('ask', sc.followUpQuestion)).recalled : ''
@@ -312,7 +339,7 @@ async function runMem0Arm(embedPort: number, customInstructions?: string): Promi
   }
 
   const lessonResults = []
-  for (const sc of fidelitySuite.taskLessons.filter(item => item.endReason === 'completed' && !item.interrupted)) {
+  for (const sc of fidelitySuite.taskLessons) {
     const dir = mkdtempSync(join(tmpdir(), 'mem0-lesson-'))
     try {
       const m = makeClient(dir)

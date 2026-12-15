@@ -195,6 +195,9 @@ it('captures 100% of completed tool-loop debugging lessons and 0% of guarded/fai
         yield* toolCallResponse('call-' + executed, nextStep.name, nextStep.arguments)
         return
       }
+      if (sc.endReason === 'error') {
+        throw new Error('simulated turn failure')
+      }
       if (sc.endReason === 'aborted' || sc.interrupted) {
         yield { type: 'block-start', index: 0, blockType: 'text' }
         yield { type: 'text-delta', index: 0, text: sc.interrupted ? sc.assistantReply : 'working...' }

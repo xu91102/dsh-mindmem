@@ -21,6 +21,7 @@ import {
   assistantRawText,
   canonicalToolEventPayload,
   detectStaleFiles,
+  isSensitiveToolEvent,
   observeAssistantEvent,
   observeToolEvent,
   reflectTurn,
@@ -225,8 +226,9 @@ async function verify(ctx: Context, cwd: string, item: MindMemEntry, signal: Abo
         if (ev.session.cwd !== cwd || ev.session.parentSession || ev.session.origin) return false
         if (ev.target.type !== anchor.type || ev.target.time !== anchor.time) return false
         if (ev.target.type !== 'tool/call' && ev.target.type !== 'tool/result') return false
+        if (ev.target.data.turn !== target.data.turn) return false
         const payload = canonicalToolEventPayload(ev.target)
-        if (sensitive(payload) || privateInput(payload) || fingerprint(payload) !== anchor.digest) return false
+        if (isSensitiveToolEvent(ev.target) || fingerprint(payload) !== anchor.digest) return false
         return ev.target.type === 'tool/result' && !ev.target.data.message.isError ? 'pass' : 'ok'
       }))
       if (checked.some(status => status === false) || !checked.includes('pass')) return
@@ -424,7 +426,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   const lifetime = new AbortController()
   const trackJob = (job: Promise<void>) => {
     jobs.add(job)
-    void job.then(() => jobs.delete(job))
+    void job.finally(() => jobs.delete(job))
   }
   const maybeConsolidate = async (session: Session, cwd: string, route: ModelSelection, lesson: boolean) => {
     if (lifetime.signal.aborted) return
@@ -447,7 +449,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }
   ctx.effect(() => async () => {
     lifetime.abort()
-    await Promise.all(jobs)
+    await Promise.allSettled(jobs)
     vectorCache.clear()
     await projects.close()
   })
@@ -543,7 +545,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
             payload = buildValue(false)
             if (Buffer.byteLength(JSON.stringify(payload)) > config.maxContextBytes) return
           }
-          const stored = await projects.change(trace.cwd, key, previous, payload)
+          const validLessonRevs = new Set(verifiedLessons.map(revision))
+          const unavailable = new Set(
+            entries.filter(item => item.key.startsWith('lesson:')).map(revision).filter(id => !validLessonRevs.has(id)),
+          )
+          const stored = await projects.change(trace.cwd, key, previous, payload, unavailable)
           if (stored) await maybeConsolidate(session, trace.cwd, trace.route, true)
         })().catch(() => {
           ctx.logger.warn('mindmem: failed to publish post-turn lesson')
@@ -555,16 +561,25 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   ctx.on('agent/pre-step', async ({ agent, modelSelection, turn, signal }, next): Promise<PreStepDecision> => {
     const decision = await next()
     if (decision.kind === 'reject' || signal.aborted) return decision
-    const message = decision.messages.findLast(item => item.source.kind === 'user')
+    const userMessages = decision.messages.filter(item => item.source.kind === 'user')
+    const message = userMessages.at(-1)
     const { session } = agent
     const cwd = workspace(ctx, session)
+    const shouldSuppressText = (text: string) =>
+      /^memory(?:\s|$)/u.test(text)
+      || sensitive(text)
+      || Buffer.byteLength(text) > config.maxInputBytes
+      || optedOut(text)
+      || privateInput(text)
+      || declinesMemory(text)
+    const steerSuppressed = userMessages.some((item) => {
+      const text = rawDirectText(item)
+      return text === undefined || shouldSuppressText(text)
+    })
     const activeTrace = config.postTurnLessons ? traces.get(session) : undefined
     if (activeTrace && activeTrace.turn === turn) {
       activeTrace.route = modelSelection
-      const steer = message ? rawDirectText(message) : undefined
-      if (steer && (sensitive(steer) || optedOut(steer) || privateInput(steer) || declinesMemory(steer) || Buffer.byteLength(steer) > config.maxInputBytes)) {
-        activeTrace.suppressed = true
-      }
+      if (steerSuppressed) activeTrace.suppressed = true
     }
     if (!message || !cwd) return decision
     const raw = rawDirectText(message)
@@ -602,7 +617,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         startSuppressedTrace()
         return decision
       }
-      if (config.postTurnLessons && traces.get(session)?.turn !== turn) {
+      if (steerSuppressed) {
+        startSuppressedTrace()
+      } else if (config.postTurnLessons && traces.get(session)?.turn !== turn) {
         traces.set(session, { turn, cwd, route: modelSelection, userPrompt: task, suppressed: false, tools: [] })
       }
       const { confirmOnly, mayWrite } = writeIntent(task, config)
