@@ -261,3 +261,29 @@ it('stores and recalls coding conventions mentioning JWT token and bearer token'
   const recalled = run('claude', 'JWT token 怎么校验？').hookSpecificOutput?.additionalContext ?? ''
   expect(recalled).toContain('JWT token')
 })
+
+it('refuses a 97th unpinned note when 96 pinned notes fill the project and handles clock rollback safely', () => {
+  const { run, home } = isolated()
+  expect(run('codex', 'mindmem set p0 Pinned 0').reason).toContain('Saved')
+  const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    const now = Date.now()
+    const seed = db.prepare("INSERT INTO notes (project, key, quote, session, time, pinned) SELECT project, ?, ?, session, ?, 1 FROM notes WHERE key = 'p0'")
+    db.prepare("UPDATE notes SET pinned = 1 WHERE key = 'p0'").run()
+    for (let i = 1; i < 96; i++) seed.run('p' + i, 'Pinned ' + i, now - i)
+  } finally {
+    db.close()
+  }
+  expect(run('codex', 'mindmem set overflow Should fail').reason).toContain('full of pinned notes')
+  expect(run('codex', 'mindmem show overflow').reason).toContain('No matching')
+  expect(run('codex', 'mindmem set p0 Updated pinned 0').reason).toContain('Saved')
+
+  const db2 = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    db2.prepare('UPDATE notes SET time = ?').run(Date.now() + 86400000)
+  } finally {
+    db2.close()
+  }
+  expect(run('codex', 'mindmem set fresh Current after rollback').reason).toContain('Saved')
+  expect(run('codex', 'mindmem show fresh').reason).toContain('Current after rollback')
+})

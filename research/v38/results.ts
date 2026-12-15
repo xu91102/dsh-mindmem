@@ -103,7 +103,8 @@ export function extraction(root: string, originals: Set<string>) {
       durableMissesBeforeCall: values.filter(r => r.group !== 'temporary' && !r.scoped && !r.costs.length).length,
       durableMissesAfterCall: values.filter(r => r.group !== 'temporary' && !r.scoped && r.costs.length).length,
       calls: sum(values.map(r => r.costs.length)), meanDS: mean(usage),
-      totalDS: sum(usage) }
+      totalDS: sum(usage),
+      cachedTokens: sum(values.map(r => sum(r.costs.map(c => c.cachedInput ?? 0)))) }
   }
   return { total: seen.size, perGroup: 100, mindmem: report('team'), mem0: report('mem0'), incompleteAttempts: failed,
     authoring: { calls: generated.length, tokens: sum(generated), incompleteAttempts: generation.finish() } }

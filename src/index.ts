@@ -206,6 +206,7 @@ async function verifyAll(
 ): Promise<Evidence[]> {
   const results: (Evidence | undefined)[] = Array(entries.length)
   for (let i = 0; i < entries.length; i += concurrency) {
+    signal.throwIfAborted()
     const batch = entries.slice(i, i + concurrency)
     const verified = await Promise.all(batch.map(entry => verify(ctx, cwd, entry, signal)))
     for (const [offset, item] of verified.entries()) results[i + offset] = item
@@ -214,8 +215,17 @@ async function verifyAll(
 }
 
 function isFollowUp(task: string): boolean {
-  return /^(?:继续|接着|下一步|照做|\b(?:continue|go ahead|next step)\b)/iu.test(task)
-    || /(?:它|那个|这个|上面|刚才|上述)|\b(?:it|that|this one|those|above|earlier|same)\b/iu.test(task)
+  const trimmed = task.trim()
+  if (trimmed.length <= 12 && !/[A-Z][A-Za-z0-9_-]{2,}/u.test(trimmed)) return true
+  return /^(?:继续|接着|下一步|照做|\b(?:continue|go ahead|next step)\b)/iu.test(trimmed)
+    || /(?:它|那个|上面|刚才|上述|他们|她|他)|这(?!(?:个|里)?(?:项目|仓库|目录))/u.test(trimmed)
+    || /\b(?:it|that|this|these|those|this one|above|earlier|same|he|she|they|him|her|them|his|their)\b/iu.test(trimmed)
+}
+
+function sameScope(a: string, b: string) {
+  if (a.startsWith('global:') || b.startsWith('global:')) return a.startsWith('global:') && b.startsWith('global:')
+  if (a.startsWith('lesson:') || b.startsWith('lesson:')) return a.startsWith('lesson:') && b.startsWith('lesson:')
+  return true
 }
 
 function declaration(task: string, stated: string | undefined, proposed: Choice['remember']): Pending['fact'] | undefined {
@@ -258,6 +268,9 @@ async function manage(
   if (match[1] === 'set') {
     const quote = words.join(' ').trim()
     if (!quote) return usage
+    if (!previous && entries.filter(item => sameScope(item.key, key) && item.pinned).length >= config.maxEntries) {
+      return 'Project memory is full of pinned entries. Unpin or forget one first.'
+    }
     let kind: MindMemEntry['kind'] = 'project'
     if (key.startsWith('global:')) kind = 'preference'
     else if (key.startsWith('lesson:')) kind = 'lesson'
@@ -449,9 +462,14 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         maxTokens: Math.min(config.maxTokens, config.simpleMaxTokens ?? config.maxTokens),
       }
       const explicitRecall = /记忆|记得|回忆|之前|先前|过去|上次|保存过|\b(?:recall|remind|saved|memory|memories|previously)\b/iu.test(task)
-      const hasCrossLayer = verifiedEntries.some(entry => entry.key.startsWith('global:') || entry.key.startsWith('lesson:') || !!entry.synthesis)
-      const originals = !hasCrossLayer && verifiedEntries.every(entry => entry.kind === 'project' && !entry.slot && entry.cue === entry.quote)
-      const localQuestion = config.localEvidence === true && !mayWrite && !explicitRecall && !hasCrossLayer
+      const localEligible = verifiedEntries.every(entry =>
+        !entry.key.startsWith('global:')
+        && !entry.key.startsWith('lesson:')
+        && !entry.synthesis
+        && (entry.kind === 'project' || entry.kind === 'decision')
+        && entry.slot !== 'user.preferences')
+      const originals = localEligible && verifiedEntries.every(entry => !entry.slot && entry.cue === entry.quote)
+      const localQuestion = config.localEvidence === true && !mayWrite && localEligible
         && isQuestion(task) && (!context.length || !isFollowUp(task))
       const reviewWidth = mayWrite ? undefined : config.evidenceCandidates
       const query = localQuestion ? task : [task, ...context].join('\n')

@@ -81,7 +81,9 @@ const devSet = new Set<string>(devDimensions)
 /** Map either a dev-native dimension or a legacy Appendix A dimension to its canonical dev slot. */
 export function normalizeDimension(value: string): DevDimension {
   if (devSet.has(value)) return value as DevDimension
-  return legacyMapping[value as (typeof legacyDimensions)[number]] ?? 'project.conventions'
+  return Object.hasOwn(legacyMapping, value)
+    ? legacyMapping[value as (typeof legacyDimensions)[number]]
+    : 'project.conventions'
 }
 
 /** Closed taxonomy accepting both dev-native slots and legacy Appendix A slots (normalized on parse). */

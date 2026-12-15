@@ -134,8 +134,13 @@ export class Projects {
         else delete next.pinned
         rest.unshift(next)
       }
-      if (rest.length) await table.put(id, trimEntries(rest, this.limit))
-      else await table.delete(id)
+      if (rest.length) {
+        const nextRows = trimEntries(rest, this.limit)
+        if (value && !nextRows.some(item => item.key === key)) return false
+        await table.put(id, nextRows)
+      } else {
+        await table.delete(id)
+      }
       return true
     })
     this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })

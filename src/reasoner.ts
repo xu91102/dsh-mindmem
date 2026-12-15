@@ -124,7 +124,8 @@ export function extractJson(raw: string): unknown {
     const inner = match[1]?.trim()
     if (!inner) continue
     try {
-      return JSON.parse(inner)
+      const parsed: unknown = JSON.parse(inner)
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) return parsed
     } catch { /* try next block */ }
   }
 
@@ -185,25 +186,21 @@ export async function recent(session: Session, limit: number): Promise<string[]>
  */
 export async function reason(
   ctx: Context, session: Session, route: ModelSelection, task: string, context: string[],
-  slots: Slot[], pool: Evidence[], writing: { mayWrite: boolean; whole: boolean; autoMode?: boolean }, config: Config, signal: AbortSignal,
+  slots: Slot[], pool: Evidence[], writing: { mayWrite: boolean; whole?: boolean; autoMode?: boolean }, config: Config, signal: AbortSignal,
   needs: string[] = [],
 ): Promise<Choice | undefined> {
-  const { mayWrite, whole, autoMode = Boolean(config.autoExtract || config.projectStatements || config.teamStatements || config.workflowStatements) } = writing
+  const { mayWrite, autoMode = Boolean(config.autoExtract || config.projectStatements || config.teamStatements || config.workflowStatements) } = writing
   if (autoMode && mayWrite && !slots.length && !pool.length && !context.length) {
     const policy = requestsRetention(task)
       ? autoExtractSystem + '\nNote: the user also asks to remember this for future sessions; still reject temporary overrides or secrets.'
       : autoExtractSystem
     const result = await request(ctx, session, route, policy, JSON.stringify({ task }), config, signal)
     if (result === undefined) return
-    if (whole) {
-      const parsed = autoResponse.parse(result)
-      if (parsed.decision === 'skip' || !parsed.remember) return { slots: [], episodes: [] }
-      const quote = parsed.remember.quote === undefined ? task : parsed.remember.quote.trim()
-      if (!quote || !task.includes(quote)) return
-      return { slots: [], episodes: [], remember: { ...parsed.remember, quote } }
-    }
-    const { remember } = z.strictObject({ remember: factSchema.optional() }).parse(result)
-    return { slots: [], episodes: [], remember }
+    const parsed = autoResponse.parse(result)
+    if (parsed.decision === 'skip' || !parsed.remember) return { slots: [], episodes: [] }
+    const quote = parsed.remember.quote === undefined ? task : parsed.remember.quote.trim()
+    if (!quote || !task.includes(quote)) return
+    return { slots: [], episodes: [], remember: { ...parsed.remember, quote } }
   }
   const system = !mayWrite ? recall : autoMode ? update + '\n' + autoPolicy : update
   const groups = group(slots)

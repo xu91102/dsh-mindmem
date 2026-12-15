@@ -1428,3 +1428,121 @@ it('stores and recalls coding conventions mentioning JWT token, bearer token, an
   const [recalled] = await send('ask', 'bearer token 和 password 哈希约定是什么？')
   expect(recalled).toContain('JWT token')
 })
+
+it('parses omitted quote and decision skip on durable turns under autoExtract', async () => {
+  const omittedQuote = JSON.stringify({
+    remember: { key: 'pkg', kind: 'project', slot: 'project.build_test', cue: '包管理器' },
+  })
+  const { send } = await setup([omittedQuote, 'ok', '{"decision":"skip"}', 'ok', 'ok'], {
+    ...config, autoExtract: true,
+  })
+  await send('durable-store', '本项目默认使用 pnpm')
+  expect((await send('list', 'memory list')).join('')).toContain('本项目默认使用 pnpm')
+
+  const fresh = await setup(['{"decision":"skip"}', 'ok', 'ok'], { ...config, autoExtract: true })
+  await fresh.send('durable-skip', '我们默认暂定采用 Beta 方案')
+  expect((await fresh.send('list', 'memory list')).join('')).toContain('No verified')
+})
+
+it('extracts JSON object even when preceded by a primitive fenced block and guards prototype keys in normalizeDimension', async () => {
+  const { extractJson } = await import('../src/reasoner.ts')
+  const { normalizeDimension } = await import('../src/slots.ts')
+  const raw = 'Notes:\n```\n123\n```\n```json\n{"tau":"ok","S":[],"V":[]}\n```'
+  expect(extractJson(raw)).toEqual({ tau: 'ok', S: [], V: [] })
+  expect(normalizeDimension('toString')).toBe('project.conventions')
+  expect(normalizeDimension('__proto__')).toBe('project.conventions')
+})
+
+it('refuses new writes when bucket is full of pinned entries and evicts auto entries before manual ones', async () => {
+  const { ctx } = await setup(['ok', 'ok', 'ok'], {
+    ...config, consolidateEvery: 1, consolidationWindow: 2, maxEntries: 2,
+  })
+  const agent = await ctx.agentLoop.create(SessionId('cap-admin'), {}, { cwd })
+  const run = async (args: string) => (await ctx.commands.execute(agent, '/memory ' + args, [], new AbortController().signal))?.result.text
+  expect(await run('set p1 Rule one')).toContain('已保存')
+  expect(await run('pin p1')).toContain('pinned')
+  expect(await run('set p2 Rule two')).toContain('已保存')
+  expect(await run('pin p2')).toContain('pinned')
+  expect(await run('set p3 Overflow')).toContain('full of pinned')
+  expect(await run('show p3')).toContain('not found')
+
+  const { send, adapter } = await setup([
+    'ok',
+    JSON.stringify({ tau: 'No applicable memory', S: [], V: [], remember: { key: 'auto1', kind: 'project', cue: 'a1', quote: '我们负责维护服务 A' } }),
+    'ok',
+    '{"updates":[]}',
+    JSON.stringify({ tau: 'No applicable memory', S: [], V: [], remember: { key: 'auto2', kind: 'project', cue: 'a2', quote: '我们负责维护服务 B' } }),
+    'ok',
+    '{"updates":[]}',
+    'ok',
+  ], {
+    ...config, autoExtract: true, consolidateEvery: 2, consolidationWindow: 2, maxEntries: 2,
+  })
+  await send('m', 'memory set manual-core Core manual convention')
+  await send('a1', '我们负责维护服务 A')
+  await vi.waitFor(() => { expect(adapter.requests).toHaveLength(4) })
+  await send('a2', '我们负责维护服务 B')
+  const list = (await send('check', 'memory list')).join('')
+  expect(list).toContain('Core manual convention')
+  expect(list).toContain('我们负责维护服务 B')
+  expect(list).not.toContain('我们负责维护服务 A')
+})
+
+it('keeps localQuestion safe for preferences and elliptical follow-ups while preserving temporal/technical fast path', async () => {
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({ data: input.map((text, index) => ({
+      index, embedding: text.includes('Atlas') || text.includes('Node.js') || text.includes('发布') ? [1, 0] : [0, 1],
+    })) })
+  })
+  try {
+    const pick = '{"tau":"Use preference","S":["pref"],"V":[]}'
+    const prefWrite = JSON.stringify({
+      remember: { key: 'pref', kind: 'preference', slot: 'user.preferences', cue: 'format', quote: '请用英文分点回答' },
+    })
+    const prefCtx = await setup([prefWrite, 'ok', pick, 'ok'], {
+      ...config, semanticPort: 48626, localEvidence: true, autoExtract: true,
+    })
+    await prefCtx.send('p', '请用英文分点回答')
+    await prefCtx.send('q', '部署命令是什么？')
+    expect(prefCtx.adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(2)
+
+    const multiCtx = await setup(['ok', 'ok', '{"tau":"No applicable memory","S":[],"V":[]}', 'ok', '{"tau":"No applicable memory","S":[],"V":[]}', 'ok'], {
+      ...config, semanticPort: 48626, localEvidence: true,
+    })
+    await multiCtx.send('seed', 'memory set atlas Atlas previously shipped via Cobalt')
+    const handle = await multiCtx.ctx.agents.create({
+      sessionId: SessionId('elliptical'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd },
+    })
+    for (const q of ['Atlas 仓库的 CI 挂了', 'How do we deploy this?', '怎么修？']) {
+      handle.agent.followup(createUserMessage({ content: [{ type: 'text', text: q }], source: { kind: 'user' } }))
+      await handle.agent.whenIdle()
+    }
+    expect(multiCtx.adapter.requests.filter(r => r.purpose === 'mindmem').length).toBeGreaterThanOrEqual(2)
+
+    const fastCtx = await setup(['ok', 'ok', 'ok', 'ok', 'ok'], {
+      ...config, semanticPort: 48626, localEvidence: true,
+    })
+    await fastCtx.send('s1', 'memory set atlas Atlas previously shipped via Cobalt')
+    await fastCtx.send('s2', 'memory set node Node.js memory limit is 4GB')
+    expect((await fastCtx.send('q1', 'Where did Atlas previously ship?')).join('')).toContain('Cobalt')
+    expect((await fastCtx.send('q2', '之前发布流程是什么？')).join('')).toContain('Cobalt')
+    expect((await fastCtx.send('q3', 'What is the memory limit for Node.js?')).join('')).toContain('4GB')
+    expect(fastCtx.adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
+  } finally { post.mockRestore() }
+})
+
+it('validates legacy teamStatements/workflowStatements config dependencies and routes them to autoMode', async () => {
+  await expect(setup([], { ...config, teamStatements: true })).rejects.toThrow('teamStatements')
+  await expect(setup([], { ...config, workflowStatements: true, teamStatements: true })).rejects.toThrow('teamStatements')
+  await expect(setup([], { ...config, projectStatements: true, workflowStatements: true })).rejects.toThrow('workflowStatements')
+
+  const { send, adapter } = await setup([
+    JSON.stringify({ remember: { key: 'ops', kind: 'project', slot: 'team.workflows', cue: 'release', quote: '团队默认通过 Cobalt 发布服务' } }),
+    'ok',
+    'ok',
+  ], { ...config, projectStatements: true, teamStatements: true, workflowStatements: true })
+  await send('w', '团队默认通过 Cobalt 发布服务')
+  expect(adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(1)
+  expect((await send('list', 'memory list')).join('')).toContain('Cobalt')
+})

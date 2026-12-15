@@ -347,3 +347,26 @@ it('caches embedded quotes per plugin instance and bounds LRU cache size', async
     expect(cache.size).toBeLessThanOrEqual(2048)
   } finally { post.mockRestore() }
 })
+
+it('clears and recovers VectorCache automatically if the embedding dimension changes on the same port', async () => {
+  const { createVectorCache, localEvidencePool } = await import('../src/semantic.ts')
+  let dim = 2
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({
+      data: input.map((text, index) => ({
+        index,
+        embedding: Array.from({ length: dim }, (_, d) => d === 0 ? (text.includes('pnpm') ? 1 : 0) : 0.1),
+      })),
+    })
+  })
+  try {
+    const cache = createVectorCache()
+    const rows = [{ quote: 'Build uses pnpm', session: 's1' }]
+    await localEvidencePool(48626, rows, 'pnpm?', 1, 4096, AbortSignal.timeout(1000), false, false, cache)
+    dim = 4
+    const hits = await localEvidencePool(48626, rows, 'Which pnpm package manager?', 1, 4096, AbortSignal.timeout(1000), false, false, cache)
+    expect(hits).toEqual(rows)
+    expect(cache.values().next().value).toHaveLength(4)
+  } finally { post.mockRestore() }
+})

@@ -91,16 +91,24 @@ async function cachedLocalVectors(port: number, texts: string[], signal: AbortSi
     }
   }
   if (missing.length) {
-    const vectors = await localVectors(port, missing, signal)
-    for (const [i, text] of missing.entries()) {
-      const key = keys.get(text)!
-      const vector = vectors[i]!
-      cache.set(key, vector)
+    const insert = (text: string, vector: number[]) => {
+      cache.set(keys.get(text)!, vector)
       resolved.set(text, vector)
       if (cache.size > MAX_VECTOR_CACHE) {
         const oldest = cache.keys().next().value
         if (oldest !== undefined) cache.delete(oldest)
       }
+    }
+    const vectors = await localVectors(port, missing, signal)
+    const dim = vectors[0]?.length
+    const mismatch = dim !== undefined && [...resolved.values()].some(vector => vector.length !== dim)
+    if (mismatch) {
+      cache.clear()
+      const uniqueTexts = [...keys.keys()]
+      const fresh = await localVectors(port, uniqueTexts, signal)
+      for (const [i, text] of uniqueTexts.entries()) insert(text, fresh[i]!)
+    } else {
+      for (const [i, text] of missing.entries()) insert(text, vectors[i]!)
     }
   }
   return texts.map(text => resolved.get(text)!)

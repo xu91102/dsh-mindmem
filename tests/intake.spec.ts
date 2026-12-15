@@ -16,9 +16,28 @@ it.each([
   'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9',
   'Bearer abcdef123456',
   '密码：Abc12345',
+  '密码: Abc12345',
+  '密码： Abc12345',
+  '密码 = Abc12345',
+  '密码："Abc12345"',
+  '密钥 = Abc12345',
   'my password is Secret123!',
+  'my token is abcdef12345',
+  'DB_PASSWORD=prod_s3cr3t',
+  'JWT_SECRET=my_prod_jwt_secret',
+  'AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+  'OPENAI_API_KEY=live_987654321',
+  '{"apiKey": "live_987654321", "clientSecret": "cs_123456789"}',
+  'apiKey=live_987654321',
+  'apikey=demo1234',
 ])('blocks real credential formats and assignments: %s', text => {
   expect(sensitive(text)).toBe(true)
+})
+
+it('handles long colon-heavy URL prefixes without quadratic backtracking', () => {
+  const start = performance.now()
+  expect(sensitive('://' + ':'.repeat(5000))).toBe(false)
+  expect(performance.now() - start).toBeLessThan(100)
 })
 
 it.each([
@@ -30,6 +49,10 @@ it.each([
   'API key 轮换周期为 90 天',
   '不要把密钥写进代码',
   'The password is hashed before storage.',
+  'Use bearer validation in middleware',
+  'We check bearer credentials on every request',
+  'my token is expired',
+  '令牌过期时间设为 15 分钟',
 ])('allows engineering discussions mentioning auth/token terms: %s', text => {
   expect(sensitive(text)).toBe(false)
 })
@@ -45,6 +68,11 @@ it.each([
   'keep this between us',
   'skip saving this',
   '把这条记录忘掉',
+  '请不要记住这件事',
+  '不要把这件事记下来',
+  '别记这条规则',
+  "Don't remember anything about this.",
+  "Don't store anything from this conversation.",
 ])('detects explicit memory opt-outs and refusals: %s', text => {
   expect(declinesMemory(text)).toBe(true)
 })
@@ -61,11 +89,18 @@ it.each([
 
 it('guards literal PII disclosures while allowing schema/validation rules', () => {
   expect(privateInput('door passcode: 1234')).toBe(true)
+  expect(privateInput('门禁码：8848')).toBe(true)
+  expect(privateInput('验证码是 482910')).toBe(true)
   expect(privateInput('我的血型是 A 型')).toBe(true)
   expect(privateInput('my salary is 50000')).toBe(true)
   expect(privateInput('身份证号：110101199001011234')).toBe(true)
   expect(privateInput('门禁码校验规则支持 6 位数字')).toBe(false)
   expect(privateInput('Validate credit card format with Luhn check')).toBe(false)
+  expect(privateInput('Remember: pin 1.2.3 in package.json for determinism')).toBe(false)
+  expect(privateInput('Always pin: react@18.3.1 in package.json')).toBe(false)
+  expect(privateInput('Remember: the entry code is src/main.ts')).toBe(false)
+  expect(privateInput('把依赖 pin 为 1.2.3')).toBe(false)
+  expect(privateInput('验证码是6位数字')).toBe(false)
 })
 
 it('extracts explicit declarations cleanly', () => {
@@ -107,5 +142,19 @@ it('handles writeIntent across default and autoExtract modes for real developer 
   for (const trivial of ['怎么运行测试？', 'How do I run tests?', 'ok', '收到', '继续']) {
     expect(isTrivialTurn(trivial)).toBe(true)
     expect(writeIntent(trivial, autoCfg).mayWrite).toBe(false)
+  }
+
+  for (const substantive of [
+    'Do not use npm in this repo, use pnpm instead',
+    'Do not edit generated files in dist/.',
+    'When deploying to staging, run db:migrate first',
+    'PR 合并前要确认 CI 是否有报错',
+    '团队文档里写了如何配置本地 Redis',
+    '代码审查时注意检查是否有未处理的 Promise rejection。',
+    '不管怎么改接口，返回体里都要保留 requestId 字段。',
+    '发版前确认一下环境变量有没有配齐。',
+  ]) {
+    expect(isTrivialTurn(substantive)).toBe(false)
+    expect(writeIntent(substantive, autoCfg).mayWrite).toBe(true)
   }
 })

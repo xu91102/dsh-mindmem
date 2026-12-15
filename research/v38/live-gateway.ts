@@ -12,7 +12,7 @@ const result = z.object({
   usage: z.object({
     prompt_tokens: z.int().positive(),
     completion_tokens: z.int().positive(),
-    prompt_tokens_details: z.object({ cached_tokens: z.int().nonnegative().optional() }).optional(),
+    prompt_tokens_details: z.object({ cached_tokens: z.int().nonnegative().nullish() }).nullish(),
   }),
 })
 

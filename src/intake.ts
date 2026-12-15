@@ -9,11 +9,42 @@ const acknowledgements = [
 
 const trivialReply = /^(?:(?:hi|hello|hey)(?: there)?|ok|okay|thanks|thank you|got it|noted|sure|continue|go ahead|你好|您好|好的|收到|谢谢|明白|了解|继续|接着|下一步)[.!！。~ ]*$/iu
 
-/** Detect standalone EN/ZH questions even when trailing punctuation is omitted. */
+const enRefusalPrefix =
+  '(?:(?:do not|don\'t|don’t|never|rather you not)\\s+(?:save|store|retain|preserve|record|remember|keep|add|put|write)|(?:skip|avoid|refrain from)\\s+(?:saving|storing|retaining|preserving|recording|remembering|keeping))'
+const enRefusalObject =
+  '(?:this|that|it|these|those|anything|any\\s+(?:word|of\\s+(?:this|that|these|those|the\\s+above))|(?:this|that|these|those)\\s+(?:message|conversation|chat|sentence|fact|rules?|notes?))'
+const enRefusalContext =
+  '(?:about\\s+(?:this|that|it)|from\\s+this\\s+(?:conversation|chat|session|message))'
+
+const enRefusalMem = new RegExp(
+  `\\b${enRefusalPrefix}\\s*(?:${enRefusalObject}(?:\\s+${enRefusalContext})?\\s+)?(?:in|into|to)\\s+(?:(?:your|my|our)\\s+)?(?:(?:project|long[- ]term)\\s+)?memor(?:y|ies)\\b`,
+  'iu',
+)
+const enRefusalTarget = new RegExp(
+  `\\b${enRefusalPrefix}\\s+${enRefusalObject}(?:\\s+${enRefusalContext})?(?=\\s*$|\\s*[.,!?;\\)\\]}~]|\\s+for\\s+(?:later|future)\\b)`,
+  'iu',
+)
+
+const zhRefusalMem =
+  /(?:不要|别|请勿|禁止|不用|不必|无需|不同意)(?:再)?(?:记住|记下|保存|保留|留存|存入|写入)(?:$|[，,。.!！)）]|(?:这|该|此|那)(?:句话?|件事|一点|点|条(?:信息|记录|消息|规则|约定)?|个)(?=$|[，,。.!！)）]|(?:到|进|至|在)(?:你的|我的|项目|长期)?记忆)|(?:到|进|至|在)(?:你的|我的|项目|长期)?记忆)/u
+const zhRefusalPut =
+  /(?:不要|别|请勿|禁止)(?:把|将)(?:(?:这|该|此|那)(?:句话?|件事|一点|点|条(?:信息|记录|消息|规则|约定)?)|(?:上面|上述)(?:所说)?的?(?:内容|话))(?:记住|记下|保存|保留|留存|存入|写入)/u
+const zhRefusalForget =
+  /把(?:这|该|此)(?:条|份)?(?:记录|消息|话)忘掉|(?:不要|别)(?:记住|记下|再记|记)(?:(?=$|[，,。.!！)）])|(?:这|该|此|那)(?:句话?|件事|一点|点|条(?:信息|记录|消息|规则|约定)?|个))/u
+
+/** Detect standalone EN/ZH questions even when trailing `?`/`？` is omitted, while rejecting statements. */
 export function isQuestion(task: string): boolean {
-  return /[?？]$/u.test(task)
-    || /^(?:what|which|where|when|who|how|why|does|do|did|is|are|can|tell me|show me)\b/iu.test(task)
-    || /(?:怎么|如何|什么|哪[个里天些位]|多少|几[天个]|是否|有没有|查一下|告诉我)/u.test(task)
+  const trimmed = task.trim()
+  if (!trimmed) return false
+  if (/[?？]$/u.test(trimmed)) return true
+  if (/[。！.!]$/u.test(trimmed)) return false
+  if (/^(?:do\s+not|don['’]t)\b/iu.test(trimmed) || /^(?:when|where)(?:ever)?\b[^?]+,/iu.test(trimmed)) return false
+  if (/^(?:what|which|where|when|who|how|why|does|do|did|is|are|can|tell me|show me)\b/iu.test(trimmed)) return true
+  if (/[吗么呢]$/u.test(trimmed)) return true
+  if (/^(?:请问|帮我查|查一下|告诉我|怎么|如何|什么|哪[个里天些位]|多少|几[天个]|有没有|是否)/u.test(trimmed)) return true
+  if (!/(?:写了|提到|说明|确认|检查|保证|无论|不管)/u.test(trimmed)
+    && /(?:怎么|如何|什么|哪[个里天些位]|多少|几[天个])(?:做|用|跑|查|验证|部署|配置|构建|发布|安装|设置|办)?$/u.test(trimmed)) return true
+  return false
 }
 
 /** Detect explicit user requests not to remember or store this message/conversation. */
@@ -21,21 +52,17 @@ export function declinesMemory(task: string): boolean {
   if (/\boff[- ]the[- ]record\b|\bkeep (?:it|this|that) between us\b/iu.test(task)) return true
   if (/\b(?:please\s+)?forget\s+(?:this|that|it)\b/iu.test(task)) return true
   if (/\b(?:remember|store|save)\s+nothing\s*(?:$|[.,!?;)]|\b(?:about\s+(?:this|that|it)|from\s+this\s+(?:conversation|chat|session|message)|for\s+(?:later|future)|in(?:to)?\s+(?:your |my |our |project |long-term )?memor(?:y|ies)))/iu.test(task)) return true
-  const enRefusal = '(?:(?:do not|don\'t|don’t|never|rather you not)\\s+(?:save|store|retain|preserve|record|remember|keep|add|put|write)|(?:skip|avoid|refrain from)\\s+(?:saving|storing|retaining|preserving|recording|remembering|keeping))'
-  const enObj = '(?:this|that|it|these|those|anything|any\\s+(?:word|of\\s+(?:this|that|these|those|the\\s+above))|(?:this|that|these|those)\\s+(?:message|conversation|chat|sentence|fact|rules?|notes?))'
-  if (new RegExp(`\\b${enRefusal}\\s*(?:${enObj}\\s+)?(?:in|into|to)\\s+(?:(?:your|my|our)\\s+)?(?:(?:project|long[- ]term)\\s+)?memor(?:y|ies)\\b`, 'iu').test(task)) return true
-  if (new RegExp(`\\b${enRefusal}\\s+${enObj}(?=\\s*$|\\s*[.,!?;\\)\\]}~]|\\s+for\\s+(?:later|future)\\b)`, 'iu').test(task)) return true
-  if (/(?:不要|别|请勿|禁止|不用|不必|无需|不同意)(?:再)?(?:记住|记下|保存|保留|留存|存入|写入)(?:$|[，,。.!！)）]|(?:这|该|此|那)(?:句话?|条(?:信息|记录|消息|规则|约定)?|个)(?=$|[，,。.!！)）]|(?:到|进|至|在)(?:你的|我的|项目|长期)?记忆)|(?:到|进|至|在)(?:你的|我的|项目|长期)?记忆)/u.test(task)) return true
-  if (/(?:不要|别|请勿|禁止)(?:把|将)(?:(?:这|该|此|那)(?:句话?|条(?:信息|记录|消息|规则|约定)?)|(?:上面|上述)(?:所说)?的?(?:内容|话))(?:记住|记下|保存|保留|留存|存入|写入)/u.test(task)) return true
-  if (/把(?:这|该|此)(?:条|份)?(?:记录|消息|话)忘掉|(?:不要|别)(?:记住|记下|再记|记)(?=$|[，,。.!！)）])/u.test(task)) return true
+  if (enRefusalMem.test(task) || enRefusalTarget.test(task)) return true
+  if (zhRefusalMem.test(task) || zhRefusalPut.test(task) || zhRefusalForget.test(task)) return true
   return false
 }
 
-/** Guard literal PII disclosures without blocking discussions of validation rules or schemas. */
+/** Guard literal PII disclosures without blocking discussions of validation rules, schemas, or pinned package versions. */
 export function privateInput(text: string): boolean {
-  if (/\b(?:(?:(?:door|entry|access|alarm|security|unlock)\s+)?(?:pin|passcode)|(?:door|entry|access|alarm|security|unlock)\s+code)\b\s*(?:\d|(?:is|equals)\s+\S|[:=]\s*\S)/iu.test(text)) return true
+  if (/\b(?:(?:door|entry|access|alarm|security|unlock|atm|card|bank|login)\s+(?:pin|passcode|code)|passcode)\b\s*(?:(?:is|equals)\s+|[:=]\s*)?\d{3,}\b(?!\.\d)/iu.test(text)) return true
   if (/\b(?:ssn|social security number|credit card(?: number)?)\b\s*(?:(?:is|equals)\s+|[:=]\s*)?\d/iu.test(text)) return true
-  if (/(?:门禁码|门禁密码|验证码|安全码|PIN码?)\s*(?:\d|[是为：:=]\s*\S)/iu.test(text)) return true
+  if (/(?:门禁码|门禁密码|安全码|PIN码)\s*(?:\d{4,}(?!位)|(?:是|为|[:：=])\s*["'“”]?[A-Za-z0-9]{4,}(?!位))/iu.test(text)) return true
+  if (/验证码\s*(?:是|为|[:：=])\s*["'“”]?\d{4,}(?!位)/u.test(text)) return true
   if (/(?:信用卡号|银行卡号|身份证号)码?\s*(?:是|为|[：:=])?\s*\d/iu.test(text)) return true
   if (/(?:我|你|他|她)的?(?:血型|月薪|年薪|工资|薪资|病史|诊断结果)(?:是|为|[：:])/u.test(text)) return true
   if (/\b(?:my|his|her|their)\s+(?:blood type|(?:(?:annual|monthly)\s+)?salary|medical\s+history|diagnosis)\s*(?:is|was|[:=])\s*\S/iu.test(text)) return true
@@ -53,7 +80,7 @@ export function explicitOneOff(text: string): boolean {
 export function isTrivialTurn(task: string): boolean {
   const trimmed = task.trim()
   if (trimmed.length < 6 || trivialReply.test(trimmed)) return true
-  return !/[。！.\n]/u.test(trimmed.slice(0, -1)) && isQuestion(trimmed)
+  return !/[。！.!]/u.test(trimmed.slice(0, -1)) && isQuestion(trimmed)
 }
 
 /** Decide whether a direct user turn is eligible for the memory selector/extractor. */

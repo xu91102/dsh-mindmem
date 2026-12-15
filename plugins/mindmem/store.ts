@@ -66,13 +66,18 @@ function change(db: DatabaseSync, project: string, session: string, request: Req
     return result.changes ? (request.action === 'pin' ? 'Pinned ' : 'Unpinned ') + request.key : missing
   }
   if (request.action === 'set') {
+    const exists = Boolean(db.prepare('SELECT 1 FROM notes WHERE project = ? AND key = ?').get(project, request.key))
+    if (!exists) {
+      const { n } = db.prepare('SELECT COUNT(*) AS n FROM notes WHERE project = ? AND pinned = 1 AND time <= ?').get(project, now) as { n: number }
+      if (n >= 96) return 'Project memory is full of pinned notes. Unpin or forget one first.'
+    }
     db.prepare(`INSERT INTO notes (project, key, quote, session, time, pinned) VALUES (?, ?, ?, ?, ?, 0)
       ON CONFLICT(project, key) DO UPDATE SET quote = excluded.quote, session = excluded.session, time = excluded.time`)
       .run(project, request.key, request.quote, hash(session), now)
     // A clock rollback can leave a full project with future-dated, unreadable notes.
     db.prepare(`DELETE FROM notes WHERE rowid IN (
       SELECT rowid FROM notes WHERE project = ?
-      ORDER BY pinned DESC, (time <= ?) DESC, time DESC, rowid DESC LIMIT -1 OFFSET 96
+      ORDER BY (time <= ?) DESC, pinned DESC, time DESC, rowid DESC LIMIT -1 OFFSET 96
     )`).run(project, now)
     return 'Saved ' + request.key
   }

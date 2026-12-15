@@ -22,10 +22,17 @@ function pooled(arm: 'mindmem' | 'mem0') {
   const b = direct[arm]
   const totalDS = a.totalDS + b.totalDS
   const calls = a.calls + b.calls
+  const durableTotal = 2 * (ordinary.perGroup + direct.perGroup)
+  const tempTotal = ordinary.perGroup + direct.perGroup
+  const temporaryWrites = a.temporaryWrites + b.temporaryWrites
   return {
     correct: a.correct + b.correct,
-    durable: a.durable + b.durable, directed: b.durable, temporaryWrites: a.temporaryWrites + b.temporaryWrites,
+    durable: a.durable + b.durable, directed: b.durable,
+    durableHitRate: round((a.durable + b.durable) / durableTotal),
+    temporaryWrites,
+    temporarySkipRate: round((tempTotal - temporaryWrites) / tempTotal),
     calls, totalDS, meanDS: round(totalDS / (ordinary.total + direct.total)), perCall: calls ? round(totalDS / calls) : null,
+    cachedTokens: a.cachedTokens + b.cachedTokens,
   }
 }
 const combined = { mindmem: pooled('mindmem'), mem0: pooled('mem0') }

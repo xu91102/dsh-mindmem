@@ -157,9 +157,39 @@ it('exports fair Mem0 custom instructions and reports split durable and temporar
     const report = extraction(dir, new Set())
     expect(report.mindmem.durableHitRate).toBe(1)
     expect(report.mindmem.temporarySkipRate).toBe(1)
+    expect(report.mindmem.cachedTokens).toBe(0)
+    expect(report.authoring.tokens).toBe(4500)
     expect(report.mem0.durableHitRate).toBe(1)
     expect(report.mem0.temporarySkipRate).toBe(0)
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('parses optional cached_tokens and null prompt_tokens_details in openGateway', async () => {
+  vi.stubEnv('MAGPIE_GATEWAY_KEY', randomUUID())
+  vi.stubEnv('MINDMEM_SYNTHETIC_LIVE', 'yes')
+  const gateway = openGateway(':memory:')
+  const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({
+      model, choices: [{ finish_reason: 'stop', message: { content: '{}' } }],
+      usage: { prompt_tokens: 100, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 42 } },
+    }))
+    .mockResolvedValueOnce(Response.json({
+      model, choices: [{ finish_reason: 'stop', message: { content: '{}' } }],
+      usage: { prompt_tokens: 100, completion_tokens: 10, prompt_tokens_details: null },
+    }))
+    .mockResolvedValueOnce(Response.json({
+      model, choices: [{ finish_reason: 'stop', message: { content: '{}' } }],
+      usage: { prompt_tokens: 100, completion_tokens: 10, prompt_tokens_details: { cached_tokens: null } },
+    }))
+  try {
+    expect((await gateway.send('a', 'select', [{ role: 'user', content: 't' }], 16)).cost.cachedInput).toBe(42)
+    expect((await gateway.send('b', 'select', [{ role: 'user', content: 't' }], 16)).cost.cachedInput).toBeUndefined()
+    expect((await gateway.send('c', 'select', [{ role: 'user', content: 't' }], 16)).cost.cachedInput).toBeUndefined()
+  } finally {
+    fetchSpy.mockRestore()
+    gateway.close()
+    vi.unstubAllEnvs()
   }
 })
