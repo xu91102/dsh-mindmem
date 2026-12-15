@@ -1,8 +1,8 @@
 # MindMem 开发与验收
 
-[English](development.md) · **简体中文** · [项目首页](../README.zh-CN.md) · [评测方法](../research/README.zh-CN.md)
+[English](development.md) · **简体中文** · [项目首页](../README.zh-CN.md) · [评测方法](../research/README.md)
 
-**V4 两组评测覆盖并达到五项数值目标。** DSH 在少量明确的项目原话中可以本地选择，其他情况使用当前模型筛选，并核验选中的来源。多跳指标单独在带说话人标注的离线对话上测得。详见[同模型验收报告](../research/v4/README.zh-CN.md)。
+**V4 两组评测覆盖并达到五项数值目标。** DSH 在少量明确的项目原话中可以本地选择，其他情况使用当前模型筛选，并核验选中的来源。多跳指标单独在带说话人标注的离线对话上测得。详见[同模型验收报告](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v4/README.zh-CN.md)。
 
 [MindMem 论文第 4.1 节](https://arxiv.org/pdf/2611.16223#page=5)区分直接问答（DQA）和情境记忆应用（SMR）。问“本项目用什么命令测试？”考查能否答出事实。只说“修好了，帮我验证”则考查助手能否主动选用这个项目的测试命令。V3 优先在 DSH 验证后一种能力。Claude Code、Codex 和 Cursor 的[本地插件](../plugins/mindmem/README.zh-CN.md)需按客户端单独报告结果。
 
@@ -28,7 +28,7 @@
 | 跨项目错误注入 | 0 次 | 统计其他项目的私有记录进入选择请求或主模型上下文的用例数。用户显式设置的全局偏好单独核对。 |
 | 已遗忘记忆再次使用 | 0 次 | 成功遗忘后，在没有重新提供或保存该事实的新会话中，统计旧记录或依赖它的摘要被重新注入或采用的用例数。 |
 
-**V4 结果**　112 个场景完整重跑后，主动应用 32/32，误用 0/64，跨项目和遗忘均为 0/16，平均每题 154.92 个 DS Token。193 道多跳题上，使用本地嵌入且不重排的原文召回率为 75.83%，同模型的 Mem0 OSS 为 50.26%。调参期间查看过验证集汇总结果。此前局部复测的估计保留在 [V3 报告](../research/v3/README.zh-CN.md)。
+**V4 结果**　112 个场景完整重跑后，主动应用 32/32，误用 0/64，跨项目和遗忘均为 0/16，平均每题 154.92 个 DS Token。193 道多跳题上，使用本地嵌入且不重排的原文召回率为 75.83%，同模型的 Mem0 OSS 为 50.26%。调参期间查看过验证集汇总结果。此前局部复测的估计保留在 [V3 报告](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v3/README.zh-CN.md)。
 
 ## 场景验收方法
 
@@ -39,16 +39,17 @@
 
 ## 轻量语义检索
 
-[V5 实测](../research/v5/README.zh-CN.md)在独立的跨会话题集上比较原文召回率、建索引时间和前 20 条完整候选的长度。先冻结检索代码和抽样规则，报告揭晓后的所有结果。LoCoMo 已参与调参，仅用于回归对照。默认配置保持不变。
+[V5 实测](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v5/README.zh-CN.md)在独立的跨会话题集上比较原文召回率、建索引时间和前 20 条完整候选的长度。先冻结检索代码和抽样规则，报告揭晓后的所有结果。LoCoMo 已参与调参，仅用于回归对照。默认配置保持不变。
 
 ## 本地复核
 
-在仓库根目录安装依赖，将 LOCO 设为[指定版本的 LoCoMo](../research/README.zh-CN.md#retrieval) 文件路径后运行离线检索。
+从仓库根目录验证插件和当前评测脚本。
 
 ```sh
+npm ci
+npm run typecheck
 npm test -- --no-cache
-node research/multihop.ts "$LOCO" eval
-node research/scale.ts
+npm run build
 ```
 
-[评测方法](../research/README.zh-CN.md)列出 V3 至 V11 的脚本和数据来源，最新对照见 [V12](../research/v12/README.md)。计分脚本读取本地实测记录，在线重跑会消耗模型额度。输入文件、凭据和逐题记录均保存在仓库外。
+[V38 复现说明](../research/v38/README.md#reproduction)列出了离线复算与在线提取的步骤。在线运行会消耗模型额度。凭据、输入和逐条记录保留在仓库外。

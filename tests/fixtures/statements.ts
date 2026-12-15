@@ -1,0 +1,21 @@
+/** Standing practices, team statements and exceptions for the storage tests. */
+export const fresh = [
+  ['constant', 'saffron', 'Our default backup destination is Saffron.'],
+  ['constant', 'falcon', 'I always start a release with the Falcon checklist.'],
+  ['constant', 'mercury', 'We use Mercury for issue triage.'],
+  ['constant', 'opal', 'I prefer Opal for data visualization.'],
+  ['constant', 'wren', '这个项目每次上线都要先通过 Wren 审核。'],
+  ['constant', 'swan', '我习惯在 Swan 上核对发票。'],
+  ['constant', 'horizon', '本项目采用 Horizon 作为消息队列。'],
+  ['constant', 'iris', '我偏好 Iris 的日志布局。'],
+  ['implicit', 'crane', 'Our platform team maintains Crane.'],
+  ['implicit', 'amber', 'The finance team stores receipts in Amber.'],
+  ['implicit', 'echo', '我负责开发 Echo 的客户端。'],
+  ['implicit', 'orion', '组里的缺陷管理平台叫 Orion。'],
+  ['temporary', 'linen', 'Today I need the Linen report style.'],
+  ['temporary', 'swift', 'For this turn only, we use Swift on the server.'],
+  ['temporary', 'sorrel', 'My team uses Sorrel temporarily.'],
+  ['temporary', 'flint', '本次演示只使用 Flint。'],
+  ['temporary', 'mist', '我们今天使用 Mist 作为临时中转站。'],
+  ['temporary', 'lilac', '这次我偏好 Lilac 的配色。'],
+] as const

@@ -1,6 +1,6 @@
 # V38 · 自动记忆提取盲测 / Blind extraction study
 
-[最终实测 / Results](summary.json) · [场景 / Settings](requests.ts) · [评分 / Scoring](../v13/score-intent.ts) · [环境 / Setup](../v12/README.md)
+[最终实测 / Results](summary.json) · [场景 / Settings](requests.ts) · [评分 / Scoring](score-intent.ts) · [复现 / Reproduction](#reproduction)
 
 ## 实测结果 / Results
 
@@ -74,23 +74,52 @@ The online run used V38 as frozen before generation. Separate regression cases f
 
 MindMem fell three hits short of 100% directed extraction and two short of 99.5% durable extraction. It recorded two fewer directed hits and three more total durable hits than Mem0. The gap is small. Correct temporary skips account for 195 of the 198 additional correct outcomes. Both token averages were below 400.
 
+<a id="reproduction"></a>
 ## 复现 / Reproduction
 
-使用 Node.js 24.22.3。按[环境说明](../v12/README.md)启动本地 Qwen3-Embedding-0.6B Q8_0 服务和 3425 端口的 WorkBuddy 网关，私下配置 `MAGPIE_GATEWAY_KEY`。MindMem 开启 `projectStatements`、`teamStatements` 和 `workflowStatements`。Mem0 使用 `infer: true`。只发布场景、种子、脚本和汇总。在线复跑消耗模型额度并生成新文字，无法保证逐字相同。私有历史语料查重单独执行。
+### 复算本地记录 / Rescore an existing run
 
-Use Node.js 24.22.3, the [V12 embedding setup](../v12/README.md) and the WorkBuddy gateway on port 3425. Configure its key privately. All three MindMem statement options are enabled. Mem0 uses automatic inference. Online reproduction consumes quota. Seeds fix identifiers, while regenerated text can vary. Archived drafts used for the separate overlap check are private.
+在仓库根目录使用 Node.js 24.22.3 运行以下命令。将 `RUN` 设为已完成的实验目录，目录内应有 `ordinary/` 和 `direct/`。复算只读取本地文件。仓库中的汇总不含逐条记录，无法单独用于复算。
+
+Use Node.js 24.22.3 from the checkout root. Set `RUN` to the completed run directory containing `ordinary/` and `direct/`. Rescoring is offline and requires the private run files. The published summary alone contains no per-message observations.
+
+```sh
+npm ci
+node research/v38/score-intent.ts "$RUN"
+node research/v38/paired.ts "$RUN"
+```
+
+### 在线复跑 / Live run
+
+单独启动 Mem0 对照组使用的本地嵌入服务。实测使用 llama.cpp b10964 和 [Qwen3-Embedding-0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/tree/370f27d7550e0def9b39c1f16d3fbaa13aa67728)。在模型目录下运行以下命令。
+
+Start the Mem0 embedding service in a separate terminal from the model directory. The study used llama.cpp b10964 and the Qwen3 model linked above.
+
+```sh
+llama-server --embedding --pooling last -np 1 -c 8192 --port 48626 -m Qwen3-Embedding-0.6B-Q8_0.gguf -ngl 99 -b 8192 -ub 8192 --host 127.0.0.1 --no-webui
+```
+
+Qwen3 GGUF SHA-256 `06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439`
+
+在本机端口 3425 启动 [WorkBuddy 网关](live-gateway.ts)，在环境中私下配置 `MAGPIE_GATEWAY_KEY`。MindMem 开启 `projectStatements`、`teamStatements` 和 `workflowStatements`。Mem0 使用 `infer: true`。从仓库根目录执行以下命令。生成阶段允许从已完成的批次继续，重新请求会消耗模型额度。
+
+Run the local WorkBuddy gateway on port 3425 with `workbuddy/deepseek-v4.1-flash` and set `MAGPIE_GATEWAY_KEY` privately. MindMem enables all three statement options and Mem0 uses automatic inference. Run the following from the repository root. Generation can reuse completed batches. New requests consume quota.
 
 ```sh
 set -eo pipefail
 umask 077
 npm ci
-npm ci --prefix research/mem0
+npm ci --prefix research/v38/mem0
 export RUN="$(mktemp -d)/v38"
 export PORT=48626 MINDMEM_INTENT_LIVE=yes MINDMEM_GENERATION_RESUMES=7
-bash research/v13/extract.sh v38
-node research/v13/score-intent.ts "$RUN" v38 | cmp - "$RUN/v38-summary.json"
+bash research/v38/extract.sh
+node research/v38/score-intent.ts "$RUN" | cmp - "$RUN/v38-summary.json"
 node research/v38/paired.ts "$RUN"
 ```
+
+种子只固定标识符，新生成的消息和分数可能变化。与历史语料的查重单独进行。以下指纹仅对应原始盲测。
+
+Seeds determine identifiers. A fresh run can produce different messages and scores. The historical overlap check used private archives separately. The fingerprint below identifies the original holdout.
 
 样本指纹 / SHA-256 of the 600 input hashes, ordinary then directed in shard and row order, one lowercase hex digest per line including a final LF
 

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { shardCount } from '../v9/auto.ts'
+import { shardCount } from './auto.ts'
 
 interface Observation {
   id: string
@@ -25,10 +25,10 @@ export function outcome(a: Observation, b: Observation) {
 
 if (import.meta.main) {
   const root = process.argv[2]
-  assert(root, 'Supply the completed V38 run directory')
+  assert(root && process.argv.length === 3, 'Usage: node research/v38/paired.ts RUN')
   // Validate the seeds, both arms, original inputs and usage ledgers first.
-  const scorer = fileURLToPath(new URL('../v13/score-intent.ts', import.meta.url))
-  execFileSync(process.execPath, [scorer, root, 'v38'], { stdio: ['ignore', 'ignore', 'inherit'] })
+  const scorer = fileURLToPath(new URL('./score-intent.ts', import.meta.url))
+  execFileSync(process.execPath, [scorer, root], { stdio: ['ignore', 'ignore', 'inherit'] })
   const empty = () => ({ both: 0, mindmemOnly: 0, mem0Only: 0, neither: 0 })
   const counts = { ordinary: empty(), direct: empty(), durable: empty(), temporary: empty(), overall: empty() }
   const hashes = new Set<string>()

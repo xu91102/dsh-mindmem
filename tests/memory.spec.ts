@@ -15,7 +15,7 @@ import * as sqlite from '@deepseek-ai/dsh-storage-sqlite/src/index.ts'
 import { SqliteKvUnit } from '@deepseek-ai/dsh-storage-sqlite/src/unit.ts'
 import * as domains from '@deepseek-ai/dsh-storage-domain'
 import * as memory from '../src/index.ts'
-import { panel, scenario, variants } from '../research/scenarios.ts'
+import { panel, scenario, variants } from './fixtures/scenarios.ts'
 import { MockAdapter, textResponse, maxTokensResponse } from './fixtures/mock-adapter.ts'
 
 const cwd = resolve('.')
@@ -1138,7 +1138,7 @@ it('checks the storage layer before routing a project-shaped lesson to local rec
 })
 
 it.each([false, true])('classifies first-person facts only with projectStatements=%s', async enabled => {
-  const { fresh } = await import('../research/automatic.ts')
+  const { fresh } = await import('./fixtures/statements.ts')
   const { send, adapter } = await setup(Array<string>(2 * fresh.length).fill('{}'), {
     ...config, projectStatements: enabled, maxInputBytes: 262144,
   })
@@ -1500,7 +1500,7 @@ it.each(['Our team files their reports in Atlas.', 'Our team logs external reque
 })
 
 it('replays the V8 team classifier inputs and skips the temporary cases', async () => {
-  const { scopedPanel } = await import('../research/v8/panel.ts')
+  const { scopedPanel } = await import('./fixtures/scoped.ts')
   const { send, adapter } = await setup(Array<string>(2 * scopedPanel.length).fill('{}'), {
     ...config, projectStatements: true, teamStatements: true, maxInputBytes: 262144,
   })

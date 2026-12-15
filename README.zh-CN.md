@@ -65,19 +65,19 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 
 MindMem 记住了 **400 条长期信息中的 396 条**，比 Mem0 多 3 条，每条消息的平均提取用量**降低了 97.1%**。主动记忆方面，Mem0 领先 2 条。
 
-主动记忆命中率的下一阶段目标为 **99.9%**，V38 实测为 **98.5%（197/200）**。200 条明确要求保存的消息中，196 条双方都记住了，1 条只有 MindMem 记住，3 条只有 Mem0 记住。可查看[逐题配对统计](research/v38/README.md)和[复算脚本](research/v38/paired.ts)。
+200 条明确要求保存的消息中，196 条双方都记住了，1 条只有 MindMem 记住，3 条只有 Mem0 记住。可查看[逐题配对统计](research/v38/README.md)和[复算脚本](research/v38/paired.ts)。
 
 | V38 自动提取 | MindMem | Mem0 OSS 3.3.1 |
 |---|---:|---:|
 | 普通陈述命中 | 99.5% (199/200) | 97% (194/200) |
-| 主动记忆命中 | 98.5% (197/200) | 99.5% (199/200) |
+| 主动记忆命中率 | 98.5% (197/200) | 99.5% (199/200) |
 | 长期命中合计 | 99% (396/400) | 98.25% (393/400) |
 | 临时误存 ↓ | 0% (0/200) | 97.5% (195/200) |
 | 长期命中及临时拒存合计 | 99.33% (596/600) | 66.33% (398/600) |
 | 平均提取 Token / 条 ↓ | 228.60 | 7919.29 |
 | 平均 Token / 模型调用 ↓ | 346.36 | 7919.29 |
 
-同一条记录中读回工具名和流程编号才计为长期命中。临时信息写入任何记录均计误存。临时拒存是本研究采用的产品目标，样本配比会影响合计分数。按消息计的平均 Token 包括本地跳过的零消耗。MindMem 需开启 `workflowStatements`，无需增加本地模型。详见[计分、审查修复与复现](research/v38/README.md)及[此前的 V35 测试](research/v35/README.md)。
+同一条记录中读回工具名和流程编号才计为长期命中。临时信息写入任何记录均计误存。临时拒存是本研究采用的产品目标，样本配比会影响合计分数。按消息计的平均 Token 包括本地跳过的零消耗。MindMem 需开启 `workflowStatements`，无需增加本地模型。详见[计分、审查修复与复现](research/v38/README.md)。
 
 ### V13 首轮对照
 
@@ -105,9 +105,9 @@ MindMem 记住了 **400 条长期信息中的 396 条**，比 Mem0 多 3 条，�
 - **索引与检索**覆盖 250 段历史、10,401 轮对话。冷建索引时，MindMem 批量计算向量，Mem0 通过 SDK 逐条显式写入。MindMem 在全部 500 题中都通过本地关联选出了候选原文。仅为固定候选数对照实验计算的查询向量不计入检索耗时。
 - **Token 与延迟**按 500 题统计。Token 包含筛选与回答的输入输出，不含出题、提取、判分和嵌入。p95 表示 95% 的请求在该时间内完成。回答计时到网关完整返回，检索加回答按每题合计后再取 p95。
 
-V13 启用了可选的 `structuredEvidence` 和 `workflowStatements`，两组共用评测专用的回答提示。结果只适用于这次配置，未测 Mem0 托管服务、日常客户端默认表现或 DSH 端到端延迟。**安装和运行 MindMem 无需 Mem0 SDK、账号或独立记忆服务。** 对照组 SDK 仅在[独立评测目录](research/mem0/package.json)中声明。
+V13 启用了可选的 `structuredEvidence` 和 `workflowStatements`，两组共用评测专用的回答提示。结果只适用于这次配置，未测 Mem0 托管服务、日常客户端默认表现或 DSH 端到端延迟。**安装和运行 MindMem 无需 Mem0 SDK、账号或独立记忆服务。** 对照组 SDK 仅在[独立评测目录](research/v38/mem0/package.json)中声明。
 
-[盲测方法与局限](research/v13/README.md) · [最终汇总](research/v13/summary.json) · [复现脚本](research/v9/run.sh) · [历次评测](research/README.zh-CN.md)
+[V13 归档与复现](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/README.md) · [最终汇总](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [当前评测](research/README.md)
 
 <a id="paper"></a>
 <a id="understand-the-implementation"></a>
@@ -123,7 +123,7 @@ Zhicheng Jia 等人在 2026 年的预印本 [*We Are What We Remember: Mental-St
 
 这是面向编程助手的独立实现，使用 DSH 当前配置的模型，未使用论文作者的训练权重。V13 是本项目独立进行的评测，未复现论文的 MemReal-Bench 成绩。
 
-[DSH 实现细节](docs/dsh.zh-CN.md#understand-the-implementation) · [开发与验收](docs/development.zh-CN.md) · [早期实验](research/early-results.zh-CN.md)
+[DSH 实现细节](docs/dsh.zh-CN.md#understand-the-implementation) · [开发与验收](docs/development.zh-CN.md)
 
 ## 许可
 
