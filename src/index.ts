@@ -14,7 +14,7 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { project, revision } from './slots.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
-import { privateWorkflow } from './workflow.ts'
+import { privateSelectionInput } from './workflow.ts'
 import { writeIntent } from './intake.ts'
 import { calendarLayout } from './calendar.ts'
 import { refine } from './evidence.ts'
@@ -413,7 +413,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         return respond('Project memory scheduled for storage after successful completion.')
       }
       if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task)) return decision
-      if (config.workflowStatements && privateWorkflow(task)) return decision
+      if (privateSelectionInput(task, config.workflowStatements)) return decision
       const { statement, confirmOnly, durable, review, mayWrite, whole } = writeIntent(task, config)
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries: Evidence[] = []
@@ -423,7 +423,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       }
       if (!verifiedEntries.length && !mayWrite) return decision
       const history = await recent(session, config.recentTurns)
-      const context = config.workflowStatements ? history.filter(text => !privateWorkflow(text)) : history
+      const context = history.filter(text => !privateSelectionInput(text, config.workflowStatements))
       const plan = intent(task, context)
       const limits = mayWrite || plan.complex ? config : {
         ...config,

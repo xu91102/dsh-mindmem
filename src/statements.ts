@@ -529,8 +529,12 @@ function excludedWorkflow(original: string, inferActor: boolean, explicit: boole
     && !/人|员工|职工|本人|我|你|他|她|患者|病|健康|诊断|\b(?:employees?|humans?|staff|workers?|volunteers?|people|visitors?|individuals?|members?|their|our|patient|my|your|me)\b/iu.test(personal)
   const observation = veterinary
     ? personal.replace(/^(兽医(?:护理|保健|诊疗)?组对常规)体检(?=的排期)/u, '$1检查') : personal
+  // A repository path can locate an artifact. Leave unrelated location clauses intact.
+  const location = explicit ? observation.replace(
+    /\b(scripts?|tests?|configs?|fixtures?|sources?|files?|modules?|packages?|assets?|templates?|docs?) lives? in (?=\/[\w.-]|[\w.-]+\/)/giu, '$1 stored in ',
+  ) : observation
   // Do not disclose personal observations to the workflow classifier, even with an intent marker.
-  if (/住在|住址|居住于|居住地|家庭地址|患者|病历|病史|病情|健康(?:信息|数据|档案|报告)|体检|\b(?:lives?|living|resides?|residing) (?:at|in|on|near)\b|\b(?:home address|medical|diagnosis|health (?:reports?|records?|data|information))\b/iu.test(observation)) return true
+  if (/住在|住址|居住于|居住地|家庭地址|患者|病历|病史|病情|健康(?:信息|数据|档案|报告)|体检|\b(?:lives?|living|resides?|residing) (?:at|in|on|near)\b|\b(?:home address|medical|diagnosis|health (?:reports?|records?|data|information))\b/iu.test(location)) return true
   const checks = veterinary ? subject
     .replace(/\banimal health checks?(?=,| in | during |[.]?$)/giu, 'animal checks')
     .replace(/^(?:the )?animal care team ((?:records?|logs?|tracks?) (?:[\w-]+ ){1,6}and )routine health checks(?= in [\w-]+(?: under |[.]?$))/iu, '$1checks') : subject
@@ -1019,8 +1023,28 @@ export function unsafeWorkClause(text: string) {
   })
 }
 
+// A request to store the first sentence can be withdrawn in a later clause.
+// Restrict cancellations to the conversational object, not commands about files.
+function withdrawnDeclaration(task: string) {
+  return task.split(/[，,。；;！？!?\n]|\.(?=\s|$)/u).some(part => {
+    const clause = part.trim()
+    return /^(?:(?:but|actually|instead|please|on second thought) )*(?:never ?mind|(?:forget|disregard|cancel|retract|withdraw) (?:it|this|that|what I (?:just )?(?:said|wrote|asked)|the (?:last|previous) (?:request|message))(?: (?:request|instruction|note|message|fact|rule|preference))?)(?: please)?$/iu.test(clause)
+      || /^(?:算了|还是|请|麻烦|帮我|请你)*(?:忘记|忘掉|撤回|取消|撤销|收回)(?:(?:我)?刚才(?:说|写|发)的|(?:刚才|上面|之前)?的?(?:这|那|上|该|此)(?:一?[个条句段项])?(?:请求|内容|要求|指令|消息|记忆|约定|规则|偏好|保存请求)?)[吧了]?$/u.test(clause)
+  })
+}
+
+function declarationWindow(declaration: string) {
+  // A quoted example can describe a deadline without setting one.
+  const scope = declaration.replace(/\b(?:such as|for example) (?:“[^”\n]+”|"[^"\n]+")/giu, '')
+  // A recurring frequency or a log retention period does not expire the rule.
+  if (/\b(?:this (?:month|quarter|year)(?! (?:onward|forward))|for (?:(?:this|the current) (?:task|request|turn|session|release|run|shift|sprint|cycle|batch)|a limited time)|for the (?:rest|remainder) of (?:this|the) (?:day|week|month|quarter|year))\b/iu.test(scope)
+    || /\b(?:until|till|through|expires? on|ends? on) (?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/.-]\d{1,2}|(?:the end of )?(?:this |next )?(?:week|month|quarter|year)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2})\b/iu.test(scope)) return true
+  return /(?:为期|仅限|限时|(?:仅|只)持续|接下来(?:的)?|未来的?)[一二三四五六七八九十两半几\d]+个?(?:分钟|小时|天|日|周|月|季度|年)|(?:本月|这个月|本季度|这季度)(?!开始|起)|(?:截至|截止到?|直到|有效至|持续到|到)(?:下个?月|下个?季度|明年|\d{4}[-/年]\d{1,2}[-/月]\d{1,2})/u.test(scope)
+}
+
 /** Check the full message for refusals and only the declaration for temporary scope. */
 export function skipTeamWrite(task: string, declaration = task, workflows = false, explicit = false) {
+  if (explicit && (withdrawnDeclaration(task) || declarationWindow(declaration))) return true
   if ((workflows ? unsafeWorkClause(task) : declinesMemory(task)) || ((workflows || explicit) && excludedWorkflow(task, workflows, explicit))) return true
   if (workflows && (explicit ? expiringPractice(declaration) : unsafeRetention(task))) return true
   if (workflows && !explicit && /\b(?:never|do not|don['’]t|refuse to) carry (?:this|that|it)\b/iu.test(task)) return true
@@ -1106,7 +1130,7 @@ export function skipTeamWrite(task: string, declaration = task, workflows = fals
     if (workflows && !explicit) scope = scope.replaceAll('脚本批量', '批量处理')
     if (/这(?:一)?(?:单|份|场|批|趟|班|轮|项)|本(?:班次|轮|批|趟)|今晚|当晚|昨天|昨日/u.test(scope)) return true
     // A retention period limits the lifetime of an artifact, not the policy itself.
-    for (const duration of scope.matchAll(/\bfor (?:a|an|one|two|three|a few|\d+) (?:minutes?|hours?|days?|weeks?|months?|shifts?)\b/giu)) {
+    for (const duration of scope.matchAll(/\bfor (?:the next |(?:the next )?(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|a few|\d+) )(?:minutes?|hours?|days?|weeks?|months?|quarters?|years?|shifts?)\b/giu)) {
       const clause = scope.slice(0, duration.index).split(/[,;!?\n]|\.\s|\b(?:but|then|and (?:we|our|they|you))\b/iu).at(-1)!
       const retention = /\b(?:retain(?:s|ed|ing)?|keep(?:s|ing)?|kept|(?:archiv|stor|cach|preserv)(?:e[ds]?|ing))\b/iu
       const artifact = /\b(?:logs?|artifacts?|records?|files?|data|backups?|reports?|documents?|events?|messages?|entries)\b/iu
@@ -1118,7 +1142,7 @@ export function skipTeamWrite(task: string, declaration = task, workflows = fals
     if (/\buntil (?:\d{1,2}(?::\d{2})?\s*(?:am|pm)?|the end of (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/iu.test(scope)) return true
   }
   // An explicit end date overrides words like "always" in a temporary instruction.
-  if (/\b(?:until (?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tonight|noon|midnight|the end of (?:this|the) \w+)|for (?:the next (?:\d+|one|two|three|few) (?:hours?|days?|weeks?)|this (?:shift|sprint|cycle|batch) only))\b/iu.test(scope)) return true
+  if (/\b(?:(?:until|till|through) (?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tonight|noon|midnight|the end of (?:this|the) \w+)|for (?:the next (?:\d+|one|two|three|few) (?:hours?|days?|weeks?)|this (?:shift|sprint|cycle|batch) only))\b/iu.test(scope)) return true
   if (/这(?:几|两|三)天|本(?:轮|次|批|月|季度)(?:内|限定)|(?:截至|到)(?:下|本)?(?:周[一二三四五六日天]|月底|今天|明天)(?:结束|为止)?/u.test(scope)) return true
   return /今天|明天|暂时|这一轮|这周|本周|仅此|仅限|只在这|一次性|(?<!测)试用/u.test(scope)
     || /\b(?:today|tomorrow|temporary|temporarily|one[- ]off|this (?:week|morning|afternoon|evening)|for a day|just once|for (?:this|the next) [\w -]{1,40} only)\b/iu.test(scope)

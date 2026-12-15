@@ -2749,10 +2749,87 @@ it.each([
 })
 
 it.each([
+  'Please save this in project memory: My blood type is A.',
+  'Please save this in project memory: My salary is 30000.',
+  'Save this in project memory: the door code is ABC000.',
+  'Save this in project memory: my annual salary is 30000.',
+  '请把以下内容写入记忆：我的门禁码为ABC000。',
+  'Save this in project memory: the access PIN is 0000.',
+  'Save this in project memory: my SSN is 000-00-0000.',
+  '请把以下内容写入记忆：我的信用卡号是0000000000000000。',
+  '请把以下内容写入记忆：我的血型是 A 型。',
+  '请把以下内容写入记忆：我的月薪是三万。',
+])('keeps private declarations out of the selector and its later context: %s', async text => {
+  for (const settings of [config, processConfig]) {
+    const { ctx, adapter } = await setup(['ok', 'ok', '{"tau":"lookup","S":[],"V":[]}', 'ok'], settings)
+    const agent = await ctx.agentLoop.create(SessionId('private-note'), { provider: 'mock', model: 'mock' }, { cwd })
+    for (const value of ['memory set status pending', text, 'status?']) {
+      agent.followup(createUserMessage({ content: [{ type: 'text', text: value }], source: { kind: 'user' } }))
+      await agent.whenIdle()
+    }
+    const calls = adapter.requests.filter(request => request.purpose === 'mindmem')
+    expect(calls).toHaveLength(1)
+    expect(JSON.stringify(calls[0]?.messages)).not.toContain(text)
+  }
+})
+
+it.each([
+  'Remember that the build script lives in scripts/build.sh.',
+  'Remember that our tests live in tests/.',
+  'Remember that the project files live in /srv/app.',
+  'Remember that our legal team reviews phrases such as “this quarter only” before every renewal.',
+  'Please save this in project memory: Always retain logs for three days.',
+  'Please save this in project memory: Run checks every three hours.',
+  '请把这条规则写进记忆：每次构建后调试日志只保留三天。',
+  '请把这条规则写进记忆：每三小时检查构建状态。',
+  'Remember that tests check the access PIN format before release.',
+])('keeps technical paths and standing schedules eligible for declarations: %s', async text => {
+  for (const settings of [config, processConfig]) {
+    const { send } = await setup(['{}', 'ok', 'ok'], settings)
+    await send('write', text)
+    expect((await send('list', 'memory list')).join('')).toContain(text.slice(-7, -1))
+  }
+})
+
+it.each([
   '请帮我记住：项目使用 pnpm。请不要保存到本地。', '请帮我记住：打包用 yarn。取消保存。',
   '把这条规则写进项目记忆：只此一次，改用 make。',
   '把这条规则写进项目记忆：今晚改用 make。',
   'Please save this in project memory: Switch to yarn for one hour.',
+  'Please save this in project memory: Use npm. Actually, forget this.',
+  'Please save this in project memory: Use npm. Cancel that request.',
+  'Please save this in project memory: Use npm. Never mind.',
+  'Please save this in project memory: Use npm, but forget that.',
+  'Please save this in project memory: Use npm until 2027-05-10.',
+  'Please save this in project memory: Use npm for the rest of the month.',
+  'Please save this in project memory: Use npm only for this task.',
+  'Please save this in project memory: Use npm. Please forget what I just said.',
+  'Please save this in project memory: Use npm till Friday.',
+  'Please save this in project memory: Use npm only for the current task.',
+  'Save this in project memory: the team uses Maple for this task.',
+  'Save this in project memory: the team uses Maple for a limited time.',
+  '请把这条规则写进记忆：团队用 Maple 管理版本，该规则仅持续30分钟。',
+  '请把这条规则写进记忆：团队用 Maple，忘掉我刚才说的。',
+  '请把这条规则写进记忆：团队改用 npm，截止到2027年3月5日。',
+  '请把这条规则写进记忆：团队改用 npm，到下个月为止。',
+  '请把这条规则写进记忆：团队用 npm。撤回这条。',
+  'Please save this in project memory: Use yarn. Forget it.',
+  '请把以下内容写入记忆：构建用 yarn。算了，忘掉这条。',
+  '请把这条规则写进记忆：团队用 Maple 管理版本，为期三天。',
+  '把这条规则写进项目记忆：本月改用 make，下月恢复。',
+  'Save this in project memory: the team uses Maple for the next hour.',
+  'Please save this in project memory: Use npm this month.',
+  'Please save this in project memory: Use npm this month only.',
+  'Please save this in project memory: Use yarn this quarter.',
+  'Please save this in project memory: Riley lives in Oswego.',
+  'Please save this in project memory: My blood type is A.',
+  'Please save this in project memory: My salary is 30000.',
+  'Save this in project memory: the door code is ABC000.',
+  'Save this in project memory: my annual salary is 30000.',
+  '请把以下内容写入记忆：我的门禁码为ABC000。',
+  'Save this in project memory: the access PIN is 0000.',
+  'Save this in project memory: my SSN is 000-00-0000.',
+  '请把以下内容写入记忆：我的信用卡号是0000000000000000。',
   '把这条约定写进项目记忆：项目使用 pnpm。算了，不用记了。',
   '把这条约定写进项目记忆：项目使用 pnpm。请不要把它记到长期记忆。',
 ])('respects a time limit or retraction regardless of opt-in and model suggestion: %s', async text => {

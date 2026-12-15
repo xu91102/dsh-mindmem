@@ -33,6 +33,12 @@ function topics(text: string) {
   return result
 }
 
+// The date of an event may be recorded separately and without digits.
+function timeReference(text: string) {
+  return /\p{N}|日期|时间|(?:星期|礼拜|周)[一二三四五六日天]|[前昨今明后]天|[上下本](?:周|个月|月|季度)|[去今明]年|[一二三四五六七八九十]+月/u.test(text)
+    || /\b(?:date|time|yesterday|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:last|next|this|previous) (?:week|month|quarter|year)|january|february|march|april|may|june|july|august|september|october|november|december)\b/iu.test(text)
+}
+
 function related<T extends Note>(entries: T[], task: string, limit: number, compare: boolean) {
   const byName = new Map<string, T[]>()
   for (const item of entries) {
@@ -72,7 +78,7 @@ function related<T extends Note>(entries: T[], task: string, limit: number, comp
     if (events.size === 2 && new Set(events.values()).size === 1) {
       // A date or correction can be in a separate note, even if the event itself has identical wording.
       const supplemental = [...hits].some(row => !matched.includes(row)
-        && /\p{N}|日期|时间|更正|纠正|修正|作废|无效|撤销|取消|撤回|推迟|延期|\b(?:date|time|correction|corrected|invalid(?:ated)?|superseded|cancell?ed|retracted|delayed|rescheduled)\b/iu.test(row.quote))
+        && (timeReference(row.quote) || /更正|纠正|修正|作废|无效|撤销|取消|撤回|推迟|延期|\b(?:correction|corrected|invalid(?:ated)?|superseded|cancell?ed|retracted|delayed|rescheduled)\b/iu.test(row.quote)))
       if (!supplemental) return matched
     }
   }

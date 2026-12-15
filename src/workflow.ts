@@ -1538,6 +1538,17 @@ function itemPolicy(fact: string, directed: boolean) {
   return !!policy && /^(?:engineering |packaging |parcel preparation |project |review |testing |delivery )?teams? to use [a-z]{2,} for (?:sign-off at the end of )?(?:every|each) (?:packing run|release|build|delivery|shipment|check|review)$/iu.test(main.slice(policy[0].length))
 }
 
+/** Apply the same privacy checks to a current declaration and to later selector history. */
+export function privateSelectionInput(text: string, workflows = false) {
+  // A field name in a validation rule need not disclose a value.
+  if (/\b(?:(?:(?:door|entry|access|alarm|security|unlock) )?(?:pin|passcode)|(?:door|entry|access|alarm|security|unlock) code)\b\s*(?:\d|(?:is\b|equals\b|[:=])\s*\S)/iu.test(text)
+    || /\b(?:ssn|social security number|credit card(?: number)?)\b\s*(?:(?:is|equals)\s+|[:=]\s*)?\d/iu.test(text)
+    || /(?:门禁码|门禁密码|验证码|安全码|PIN码?)\s*(?:\d|[是为：:=]\s*\S)/iu.test(text)
+    || /(?:信用卡号|银行卡号|身份证号)码?\s*(?:是|为|[：:=])?\s*\d/iu.test(text)
+    || /(?:我|你|他|她)的?(?:血型|月薪|年薪|工资|薪资|病史|诊断结果)(?:是|为|[：:])/u.test(text)) return true
+  return (workflows || !!explicitDeclaration(text)) && privateWorkflow(text)
+}
+
 /** Keep sensitive descriptions out of both the workflow selector and auxiliary recall. */
 export function privateWorkflow(source: string) {
   const text = source.replace(/\s+/gu, ' ')
@@ -1553,7 +1564,7 @@ export function privateWorkflow(source: string) {
   if (/(?:记录|复核|登记|核对|检查|收集|跟踪|病人|患者)\p{Script=Han}{1,4}的(?:基因检测结果|血型|血压(?!计|仪|监测设备)|病史|病历|用药记录|住院信息|诊疗记录|慢性病处方)/u.test(flat)
     || /(?:患者|病人|员工|会员|客户|学生)(?:的?(?:身份证号|手机号|银行账户|体重|人脸识别记录)(?!脱敏|掩码|屏蔽|校验规则)|\p{Script=Han}{0,4}的\p{Script=Han}{0,4}(?:诊断|处方|病历))/u.test(flat)) return true
   const people = text.replace(/\b[A-Z][a-z]+ [A-Z][a-z]+['’]s /gu, 'their ')
-  if (/\b(?:my|his|her|your|their|(?:intern|employee|patient|member|student)['’]s) (?:genetic test results?|blood (?:type|pressure)|medical (?:records?|history)|hospital admission|prescription history|diagnosis|weight|salary)\b/iu.test(people)
+  if (/\b(?:my|his|her|your|their|(?:intern|employee|patient|member|student)['’]s) (?:genetic test results?|blood (?:type|pressure)|medical (?:records?|history)|hospital admission|prescription history|diagnosis|weight|(?:(?:annual|yearly|monthly|weekly|base|gross|net) )?salary)\b/iu.test(people)
     || /\b(?<!redacts? |masks? |hash(?:es)? )(?:employee|patient|member) (?:face scans?|id numbers?|fingerprints?)\b/iu.test(text)) return true
   if (/\b(?:with|has|have|diagnosed with|being treated for) (?:cancer|diabetes|depression|asthma)\b/iu.test(text)) return true
   // Treatment notes can describe a restoration conducted on an object.
@@ -1576,7 +1587,9 @@ export function privateWorkflow(source: string) {
   for (const match of flat.matchAll(access)) {
     if (personalOwner(match[1]!)) return true
   }
-  if (/(?:患者|病人|客户|申请人)的?(?:姓名|实名|住址|电话|证号)/u.test(flat)
+  // A prohibition on collecting names contains no name. Keep any values or separate references.
+  const identifiers = flat.replace(/(?:禁止|不允许|不得|严禁)(?:记录|存储|保存|收集)(?:患者|病人|客户|申请人)的?姓名(?=[。；;!?！？]|$)/gu, '')
+  if (/(?:患者|病人|客户|申请人)的?(?:姓名|实名|住址|电话|证号)/u.test(identifiers)
     || /\b(?:checks|confirms|records|verifies|reviews|documents|updates|logs|enters|processes) [A-Z][a-z]+ [A-Z][a-z]+ (?:prescription|referral|patient|medical|appointment|pickup)\b/u.test(text)) return true
   return /家庭情况|宗教信仰|医疗记录|病历资料|家庭住址|护照号码|(?:员工|人员|客户|会员)(?:信息|资料|数据)(?:导出|转发|上传|发送)/u.test(text.replaceAll(' ', ''))
     || /\b(?:passport numbers?|religious beliefs?|nationality|medical histor(?:ies|y)|home address(?:es)?|personal phone numbers?)\b/iu.test(text)

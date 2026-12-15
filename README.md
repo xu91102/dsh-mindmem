@@ -63,6 +63,10 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 
 [The V38 extraction study](research/v38/README.md) used WorkBuddy DeepSeek V4.1 Flash on 600 fresh English and Chinese messages. Each system received the same synthetic messages in isolated empty stores. They included 200 ordinary statements, 200 explicit requests for future recall and 200 temporary exceptions.
 
+MindMem retained **396 of 400 durable messages**, three more than Mem0, and used **97.1% fewer extraction tokens per message**. Mem0 retained two more explicit requests.
+
+Our next target for explicit memory requests is **99.9%**. MindMem achieved **98.5% (197/200)** in V38. Both systems retained the same 196 requests. Only MindMem retained one of the remaining four, and only Mem0 retained the other three. [See the paired counts](research/v38/README.md) or [recompute them](research/v38/paired.ts).
+
 | V38 automatic extraction | MindMem | Mem0 OSS 3.3.1 |
 |---|---:|---:|
 | Ordinary statements | 99.5% (199/200) | 97% (194/200) |

@@ -27,6 +27,10 @@ it.each([
   ['Alpine 的日期是 2024-03-03。', 'Beryl 的日期是 2024-03-01。'],
   ['更正，Alpine 那条记录无效。', 'Beryl 已迁移。'],
   ['Alpine was invalidated.', 'Correction, Beryl was delayed.'],
+  ['Alpine 在星期二发布。', 'Beryl 在周五发布。'],
+  ['Alpine 昨天发布。', 'Beryl 前天发布。'],
+  ['Alpine went out on Monday.', 'Beryl went out on Wednesday.'],
+  ['Alpine went out last week.', 'Beryl went out yesterday.'],
 ])('keeps separate dates and corrections when comparing parallel events (%s)', async (first, second) => {
   const notes = ['Alpine 已完成生产演练。', 'Beryl 已完成生产演练。', first, second, 'Cedar 已完成生产演练。']
     .map((quote, i) => ({ quote, session: String(i) }))
