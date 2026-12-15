@@ -125,6 +125,8 @@ it('does not capture ordinary text, credentials, invalid commands or ambiguous w
   expect(run('codex', 'please remember that Atlas is blue')).toEqual({})
   expect(run('codex', 'mindmem is a plugin. How does it work?')).toEqual({})
   expect(run('cursor', 'mindmem 是什么？')).toEqual({ continue: true })
+  expect(run('claude', 'mindmem set password example123').reason).toContain('sensitive')
+  expect(run('codex', 'mindmem set DB_PASSWORD example123').reason).toContain('sensitive')
   expect(run('claude', 'mindmem set check password: dummy').reason).toContain('sensitive')
   expect(run('claude', 'mindmem set api  key=demo').reason).toContain('sensitive')
   expect(run('codex', 'mindmem remember flag api   key=demo').reason).toContain('sensitive')
@@ -284,6 +286,9 @@ it('refuses a 97th unpinned note when 96 pinned notes fill the project and handl
   } finally {
     db2.close()
   }
-  expect(run('codex', 'mindmem set fresh Current after rollback').reason).toContain('Saved')
-  expect(run('codex', 'mindmem show fresh').reason).toContain('Current after rollback')
+  expect(run('codex', 'mindmem set fresh Current after rollback').reason).toContain('full of pinned')
+  const after = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    expect(after.prepare('SELECT COUNT(*) AS n FROM notes WHERE pinned = 1').get()?.n).toBe(96)
+  } finally { after.close() }
 })

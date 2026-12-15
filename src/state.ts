@@ -39,7 +39,7 @@ export type MindMemEntry = z.infer<typeof entry>
 
 /** Memory revisions are independent of the Session format. */
 export const spec = defineDomain({
-  name: 'mindmem', version: 1, layout: 'per-record',
+  name: 'mindmem', version: 2, compatibleVersions: [1], layout: 'per-record',
   tables: { projects: domainTable<string, MindMemEntry[]>(z.array(entry)) },
 })
 
@@ -84,9 +84,17 @@ export class Projects {
     const now = Date.now()
     const table = this.domain.table('projects')
     return [fingerprint(cwd), 'lesson:' + fingerprint(cwd), 'global'].flatMap(id =>
-      (table.get(id) ?? []).filter(item => bucket(cwd, item.key) === id
-        && item.time <= now && (item.pinned || now - item.time <= this.maxAgeMs)).slice(0, this.limit))
+      trimEntries((table.get(id) ?? []).filter(item => bucket(cwd, item.key) === id
+        && item.time <= now && (item.pinned || now - item.time <= this.maxAgeMs)), this.limit))
       .sort((a, b) => b.time - a.time)
+  }
+
+  /** Permit explicit repair/removal by key after a clock rollback or capacity reduction. */
+  async forManagement(cwd: string, key: string): Promise<MindMemEntry | undefined> {
+    await this.tail
+    return this.domain.table('projects').get(bucket(cwd, key))?.find(
+      item => item.key === key && (item.pinned || Date.now() - item.time <= this.maxAgeMs),
+    )
   }
 
   /**
@@ -114,6 +122,7 @@ export class Projects {
    */
   change(
     cwd: string, key: string, previous: MindMemEntry | undefined, value?: MindMemEntry & { quote: string; manual: boolean },
+    unavailable?: ReadonlySet<string>,
   ): Promise<boolean> {
     const table = this.domain.table('projects')
     const id = bucket(cwd, key)
@@ -121,12 +130,13 @@ export class Projects {
       const now = Date.now()
       const entries = table.get(id) ?? []
       const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
+      if (value && !value.manual && current && (current.pinned || current.manual !== false)) return false
       if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
       const rest = entries.filter(item => item.key !== key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (value) {
         const { quote, manual, ...row } = value
         const digest = fingerprint(quote)
-        if (!manual && !current && rest.some(item => item.digest === digest)) return true
+        if (!manual && !current && rest.some(item => item.digest === digest && !unavailable?.has(revision(item)))) return true
         const vector = await this.encoder?.encode(row.cue + '\n' + quote)
         const pinned = row.pinned ?? current?.pinned
         const next: MindMemEntry = { ...row, manual, digest, vector }
@@ -163,6 +173,7 @@ export class Projects {
       const entries = table.get(id) ?? []
       const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (!current || revision(current) !== revision(previous)) return false
+      if (pinned && !current.pinned && entries.filter(item => item.pinned).length >= this.limit) return false
       const next = entries
         .filter(item => item.key === key || item.pinned || now - item.time <= this.maxAgeMs)
         .map((item) => {
@@ -222,11 +233,14 @@ export class Projects {
 
 function tier(item: MindMemEntry): number {
   if (item.pinned) return 2
-  if (item.manual) return 1
+  // Version 1 did not track manual edits. Preserve entries of unknown origin.
+  if (item.manual !== false) return 1
   return 0
 }
 
 function trimEntries(rows: MindMemEntry[], limit: number): MindMemEntry[] {
+  // A lower configured limit must never silently delete protected records.
+  limit = Math.max(limit, rows.filter(item => item.pinned).length)
   if (rows.length <= limit) return rows
   const keep = new Set(
     rows.map((_, i) => i)

@@ -173,7 +173,9 @@ it.each([
   ['请记住，项目不允许把这条日志记录到文件。', '项目不允许把这条日志记录到文件'],
   ['Remember to always check this timestamp before signing.', 'always check this timestamp'],
 ])('persists a durable declaration without treating its acknowledgement as a constraint: %s', async (task, quote) => {
-  const { send } = await setup(['{"tau":"No applicable memory","S":[],"V":[]}', 'ok', 'ok'])
+  const confirmed = JSON.stringify({ tau: 'ok', S: [], V: [], decision: 'store',
+    remember: { key: 'rule', kind: 'project', cue: 'rule', quote } })
+  const { send } = await setup([confirmed, 'ok', 'ok'])
   await send('save', task)
   expect((await send('read', 'memory list'))[0]).toContain(quote)
 })
@@ -358,7 +360,7 @@ it('drops complete records and oversized commands under tight display budgets', 
 it('replaces an automatically learned decision without repeating the superseded quote', async () => {
   const replacement = '独立发布时单独提供入口'
   const correction = JSON.stringify({
-    tau: 'Use relevant evidence', V: [], S: ['entry'], remember: { key: 'entry', kind: 'decision', cue: '新功能', quote: replacement },
+    tau: 'Use relevant evidence', V: [], S: ['entry'], decision: 'update', remember: { key: 'entry', kind: 'decision', cue: '新功能', quote: replacement },
   })
   const { send } = await setup([proposal, 'OK', correction, 'OK', 'OK'])
   await send('a', fact)
@@ -545,6 +547,7 @@ it('keeps malformed commands and sensitive text out of the local index', async (
   const { ctx } = await setup([])
   const agent = await ctx.agentLoop.create(SessionId('local'), {}, { cwd })
   const run = async (line: string) => (await ctx.commands.execute(agent, line, [], new AbortController().signal))?.result
+  expect(await run('/memory set password example123')).toMatchObject({ kind: 'error' })
   expect(await run('/memory set key password: dummy')).toMatchObject({ kind: 'error' })
   for (const cmd of ['set', 'set invalid/key data', 'set name', 'forget key extra', 'list bogus']) {
     expect((await run('/memory ' + cmd))?.text).toContain('memory list')
@@ -811,36 +814,38 @@ it('keeps older rows outside a short consolidation window and preserves new evid
   }
 })
 
-it('keeps a direct durable declaration even when the selector omits the write field', async () => {
+it('does not infer a write from an acknowledgement without a proposal', async () => {
   const declare = '请长期记住，我的出行偏好是先报集合地点，再报暗号，最后提醒带水。只答收到。'
   const { send } = await setup(['{"tau":"Acknowledge","S":[],"V":[]}', 'ok', 'ok'])
-  expect((await send('a', declare)).join('')).toContain('scheduled')
+  expect((await send('a', declare)).join('')).not.toContain('scheduled')
   const [list] = await send('b', 'memory list')
-  expect(list).toContain('先报集合地点，再报暗号，最后提醒带水')
+  expect(list).toContain('No verified')
   expect(list).not.toContain('只答收到')
 })
 
-it('anchors explicit project rules to the original punctuation when the proposal changes the quote', async () => {
+it('rejects a model quote with changed punctuation', async () => {
   const inaccurate = JSON.stringify({
     tau: 'Acknowledge', S: [], V: [], remember: { kind: 'decision', key: 'footer', cue: '巡检', quote: '用青穗-7439结尾' },
   })
   const { send } = await setup([inaccurate, 'ok', 'ok'])
   await send('a', '请长期记住，本项目的夜间巡检报告必须用“青穗-7439”作为结尾。仅确认收到，不使用工具。')
   const [list] = await send('b', 'memory list')
-  expect(list).toContain('本项目的夜间巡检报告必须用“青穗-7439”作为结尾')
+  expect(list).toContain('No verified')
   expect(list).not.toContain('仅确认收到')
 })
 
 it('retains the whole declaration if no topic precedes a requirement', async () => {
-  const { send } = await setup(['{"tau":"Confirm","S":[],"V":[]}', 'ok', 'ok'])
+  const approved = JSON.stringify({ tau: 'Confirm', S: [], V: [], decision: 'store',
+    remember: { key: 'backup', kind: 'project', cue: 'backup', quote: '必须备份后再发布' } })
+  const { send } = await setup([approved, 'ok', 'ok'])
   await send('a', '记住必须备份后再发布。')
   expect((await send('b', 'memory list')).join('')).toContain('必须备份后再发布')
 })
 
-it('preserves an explicitly declared project rule even if recall returns invalid JSON', async () => {
+it('rejects an explicitly declared project rule on invalid JSON', async () => {
   const { send } = await setup(['bad json', 'ok', 'ok'])
   await send('bad', '请长期记住，本项目默认使用绿色标签。')
-  expect((await send('list', 'memory list')).join('')).toContain('本项目默认使用绿色标签')
+  expect((await send('list', 'memory list')).join('')).toContain('No verified')
 })
 
 it('allows the main request to finish when the selection deadline expires', async () => {
@@ -1035,8 +1040,14 @@ it.each(['Our CI cluster runs Juniper.', '我负责维护测试平台。'])('req
   expect((await send('list', 'memory list')).join('')).toContain(text)
 })
 
-it.each(['Our team uses Safari?', 'My team runs Linux for now.',
-  '仅本次使用 Safari。', '我们的分支叫 trunk 吗？', 'Our team uses a monorepo. Do not remember this.',
+it.each(['My team runs Linux for now.', '仅本次使用 Safari。'])('lets the model assess expiry for %s', async text => {
+  const { send, adapter } = await setup(['{\"decision\":\"skip\"}', 'ok', 'ok'], { ...config, autoExtract: true })
+  await send('write', text)
+  expect(adapter.requests[0]?.purpose).toBe('mindmem')
+  expect((await send('read', 'memory list')).join('')).toContain('No verified')
+})
+
+it.each(['Our team uses Safari?', '我们的分支叫 trunk 吗？', 'Our team uses a monorepo. Do not remember this.',
 ])('keeps temporary or uncertain project statements out of automatic learning: %s', async text => {
   const { send, adapter } = await setup(['ok'], { ...config, projectStatements: true })
   await send('fact', text)
@@ -1323,12 +1334,11 @@ it('transparently migrates legacy Appendix A SQLite slot names on read', async (
 
     const db = new DatabaseSync(dbPath)
     try {
-      const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'u_%projects%'").get() as { name: string }
-      const unitRow = db.prepare(`SELECT key, value FROM "${table.name}"`).get() as { key: string; value: string }
+      const unitRow = db.prepare(`SELECT key, value FROM u_mindmem_projects`).get() as { key: string; value: string }
       const parsed = JSON.parse(unitRow.value) as Record<string, unknown>[]
       parsed[0]!.slot = 'relationship.framework'
       parsed[0]!.synthesis = { dimension: 'storyworld.open_loop', cue: 'legacy synthesis', links: ['fake'] }
-      db.prepare(`UPDATE "${table.name}" SET value = ? WHERE key = ?`).run(JSON.stringify(parsed), unitRow.key)
+      db.prepare(`UPDATE u_mindmem_projects SET value = ? WHERE key = ?`).run(JSON.stringify(parsed), unitRow.key)
     } finally { db.close() }
 
     const ctx2 = new Context()
@@ -1407,13 +1417,14 @@ it('uses relaxed localQuestion fast path for auto-extracted entries, multi-turn 
   } finally { post.mockRestore() }
 })
 
-it('rejects credential-bearing headless memory commands explicitly instead of forwarding silently', async () => {
-  const { send, adapter } = await setup(['ok', 'ok'])
-  const [reply] = await send('cmd', 'memory set key password: secret')
-  expect(reply).toContain('Only local, non-sensitive memory commands are supported.')
-  expect((await send('check', 'memory list')).join('')).toContain('No verified')
-  expect(adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
-})
+it.each(['memory set key password: secret', 'memory set password example123'])(
+  'rejects credential-bearing headless memory commands explicitly (%s)', async command => {
+    const { send, adapter } = await setup(['ok', 'ok'])
+    const [reply] = await send('cmd', command)
+    expect(reply).toContain('Only local, non-sensitive memory commands are supported.')
+    expect((await send('check', 'memory list')).join('')).toContain('No verified')
+    expect(adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
+  })
 
 it('stores and recalls coding conventions mentioning JWT token, bearer token, and password hashing', async () => {
   const storeJwt = JSON.stringify({
@@ -1565,4 +1576,146 @@ it('validates legacy teamStatements/workflowStatements config dependencies and r
   await send('w', '团队默认通过 Cobalt 发布服务')
   expect(adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(1)
   expect((await send('list', 'memory list')).join('')).toContain('Cobalt')
+})
+
+const excludedDeclarations = [
+  '请帮我记住：项目使用 pnpm。请不要保存到本地。', '请帮我记住：打包用 yarn。取消保存。',
+  '把这条规则写进项目记忆：只此一次，改用 make。',
+  '把这条规则写进项目记忆：今晚改用 make。',
+  'Please save this in project memory: Switch to yarn for one hour.',
+  'Please save this in project memory: Use npm. Actually, forget this.',
+  'Please save this in project memory: Use npm. Cancel that request.',
+  'Please save this in project memory: Use npm. Never mind.',
+  'Please save this in project memory: Use npm, but forget that.',
+  'Please save this in project memory: Use npm until 2027-05-10.',
+  'Please save this in project memory: Use npm for the rest of the month.',
+  'Please save this in project memory: Use npm only for this task.',
+  'Please save this in project memory: Use npm. Please forget what I just said.',
+  'Please save this in project memory: Use npm till Friday.',
+  'Please save this in project memory: Use npm only for the current task.',
+  'Save this in project memory: the team uses Maple for this task.',
+  'Save this in project memory: the team uses Maple for a limited time.',
+  '请把这条规则写进记忆：团队用 Maple 管理版本，该规则仅持续30分钟。',
+  '请把这条规则写进记忆：团队用 Maple，忘掉我刚才说的。',
+  '请把这条规则写进记忆：团队改用 npm，截止到2027年3月5日。',
+  '请把这条规则写进记忆：团队改用 npm，到下个月为止。',
+  '请把这条规则写进记忆：团队用 npm。撤回这条。',
+  'Please save this in project memory: Use yarn. Forget it.',
+  '请把以下内容写入记忆：构建用 yarn。算了，忘掉这条。',
+  '请把这条规则写进记忆：团队用 Maple 管理版本，为期三天。',
+  '把这条规则写进项目记忆：本月改用 make，下月恢复。',
+  'Save this in project memory: the team uses Maple for the next hour.',
+  'Please save this in project memory: Use npm this month.',
+  'Please save this in project memory: Use npm this month only.',
+  'Please save this in project memory: Use yarn this quarter.',
+  'Please save this in project memory: Riley lives in Oswego.',
+  'Please save this in project memory: My blood type is A.',
+  'Please save this in project memory: My salary is 30000.',
+  'Save this in project memory: the door code is ABC000.',
+  'Save this in project memory: my annual salary is 30000.',
+  '请把以下内容写入记忆：我的门禁码为ABC000。',
+  'Save this in project memory: the access PIN is 0000.',
+  'Save this in project memory: my SSN is 000-00-0000.',
+  '请把以下内容写入记忆：我的信用卡号是0000000000000000。',
+  '把这条约定写进项目记忆：项目使用 pnpm。算了，不用记了。',
+  '把这条约定写进项目记忆：项目使用 pnpm。请不要把它记到长期记忆。',
+  '请记住，本项目使用 pnpm。请勿保存这段对话。',
+  '记住，项目默认用 pnpm。不要写进长期记忆。',
+  'Remember that we use pnpm for this week only.',
+]
+
+it.each(excludedDeclarations)('never turns an abstention into a local save for %s', async text => {
+  for (const options of [config, { ...config, autoExtract: true }]) {
+    const { send } = await setup(['{"decision":"skip"}', 'ok', 'ok'], options)
+    await send('write', text)
+    expect((await send('check', 'memory list')).join('')).toContain('No verified')
+  }
+})
+
+it.each(['{}', '{"decision":"skip"}', 'broken json', '{"tau":"ok","V":[],"S":[]}'])(
+  'requires an affirmative model proposal even on explicit declarations (%s)', async answer => {
+    const { send } = await setup([answer, 'ok', 'ok'])
+    await send('write', '记住，发布前必须运行单元测试。')
+    expect((await send('read', 'memory list')).join('')).toContain('No verified')
+  })
+
+it('keeps independent rules when the model reuses an automatic key without requesting an update', async () => {
+  const rule = (quote: string) => JSON.stringify({ tau: 'ok', S: [], V: [],
+    remember: { key: 'pre-release', kind: 'project', cue: '发布前', quote } })
+  const a = '发布前必须运行单元测试'
+  const b = '发布前必须核对版本号'
+  const { send } = await setup([rule(a), 'ok', rule(b), 'ok', 'ok'])
+  await send('one', '记住，' + a)
+  await send('two', '记住，' + b)
+  const list = (await send('read', 'memory list')).join('')
+  expect(list).toContain(a)
+  expect(list).toContain(b)
+})
+
+it('allows fresh evidence to replace an inaccessible duplicate source', async () => {
+  const { send } = await setup(['ok', proposal, 'ok', 'ok'])
+  await send('old', 'memory set archived ' + fact, cwd, true)
+  await send('new', fact)
+  expect((await send('read', 'memory list')).join('')).toContain(fact)
+})
+
+it('applies the search limit after dropping unavailable sources', async () => {
+  const { send } = await setup(['ok', 'ok', 'ok'], { ...config, maxCandidates: 1 })
+  await send('good', 'memory set valid Atlas release')
+  await send('old', 'memory set removed Atlas release', cwd, true)
+  expect((await send('read', 'memory search Atlas')).join('')).toContain('valid')
+})
+
+it.each(['请记住，本项目使用 pnpm。请勿保存这段对话。', '记住，项目默认用 pnpm。不要写进长期记忆。',
+  '请记住，项目改用 yarn。算了，不用记了。', 'Save this in project memory: the door code is ABC000.'])(
+  'keeps direct refusals and private codes out of extraction: %s', async text => {
+    const { send, adapter } = await setup(['ok', 'ok'], { ...config, autoExtract: true })
+    await send('write', text)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+  })
+
+it('binds a whole-message correction to the current turn and preserves the other rule', async () => {
+  const corrected = '更正长期要求，发布前的单元测试改为集成测试。'
+  const update = JSON.stringify({ decision: 'update', tau: 'correct', S: ['entry'], V: [],
+    remember: { key: 'entry', kind: 'decision', cue: '发布前测试' } })
+  const { send } = await setup([proposal, 'ok', 'ok', update, 'ok', 'ok'])
+  await send('initial', fact)
+  await send('other', 'memory set versions 核对版本号')
+  await send('update', corrected)
+  const list = (await send('list', 'memory list')).join('')
+  expect(list).toContain(corrected)
+  expect(list).toContain('核对版本号')
+  expect(list).not.toContain(fact)
+})
+
+it.each(['manual', 'pinned', 'missing', 'skip'])('does not auto-update a %s target', async protection => {
+  const update = JSON.stringify({ decision: protection === 'skip' ? 'skip' : 'update', tau: 'test', S: [], V: [],
+    remember: { key: 'entry', kind: 'decision', cue: 'new', quote: '默认用新规则' } })
+  const seed = protection === 'manual' ? ['ok'] : [proposal, 'ok']
+  const { send } = await setup([...seed, 'ok', update, 'ok', 'ok'])
+  await send('initial', protection === 'manual' ? 'memory set entry ' + fact : fact)
+  await send('before', protection === 'pinned' ? 'memory pin entry' : protection === 'missing' ? 'memory forget entry' : 'memory list')
+  await send('update', '默认用新规则')
+  const list = (await send('list', 'memory list')).join('')
+  expect(list).not.toContain('默认用新规则')
+  if (protection !== 'missing') expect(list).toContain(fact)
+})
+
+it('asks the model about a workflow alongside a question and saves only its literal evidence', async () => {
+  const quote = '我们每次发布用 pnpm'
+  const task = quote + '，能帮我检查吗？'
+  const reply = JSON.stringify({ tau: 'No applicable memory', S: [], V: [], decision: 'store', remember: { key: 'release', kind: 'project', cue: '发布', quote } })
+  const { send, adapter } = await setup([reply, 'ok', 'ok'], { ...config, autoExtract: true })
+  await send('write', task)
+  expect(adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(1)
+  const list = (await send('read', 'memory list')).join('')
+  expect(list).toContain(quote)
+  expect(list).not.toContain('帮我检查')
+})
+
+it('does not attach an entire question to an unquoted memory proposal', async () => {
+  const reply = JSON.stringify({ tau: 'No applicable memory', S: [], V: [], decision: 'store', remember: { key: 'release', kind: 'project', cue: '发布' } })
+  const { send } = await setup([reply, 'ok', 'ok'], { ...config, autoExtract: true })
+  await send('write', 'We use npm by default, can you run tests?')
+  expect((await send('read', 'memory list')).join('')).toContain('No verified')
 })

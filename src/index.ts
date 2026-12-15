@@ -14,7 +14,7 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { project, revision } from './slots.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
-import { isQuestion, privateInput, writeIntent } from './intake.ts'
+import { declinesMemory, isQuestion, privateInput, writeIntent } from './intake.ts'
 import { calendarLayout } from './calendar.ts'
 import { refine } from './evidence.ts'
 import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
@@ -118,6 +118,7 @@ export const Config: z<Config> = z.object({
 })
 
 interface Pending {
+  unavailable?: Set<string>
   route?: ModelSelection
   manual: boolean
   message: UserMessage
@@ -192,7 +193,7 @@ async function verify(ctx: Context, cwd: string, item: MindMemEntry, signal: Abo
     if (target.type === 'command/run' && target.data.name === 'memory') {
       text = target.data.args && 'memory ' + target.data.args.trim()
     }
-    if (!text || (global && !text.startsWith('memory set ' + item.key + ' '))) return
+    if (!text || sensitive(text) || privateInput(text) || (global && !text.startsWith('memory set ' + item.key + ' '))) return
     const quote = text.slice(item.start, item.start + item.length)
     if (quote.length === item.length && (!item.digest || fingerprint(quote) === item.digest)) return { ...item, quote }
   } catch {
@@ -228,13 +229,25 @@ function sameScope(a: string, b: string) {
   return true
 }
 
-function declaration(task: string, stated: string | undefined, proposed: Choice['remember']): Pending['fact'] | undefined {
-  if (/^[^。！？.!?\n]*[?？]/u.test(task)) return
-  if (!stated) return proposed
-  if (proposed) return { ...proposed, quote: stated }
-  const subject = stated.split(/(?:是|必须|应当|需要|固定为|\bis\b|\bmust\b)/iu, 1)[0] as string
-  const key = 'declared-' + fingerprint(subject || stated)
-  return { kind: 'project', key, cue: stated, quote: stated }
+function proposal(choice: Choice | undefined, task: string, entries: MindMemEntry[], verified: Evidence[]) {
+  if (!choice?.remember) return
+  const fact = { ...choice.remember }
+  if (!task.includes(fact.quote) || sensitive(JSON.stringify(fact)) || privateInput(fact.quote)) return
+  if (fact.key.startsWith('global:')) return
+  if (fact.kind === 'lesson' && !fact.key.includes(':')) fact.key = 'lesson:' + fact.key
+  if (fact.key.startsWith('lesson:')) fact.kind = 'lesson'
+  const known = entries.find(item => item.key === fact.key)
+  if (choice.update) {
+    if (!known || known.pinned || known.manual !== false || !verified.some(item => item.key === fact.key)) return
+    return { fact, previous: known }
+  }
+  if (known) {
+    if (known.manual !== false || known.pinned) return
+    // A reused topic slug is insufficient evidence of a correction.
+    fact.key += '-' + fingerprint(fact.quote).slice(0, 16)
+    if (entries.some(item => item.key === fact.key)) return
+  }
+  return { fact, previous: undefined }
 }
 
 const conflict = 'Memory changed. Review it before retrying.'
@@ -255,19 +268,20 @@ async function manage(
   const match = /^memory (set|forget|show|search|list|pin|unpin)(?: (.+))?$/u.exec(task)
   const arg = match?.[2]
   if (task === 'memory list' || (match?.[1] === 'search' && arg)) {
-    const rows = arg ? await projects.candidates(arg, entries, config.maxCandidates) : entries
-    const active = await verifyAll(ctx, cwd, rows, signal)
-    return present(active, config, interactive)
+    const verified = await verifyAll(ctx, cwd, entries, signal)
+    const rows = arg ? await projects.candidates(arg, verified, config.maxCandidates) : verified
+    return present(rows, config, interactive)
   }
   if (!arg) return usage
   const [name, ...words] = arg.split(' ')
   const parsed = keySchema.safeParse(name)
   if (!parsed.success) return usage
   const key = parsed.data
-  const previous = entries.find(item => item.key === key)
+  const previous = entries.find(item => item.key === key) ?? (match[1] === 'show' ? undefined : await projects.forManagement(cwd, key))
   if (match[1] === 'set') {
     const quote = words.join(' ').trim()
     if (!quote) return usage
+    if (privateInput(quote)) return 'Only local, non-sensitive memory commands are supported.'
     if (!previous && entries.filter(item => sameScope(item.key, key) && item.pinned).length >= config.maxEntries) {
       return 'Project memory is full of pinned entries. Unpin or forget one first.'
     }
@@ -394,7 +408,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     if (event.data.reason.kind !== 'completed' || !record.source || workspace(ctx, session) !== record.cwd) return
     const { quote, ...state } = record.fact
     const next = { ...state, quote, manual: record.manual, ...record.source, session: session.id, length: quote.length }
-    const saved = projects.change(record.cwd, next.key, record.previous, next)
+    const saved = projects.change(record.cwd, next.key, record.previous, next, record.unavailable)
     const job = saved.then(async (ok) => {
       if (!ok || !record.route || lifetime.signal.aborted) return
       const { cwd, route } = record
@@ -448,13 +462,13 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const task = raw
       const entries = await projects.read(cwd)
       timer.signal.throwIfAborted()
-      if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task) || privateInput(task)) return decision
-      const { statement, confirmOnly, durable, review, mayWrite } = writeIntent(task, config)
+      if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task) || privateInput(task) || declinesMemory(task)) return decision
+      const { confirmOnly, mayWrite } = writeIntent(task, config)
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const verifiedEntries = await verifyAll(ctx, cwd, entries, timer.signal)
       if (!verifiedEntries.length && !mayWrite) return decision
       const history = await recent(session, config.recentTurns)
-      const context = history.filter(text => !privateInput(text))
+      const context = history.filter(text => !privateInput(text) && !declinesMemory(text) && !optedOut(text))
       const plan = intent(task, context)
       const limits = mayWrite || plan.complex ? config : {
         ...config,
@@ -508,14 +522,13 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           return undefined
         })
       timer.signal.throwIfAborted()
-      const fact = statement?.needsDecision && !choice?.remember ? undefined : declaration(task, statement?.quote, choice?.remember)
-      if (fact?.kind === 'lesson' && !fact.key.includes(':')) fact.key = 'lesson:' + fact.key
+      const write = mayWrite ? proposal(choice, task, entries, verifiedEntries) : undefined
+      const fact = write?.fact
       let status = ''
-      const previous = entries.find(item => item.key === fact?.key)
-      if (mayWrite && fact && (!review || !previous) && (durable || !previous) && !fact.key.startsWith('global:') && task.includes(fact.quote)
-        && !sensitive(JSON.stringify(fact))
-        && Buffer.byteLength(JSON.stringify(fact)) <= config.maxContextBytes) {
-        pending.set(session, { cwd, message, manual: false, route: modelSelection, fact, previous })
+      if (write && Buffer.byteLength(JSON.stringify(write.fact)) <= config.maxContextBytes) {
+        const valid = new Set(verifiedEntries.map(revision))
+        const unavailable = new Set(entries.map(revision).filter(id => !valid.has(id)))
+        pending.set(session, { cwd, message, manual: false, route: modelSelection, ...write, unavailable })
         status = 'DSH project memory update scheduled for successful turn completion. This does not edit project files.'
       }
       if (!choice || confirmOnly) return status ? respond(status) : decision

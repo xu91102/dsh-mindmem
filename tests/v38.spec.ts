@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -138,7 +138,7 @@ it('exports fair Mem0 custom instructions and reports split durable and temporar
         const lines = rows.map(([group, id, text]) => {
           const c = { stage: 'select', input: 50, output: 20, ms: 5, model }
           addArm.run(id, 'select', JSON.stringify(c))
-          const hit = group !== 'temporary'
+          const hit = group !== 'temporary' && !(arm === 'mem0' && shard === 0 && id === rows[0]![1])
           const tempWrite = arm === 'mem0' && group === 'temporary'
           return JSON.stringify({
             arm, group, id,
@@ -159,7 +159,13 @@ it('exports fair Mem0 custom instructions and reports split durable and temporar
     expect(report.mindmem.temporarySkipRate).toBe(1)
     expect(report.mindmem.cachedTokens).toBe(0)
     expect(report.authoring.tokens).toBe(4500)
-    expect(report.mem0.durableHitRate).toBe(1)
+    expect(report.mem0.durableHitRate).toBe(0.995)
+    expect(() => extraction(dir, new Set(), 'mem0-fair')).toThrow()
+    for (let shard = 0; shard < shardCount; ++shard) {
+      const prefix = join(dir, 'auto-' + shard, 'auto-mem0')
+      for (const ext of ['.sqlite', '.jsonl']) copyFileSync(prefix + ext, prefix + '-fair' + ext)
+    }
+    expect(() => extraction(dir, new Set(), 'mem0-fair')).toThrow(/row.arm|false/)
     expect(report.mem0.temporarySkipRate).toBe(0)
   } finally {
     rmSync(dir, { recursive: true, force: true })

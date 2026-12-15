@@ -15,6 +15,12 @@ it.each([
   'https://alice:s3cr3t@git.example.com/repo.git',
   'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9',
   'Bearer abcdef123456',
+  'Authorization: Bearer abcdefghijklmnop',
+  'my password is `example123`',
+  '`DB_PASSWORD` = `example123`',
+  'memory set global:password example123',
+  'mindmem remember api-key example123',
+  'memory set 密码 123',
   '密码：Abc12345',
   '密码: Abc12345',
   '密码： Abc12345',
@@ -24,6 +30,7 @@ it.each([
   'my password is Secret123!',
   'my token is abcdef12345',
   'DB_PASSWORD=prod_s3cr3t',
+  'dbPassword=DemoOnly123',
   'JWT_SECRET=my_prod_jwt_secret',
   'AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
   'OPENAI_API_KEY=live_987654321',
@@ -126,7 +133,7 @@ it('handles writeIntent across default and autoExtract modes for real developer 
 
   expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', defaultCfg).mayWrite).toBe(false)
   expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', autoCfg).mayWrite).toBe(true)
-  expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', autoCfg).review).toBe(true)
+  expect(writeIntent('构建用 bun', autoCfg).mayWrite).toBe(true)
 
   expect(writeIntent('我们后端认证统一用 JWT token，过期时间 15 分钟', autoCfg).mayWrite).toBe(true)
 
@@ -137,7 +144,7 @@ it('handles writeIntent across default and autoExtract modes for real developer 
   ]) {
     expect(explicitOneOff(oneOff)).toBe(true)
     expect(writeIntent(oneOff, defaultCfg).mayWrite).toBe(false)
-    expect(writeIntent(oneOff, autoCfg).mayWrite).toBe(false)
+    expect(writeIntent(oneOff, autoCfg).mayWrite).toBe(true)
   }
 
   for (const trivial of ['怎么运行测试？', 'How do I run tests?', 'ok', '收到', '继续']) {
@@ -146,6 +153,9 @@ it('handles writeIntent across default and autoExtract modes for real developer 
   }
 
   for (const substantive of [
+    '我们每次发布用 pnpm，能帮我检查吗？',
+    '请记住，我们每次发布用 pnpm，能帮我检查吗？',
+    'We use npm by default, can you run tests?',
     'Do not use npm in this repo, use pnpm instead',
     'Do not edit generated files in dist/.',
     'When deploying to staging, run db:migrate first',
@@ -159,3 +169,6 @@ it('handles writeIntent across default and autoExtract modes for real developer 
     expect(writeIntent(substantive, autoCfg).mayWrite).toBe(true)
   }
 })
+
+it.each(['密码是测试用的123456', 'Authorization: Bearer token-example-1234567890', 'door code is ABC000'])(
+  'blocks credential values in every client: %s', text => expect(sensitive(text)).toBe(true))

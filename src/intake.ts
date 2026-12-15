@@ -53,6 +53,7 @@ export function declinesMemory(task: string): boolean {
   if (/\b(?:please\s+)?forget\s+(?:this|that|it)\b/iu.test(task)) return true
   if (/\b(?:remember|store|save)\s+nothing\s*(?:$|[.,!?;)]|\b(?:about\s+(?:this|that|it)|from\s+this\s+(?:conversation|chat|session|message)|for\s+(?:later|future)|in(?:to)?\s+(?:your |my |our |project |long-term )?memor(?:y|ies)))/iu.test(task)) return true
   if (enRefusalMem.test(task) || enRefusalTarget.test(task)) return true
+  if (/(?:请勿|不要|别|不用)(?:把它|将它)?(?:保存这段对话|保存到本地|记了|(?:记到|写入|写进)(?:项目|长期)?记忆)|(?:取消保存|撤回这条|忘掉我刚才说的)/u.test(task)) return true
   if (zhRefusalMem.test(task) || zhRefusalPut.test(task) || zhRefusalForget.test(task)) return true
   return false
 }
@@ -79,8 +80,8 @@ export function explicitOneOff(text: string): boolean {
 /** Skip obvious pure questions and tiny greetings before calling the extraction LLM. */
 export function isTrivialTurn(task: string): boolean {
   const trimmed = task.trim()
-  if (trimmed.length < 6 || trivialReply.test(trimmed)) return true
-  return !/[。！.!]/u.test(trimmed.slice(0, -1)) && isQuestion(trimmed)
+  if (!trimmed || trivialReply.test(trimmed)) return true
+  return !/[，,。！.!；;：:\n]/u.test(trimmed.slice(0, -1)) && isQuestion(trimmed)
 }
 
 /** Decide whether a direct user turn is eligible for the memory selector/extractor. */
@@ -94,15 +95,13 @@ export function writeIntent(
     .replace(/^(?:(?:仅|只限)?(?:这次|本次)[，,\s]*|(?:this time(?: only)?|just this once|for this (?:request|turn) only)[,\s]+)/iu, '')
   const confirmOnly = Boolean(tail && acknowledgements.some(pattern => pattern.test(tail)))
   const scope = confirmOnly ? (statement?.quote ?? task) : task
-  const skipWrite = (statement ? !statement.quote : false)
-    || declinesMemory(task)
-    || (statement ? declinesMemory(statement.quote) : false)
-  const temporary = explicitOneOff(scope)
+  const refused = declinesMemory(task) || (statement ? declinesMemory(statement.quote) : false)
+  const autoMode = Boolean(config.autoExtract || config.projectStatements || config.teamStatements || config.workflowStatements)
+  // Only the opt-in extractor evaluates ordinary statements and their duration.
+  if (autoMode) return { confirmOnly, mayWrite: !refused && !isTrivialTurn(task) }
+  const skipWrite = refused || (statement ? !statement.quote : false) || explicitOneOff(scope)
   const durable = (!!statement && !statement.needsDecision)
     || /以后|今后|一直|长期|永久|默认|记住|我偏好|我习惯|习惯是|约定为|优先|教训|踩(?:了)?个?坑|务必|每次|必须|总是|时(?:先|要|应|单独)|本项目(?:使用|用|采用|基于)/u.test(task)
     || /\b(?:always|never|remember|prefer|default|from now on|every time|we use)\b/iu.test(task)
-  const autoMode = Boolean(config.autoExtract || config.projectStatements || config.teamStatements || config.workflowStatements)
-  const mayWrite = !skipWrite && !temporary && (autoMode ? (!!statement || durable || !isTrivialTurn(scope)) : (!!statement || durable))
-  const review = autoMode && !statement && !durable
-  return { statement, confirmOnly, durable, review, mayWrite }
+  return { confirmOnly, mayWrite: !skipWrite && (!!statement || durable) }
 }

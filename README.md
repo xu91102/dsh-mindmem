@@ -61,23 +61,17 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
 
-[The V38 extraction study](research/v38/README.md) used WorkBuddy DeepSeek V4.1 Flash on 600 fresh English and Chinese messages. Each system received the same synthetic messages in isolated empty stores. They included 200 ordinary statements, 200 explicit requests for future recall and 200 temporary exceptions.
+[PR #9 evaluation](research/v38/pr9.md) used WorkBuddy DeepSeek V4.1 Flash on 600 synthetic English and Chinese messages. MindMem enabled `autoExtract`. Mem0 OSS 3.3.1 ran with defaults and with custom instructions to keep durable facts only.
 
-MindMem retained **396 of 400 durable messages**, three more than Mem0, and used **97.1% fewer extraction tokens per message**. Mem0 retained two more explicit requests.
+| Metric | MindMem recheck | Mem0 default | Mem0 durable only |
+|---|---:|---:|---:|
+| Ordinary statements | 190/200 | 187/200 | 179/200 |
+| Explicit requests | 186/200 | 198/200 | 196/200 |
+| Durable hits | 376/400 | 385/400 | 375/400 |
+| Temporary writes | 0/200 | 198/200 | 0/200 |
+| Extraction tokens/message | 402.23 | 7,920.45 | 7,962.59 |
 
-Both systems retained the same 196 requests. Only MindMem retained one of the remaining four, and only Mem0 retained the other three. [See the paired counts](research/v38/README.md) or [recompute them](research/v38/paired.ts).
-
-| V38 automatic extraction | MindMem | Mem0 OSS 3.3.1 |
-|---|---:|---:|
-| Ordinary statements | 99.5% (199/200) | 97% (194/200) |
-| Explicit memory request hit rate | 98.5% (197/200) | 99.5% (199/200) |
-| All durable messages | 99% (396/400) | 98.25% (393/400) |
-| Temporary writes ↓ | 0% (0/200) | 97.5% (195/200) |
-| Durable hits plus correct temporary skips | 99.33% (596/600) | 66.33% (398/600) |
-| Extraction tokens per message ↓ | 228.60 | 7919.29 |
-| Tokens per model call ↓ | 346.36 | 7919.29 |
-
-A durable hit requires the tool name and workflow ID in one stored record. Any write on a temporary exception counts as an error. This study rewards temporary skips, so the combined score depends on the mix. Per-message usage counts local skips as zero. Note on methodology: archived V38 ran Mem0 OSS 3.3.1 with its default 36 KB `ADDITIVE_EXTRACTION_PROMPT` without `customInstructions` or `excludes` and without prompt-cache discounting, whereas durable hit rates on the 400 standing/directed messages were 396/400 vs 393/400. `research/v38/` now includes an opt-in `MEM0_FAIR_INSTRUCTIONS=yes` mode and split durable/temporary rate reporting. See [scoring, review fixes and reproduction](research/v38/README.md).
+MindMem initially scored 359 durable hits. The revised prompt ran on the same inputs. Each case tested extraction and readback in a fresh store. Mem0 defaults allow temporary facts. Token counts include cached input, so savings in billed cost require separate pricing data. See [paired counts](research/v38/pr9.json) and the [historical V38 study](research/v38/README.md).
 
 ### Original V13 comparison
 

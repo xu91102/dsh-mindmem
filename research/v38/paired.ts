@@ -38,7 +38,7 @@ if (import.meta.main) {
       const read = (arm: string): Observation[] => readFileSync(join(dir, 'auto-' + arm + '.jsonl'), 'utf8')
         .trim().split('\n').map(line => JSON.parse(line))
       const team = read('team')
-      const mem0 = read('mem0')
+      const mem0 = read(process.env.MEM0_FAIR_INSTRUCTIONS === 'yes' ? 'mem0-fair' : 'mem0')
       assert.equal(team.length, mem0.length)
       for (const [index, row] of team.entries()) {
         const key = outcome(row, mem0[index]!)
