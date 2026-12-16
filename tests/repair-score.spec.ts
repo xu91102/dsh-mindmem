@@ -34,3 +34,17 @@ it('requires a repeat and first-pass lead in each trial, even when every project
   }
   expect(() => compare(rows, [lower])).toThrow()
 })
+
+it('separates unseen repair projects and compares full replacement text across raw and JSON representations', async () => {
+  const { containsReplacement } = await import('../research/fidelity/repair/stats.ts')
+  const replacement = '    if key == "foo":\n        return 2'
+  expect(containsReplacement('a hint to return 2', replacement)).toBe(false)
+  expect(containsReplacement(JSON.stringify({ replacement }), replacement)).toBe(true)
+  expect(containsReplacement('file.py\n' + replacement, replacement)).toBe(true)
+  const next = JSON.parse(readFileSync(new URL('../research/fidelity/repair/patches/cases.json', import.meta.url), 'utf8'))
+  const names = new Set(next.cases.map((c: { project: string }) => c.project))
+  expect(names.size).toBe(16)
+  expect(projects.filter(name => names.has(name))).toEqual([])
+  expect(new Set(next.cases.map((c: { id: string }) => c.id)).size).toBe(22)
+  expect(next.cases.flatMap((c: { targets: unknown[] }) => c.targets)).toHaveLength(38)
+})

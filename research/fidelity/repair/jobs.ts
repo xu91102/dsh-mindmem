@@ -8,11 +8,14 @@ import { z } from 'zod'
 
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 export const arms = ['mindmem', 'previous', 'default', 'coding'] as const
+export const patches = process.env.MINDMEM_REPAIR_COHORT === 'patches'
+assert(!process.env.MINDMEM_REPAIR_COHORT || patches)
+export const manifest = patches ? 'patches/cases.json' : 'cases.json'
 const cases = z.object({ cases: z.array(z.object({
   id: z.string().regex(/^\d+$/u), path: z.string().regex(/^[\w/]+\.py$/u),
   title: z.string(), project: z.string().regex(/^[a-z0-9-]+$/u),
   targets: z.array(z.object({ version: z.string().regex(/^\d+\.\d+\.\d+$/u), line: z.int().positive() })).min(1).max(2),
-})).length(21) }).parse(JSON.parse(readFileSync(new URL('./cases.json', import.meta.url), 'utf8'))).cases
+})).length(patches ? 22 : 21) }).parse(JSON.parse(readFileSync(new URL(manifest, import.meta.url), 'utf8'))).cases
 export const projects = [...new Set(cases.map(c => c.project))]
 export type Job = ReturnType<typeof schedule>[number]
 export const edit = z.strictObject({ first: z.int().positive(), last: z.int().positive(), replacement: z.string().min(1).max(800) })
@@ -50,7 +53,7 @@ export function execute(root: string, job: Job, patch: Edit | null) {
   if (!patch) return 'invalid edit'
   const script = fileURLToPath(new URL('./worker.py', import.meta.url))
   const result = spawnSync(join(root, 'py/bin/python'), ['-IB', script, job.id, String(job.index)], {
-    encoding: 'utf8', timeout: 15000, input: JSON.stringify(patch), env: { PATH: '/usr/bin:/bin' },
+    encoding: 'utf8', timeout: 15000, input: JSON.stringify(patch), env: { PATH: '/usr/bin:/bin', ...(patches ? { MINDMEM_REPAIR_COHORT: 'patches' } : {}) },
   })
   assert(result.status === 0, 'worker infrastructure failure ' + result.stderr.slice(-150))
   return z.enum(['invalid edit', 'regression failed', 'syntax error', 'unsupported import', 'unsupported call', 'passed'])

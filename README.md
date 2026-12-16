@@ -61,6 +61,8 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
 
+[Verified patch reuse on 16 new projects](research/fidelity/repair/patches/README.md) · MindMem surfaced the prior replacement in all 51 repeats with a successful initial edit. It passed 141/180 jobs on the first attempt, tied with Mem0 coding and two ahead of Mem0 default. Two-attempt passes were 146, 149 and 148 respectively. No stable lead. This opt-in feature requires a [trusted host checker](docs/dsh.md#letting-the-main-model-assess-historical-patches).
+
 [Python repair study on 14 new projects](research/fidelity/repair/README.md) · Across three runs, MindMem passed 122/168 jobs on the first attempt with experimental condition checks and 126/168 without them. Mem0 OSS passed 133/168 with defaults and 139/168 with coding instructions. On repeated repairs the counts were 50, 51, 55 and 58 out of 63. The check stays off by default.
 
 [12-project pytest study](research/fidelity/oss/README.md) · MindMem completed 68/216 controlled JUnit publishing jobs in validation and 142/216 on the same jobs after a file-tracking fix. Mem0 OSS default completed 109/216 and the coding configuration completed 139/216. The recheck split project wins 6–6 against the coding configuration. Neither round established a stable lead.

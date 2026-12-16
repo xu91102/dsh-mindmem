@@ -1,6 +1,7 @@
 """Run a localized source edit against the release in an isolated macOS subprocess."""
 import ast
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,7 +25,7 @@ resource.setrlimit(resource.RLIMIT_NOFILE,(64,64))
 sys.path[:0]=['./src','.']
 print("ready",flush=True)
 """
-CASES = json.loads(Path(__file__).with_name("cases.json").read_text())["cases"]
+CASES = json.loads((Path(__file__).parent / ("patches" if os.environ.get("MINDMEM_REPAIR_COHORT") == "patches" else ".") / "cases.json").read_text())["cases"]
 
 
 def run(src, test):

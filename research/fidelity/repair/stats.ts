@@ -11,9 +11,9 @@ export function grade(rows: string[]) {
 interface Trial { first: number; repeat: number; passed: number; projects: number[] }
 
 /** Test project clusters once, never count repeated jobs or runs as independent wins. */
-export function compare(full: Trial[], other: Trial[]) {
+export function compare(full: Trial[], other: Trial[], n = 14) {
   assert(full.length === 3 && other.length === 3)
-  assert([...full, ...other].every(t => t.projects.length === 14))
+  assert([...full, ...other].every(t => t.projects.length === n))
   const perRun = full.map((a, i) => {
     const b = other[i]!
     return a.first > b.first && a.repeat > b.repeat && a.passed >= b.passed
@@ -22,4 +22,10 @@ export function compare(full: Trial[], other: Trial[]) {
     full.reduce((sum, trial, t) => sum + trial.projects[i]! - other[t]!.projects[i]!, 0))
   const test = signTest(differences)
   return { ...test, differences, perRun, stable: perRun.every(Boolean) && test.wins > test.losses && test.p < 0.025 }
+}
+
+/** Literal coverage diagnostic. Paraphrases can still lead to successful repairs. */
+export function containsReplacement(text: string, replacement: string) {
+  const needle = replacement.trim()
+  return needle.length > 0 && (text.includes(needle) || text.includes(JSON.stringify(needle).slice(1, -1)))
 }

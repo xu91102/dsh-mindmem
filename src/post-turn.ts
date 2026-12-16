@@ -10,6 +10,7 @@ import type { Session, SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-sess
 import { z } from 'zod'
 import type { Config } from './index.ts'
 import { declinesMemory, privateInput } from './intake.ts'
+import { confirmsPatch, parsePatch, type HistoricalPatch } from './patch.ts'
 import { request, type Evidence } from './reasoner.ts'
 import { revision, dimension, type DevDimension } from './slots.ts'
 import { fingerprint, keySchema, sensitive, type EvidenceAnchor, type FileRef } from './state.ts'
@@ -34,6 +35,8 @@ export interface ObservedToolEvent {
   finishSnapshot?: () => Promise<FileRef[] | undefined>
   files?: Promise<FileRef[] | undefined>
   incomplete?: boolean
+  edit?: HistoricalPatch
+  confirmed?: boolean
 }
 
 export interface TurnTrace {
@@ -41,6 +44,8 @@ export interface TurnTrace {
   route: ModelSelection
   turn: number
   userPrompt: string
+  patchRevisions?: Map<string, string>
+  verifiedPatchTools?: string[]
   suppressed: boolean
   tools: ObservedToolEvent[]
   recalled?: Map<string, Recalled>
@@ -198,8 +203,8 @@ function version(cwd: string, path: string) {
 }
 
 /** Only tool arguments can introduce file dependencies. Do not read model-invented paths. */
-function snapshotArguments(cwd: string, args: string) {
-  const paths = args.split(/[\s"'=,;{}[\]()]+/u).filter(part =>
+function snapshotArguments(cwd: string, args: string, file?: string) {
+  const paths = file ? [file] : args.split(/[\s"'=,;{}[\]()]+/u).filter(part =>
     part.length <= 512 && (part.includes('/') || part.includes('.') || part === 'Makefile')
     && !part.includes('..') && !isAbsolute(part) && !sensitive(part) && !privateInput(part))
   // A script may resolve input filenames relative to its own directory.
@@ -235,7 +240,13 @@ export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/cal
   const rawPreview = event.type === 'tool/call'
     ? event.data.name + ' ' + event.data.arguments
     : rawContentBlocksText(event.data.message.content) + (event.data.error?.code ? ' [' + event.data.error.code + ']' : '')
+  const edit = event.type === 'tool/call' && !isSensitive && trace.verifiedPatchTools?.includes(event.data.name)
+    ? parsePatch(event.data.arguments) : undefined
+  const confirmed = event.type === 'tool/result' && call?.edit && !isError && !isSensitive
+    && confirmsPatch(rawContentBlocksText(event.data.message.content))
   trace.tools.push({
+    ...(edit ? { edit } : {}),
+    ...(confirmed ? { confirmed: true } : {}),
     seq: event.seq,
     time: event.time,
     type: event.type,
@@ -247,7 +258,7 @@ export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/cal
     sensitive: isSensitive || Boolean(call?.sensitive),
     ...(call ? { callSeq: call.seq } : {}),
     ...(outcome === 'incomplete' ? { incomplete: true } : {}),
-    ...(event.type === 'tool/call' && !isSensitive ? { finishSnapshot: snapshotArguments(trace.cwd, event.data.arguments) } : {}),
+    ...(event.type === 'tool/call' && !isSensitive ? { finishSnapshot: snapshotArguments(trace.cwd, event.data.arguments, edit?.file) } : {}),
   })
 }
 
@@ -340,7 +351,7 @@ export function lastReplay(trace: TurnTrace, { entry, after }: Recalled) {
   const matches = new Set(trace.tools.slice(after).filter(call =>
     call.type === 'tool/call' && call.digest === entry.reuseDigest).map(call => call.seq))
   return trace.tools.findLast(result => result.callSeq !== undefined && !result.sensitive
-    && !result.incomplete && matches.has(result.callSeq))
+    && !result.incomplete && (!entry.historicalPatch || result.isError || result.confirmed) && matches.has(result.callSeq))
 }
 
 /** Ask the model to reflect on a completed tool-backed turn and enforce strict local grounding checks. */

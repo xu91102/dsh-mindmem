@@ -1,0 +1,76 @@
+/** Local edit evidence from host-designated regression tools. No patch text in the index. */
+import { z } from 'zod'
+import { privateInput } from './intake.ts'
+import type { PostTurnCandidate, TurnTrace } from './post-turn.ts'
+import { fingerprint, sensitive, type MindMemEntry } from './state.ts'
+
+const edit = z.strictObject({
+  file: z.string().min(1).max(512),
+  patch: z.strictObject({
+    first: z.int().positive(), last: z.int().positive(), replacement: z.string().max(4096),
+  }),
+})
+export type HistoricalPatch = z.infer<typeof edit>
+
+/** Parse only the designated tool's bounded relative-file edit, including decoded privacy checks. */
+export function parsePatch(raw: string): HistoricalPatch | undefined {
+  let value: unknown
+  try { value = JSON.parse(raw) } catch { return }
+  const result = edit.safeParse(value)
+  if (!result.success) return
+  const { file, patch } = result.data
+  if (file.trim() !== file || /[\\:\x00-\x1f]/u.test(file) || file.split('/').some(x => !x || x === '.' || x === '..')
+    || patch.last < patch.first || [file, patch.replacement].some(x => sensitive(x) || privateInput(x))) return
+  return result.data
+}
+
+/** Only a complete successful verification receipt attests to a passing regression. */
+export function confirmsPatch(output: string): boolean {
+  let value: unknown
+  try { value = JSON.parse(output) } catch { return false }
+  return z.strictObject({ verified: z.literal(true) }).safeParse(value).success
+}
+
+const prefix = (task: string) => 'lesson:patch-' + fingerprint(task).slice(0, 24) + '-'
+
+function namesPath(task: string, path: string) {
+  for (let at = task.indexOf(path); at >= 0; at = task.indexOf(path, at + 1)) {
+    const before = task[at - 1] ?? ''
+    const after = task.slice(at + path.length, at + path.length + 2)
+    if (!/[\w./\\-]/u.test(before) && !/^(?:[\w/\\-]|\.\w)/u.test(after)) return true
+  }
+  return false
+}
+
+/** Rank exact requests and explicitly named files first. Only the actor decides applicability. */
+export function shortlist<T extends MindMemEntry & { historicalPatch?: HistoricalPatch; staleFiles?: string[] }>(
+  task: string, rows: T[], limit: number,
+) {
+  const exact = prefix(task)
+  const rank = (row: T) => Number(row.key.startsWith(exact)) * 4
+    + Number(namesPath(task, row.historicalPatch!.file)) * 2 + Number(!row.staleFiles?.length)
+  return rows.filter(row => row.historicalPatch && !row.feedback?.needsReview)
+    .sort((a, b) => rank(b) - rank(a) || b.time - a.time).slice(0, limit)
+}
+
+/** Bind the final tested edit to the input file version and the exact assistant source. */
+export async function patchCandidate(trace: TurnTrace): Promise<PostTurnCandidate | undefined> {
+  const result = trace.tools.findLast(t => t.name && trace.verifiedPatchTools?.includes(t.name))
+  const assistant = trace.assistant
+  if (!assistant || !result?.confirmed || result.isError || result.sensitive || result.seq >= assistant.seq) return
+  const call = trace.tools.find(t => t.seq === result.callSeq)
+  if (!call?.edit || call.sensitive) return
+  const file = (await call.files)?.find(ref => ref.path === call.edit!.file)
+  if (!file) return
+  const quote = assistant.text.trim().slice(0, 500).trimEnd()
+  const key = prefix(trace.userPrompt) + fingerprint(call.digest + file.digest).slice(0, 32)
+  return {
+    decision: 'store',
+    fact: {
+      key, kind: 'lesson', slot: 'project.pitfalls', sourceKind: 'execution',
+      cue: file.path, quote, fileRefs: [file],
+      evidence: [call, result].map(({ seq, time, type, digest }) => ({ seq, time, type, digest })),
+    },
+    seq: assistant.seq, time: assistant.time, start: assistant.text.indexOf(quote), length: quote.length,
+  }
+}

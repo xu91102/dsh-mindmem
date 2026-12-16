@@ -73,6 +73,7 @@ See the [example patch](../src/mindmem.patch.yml). Add `mindmem: sqlite` to your
 | `structuredEvidence` | Optional, off by default. Requires `adaptiveEvidence`. For up to 256 verified originals, use title references in either direction or repeated capitalized names before vector retrieval. Prefer concise, complementary titled records and keep at most 19. With room for day offsets, temporal questions can show quotes in event order when each has one explicit date. Candidate and context caps still apply. Ambiguous names and terms can cause false matches or omissions. |
 | `postTurnLessons` | Off by default. Set to `true` in the MindMem plugin configuration to enable task lessons and reuse feedback independently. |
 | `lessonLinks` | Empty by default. With post-turn learning, authorize up to 32 one-way links from an exact `from` directory to a `to` directory. |
+| `verifiedPatchTools` | Empty by default. Trusted single-edit regression tool names. Requires `postTurnLessons` and `directLessonLimit`. |
 | `preflightLessons` | Off by default. With `postTurnLessons`, ask the current model to check conditions before including execution lessons. |
 | `directLessonLimit` | Optional positive integer up to `maxEvidence`. Requires post-turn learning. Let the main model assess small sets of execution lessons directly. |
 | `autoExtract` | Off by default. Sends ordinary statements with their time limits to the model for classification. Local checks still filter recognized secrets, refusals, simple questions and greetings from extraction. |
@@ -127,6 +128,22 @@ Files created or rewritten during a tool call are excluded from stable inputs. T
 Set `postTurnLessons: true` and `preflightLessons: true` in trusted host configuration. When an execution lesson is selected, an extra tool-free model request compares the task with the verified quote, command, feedback and file-change flags. This also applies to `directLessonLimit`. The request uses the remaining selection timeout, the same token limits and the session log. No file contents are added by this check.
 
 The model cites a condition from the old quote and a constraint from the current task. Missing, unsupported or malformed matches withhold execution advice. A stale file, missing proposed snapshot, outstanding failure or borrowed example forces `adapt` even if the model says `reuse`. The main agent must check current inputs and derive the edit or command again. An unchanged tracked file cannot prove the entire environment is unchanged. Neither mode authorizes execution. Disable the option to restore the previous selection path.
+
+### Letting the main model assess historical patches
+
+Register a trusted regression checker that the host already provides. MindMem does not ship this tool. Editors, shells and tools that merely confirm a write are unsuitable.
+
+```yaml
+postTurnLessons: true
+directLessonLimit: 4
+verifiedPatchTools: [test_edit]
+```
+
+The checker must accept exactly `{"file":"src/parser.py","patch":{"first":4,"last":4,"replacement":"    return value.strip()"}}`. Use a relative project path, one-based inclusive lines and up to 4096 replacement characters. Apply the edit to a copy and run the regression. Return a single text block `{"verified":true}` only after a pass. Report failure via a DSH tool error or nonzero exit status. Never echo a model-supplied success flag. The original file must stay unchanged during the call and fit within 256 KiB.
+
+For eligible completed turns involving registered tools, the final check replaces ordinary reflection. Only passing patches receive local evidence records. Identical replies can describe distinct edits. The index keeps task and call fingerprints, a file path and digest, and event coordinates. Patch text comes from reverified session events. The assistant excerpt covers up to the first 500 characters. Normal age, capacity and pin rules apply. Removing the configuration stops automatic use. To delete a record, find its key with `memory list` before disabling the checker and run `memory forget KEY`. Session logs remain.
+
+Patches skip auxiliary preflight and project links. Exact requests, paths named in the request, unchanged files and recency determine order within direct recall and context limits. Other tasks can receive same-project patches. Enable this only where code can be sent to the current model. The main model compares each `historicalPatch` with current requirements and source before deciding whether to reuse, adapt or discard it. MindMem never applies the edit. Changed files carry `staleFiles`. A failed replay attributable to one record suspends suggestions until a new successful check of the same task, file version and edit.
 
 ### Reusing methods across trusted projects
 

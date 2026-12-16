@@ -1158,3 +1158,234 @@ it('checks the current task against cited conditions before reusing a verified m
   expect(JSON.stringify(revoked.events)).not.toContain(command)
   expect(revoked.mindmem).toEqual([])
 })
+
+async function patchEnv(config: Partial<memory.Config> = {}) {
+  const env = await createEnv([], {
+    verifiedPatchTools: ['test_edit'], preflightLessons: true, directLessonLimit: 1, ...config,
+  })
+  const state = {
+    onTest: async () => {},
+    file: 'parser.py', replacement: '    return value.strip()', execute: true,
+    receipt: '{"verified":true}', reply: 'Done.',
+  }
+  writeFileSync(join(env.dir, state.file), 'def clean(value):\n    return value')
+  env.ctx.tools.register({
+    name: 'test_edit', description: 'Test one edit in a clean copy',
+    parameters: { type: 'object', properties: { file: { type: 'string' }, patch: {} } },
+    output: { schema: { type: 'string' }, render: (_, value) => [{ type: 'text', text: String(value) }] },
+    execute: async () => { await state.onTest(); return state.receipt },
+  })
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') return yield* textResponse('{"decision":"skip"}')
+    if (state.execute && !o.messages.some(m => m.role === 'tool')) {
+      yield* toolCallResponse('edit', 'test_edit', {
+        file: state.file, patch: { first: 2, last: 2, replacement: state.replacement },
+      })
+    } else yield* textResponse(state.reply)
+  })
+  const submit = async (id: string, text: string) => {
+    const result = await env.send(id, text)
+    await memory.whenPublished(result.agent.session)
+    return result.mindmem.join('')
+  }
+  return { ...env, state, submit }
+}
+
+it('keeps distinct verified patches behind identical replies and ranks the exact task before newer edits', async () => {
+  const { dir, state, submit } = await patchEnv()
+  const task = 'Trim the string in parser.py'
+  const initial = state.replacement
+  await submit('first', task)
+  state.replacement = '    return value.lower()'
+  await submit('other', 'Fold case in parser.py')
+  state.execute = false
+  const repeat = await submit('repeat', task)
+  expect(repeat).toContain('"historicalPatch"')
+  expect(repeat).toContain(initial)
+  expect(repeat).not.toContain(state.replacement)
+  expect(repeat).not.toContain('"staleFiles":')
+  writeFileSync(join(dir, state.file), 'changed')
+  expect(await submit('backport', task)).toContain('"staleFiles":["parser.py"]')
+  expect(await submit('optout', 'Do it without using memory')).toBe('')
+  const key = JSON.parse(repeat.split('\n')[1]!).key
+  await submit('forget', 'memory forget ' + key)
+  expect(await submit('next', task)).not.toContain(initial)
+})
+
+it('does not promote failed, unconfirmed, private or untrusted edits', async () => {
+  for (const kind of ['unlisted', 'failed', 'noReceipt', 'missing', 'optout', 'secret']) {
+    const { state, submit } = await patchEnv(kind === 'unlisted' ? { verifiedPatchTools: [] } : {})
+    if (kind === 'failed') state.receipt = '[exit code: 1]'
+    if (kind === 'noReceipt') state.receipt = 'passed'
+    if (kind === 'missing') state.file = 'unknown.py'
+    if (kind === 'secret') state.replacement = 'password = "example-password-12345"'
+    await submit('fix', kind === 'optout' ? 'Do it without using memory' : 'Normalize parser.py')
+    state.execute = false
+    expect(await submit('list', 'memory list'), kind).not.toContain('lesson:patch-')
+  }
+})
+
+it('withholds a patch after failed replay until it passes verification again', async () => {
+  const { state, submit } = await patchEnv()
+  const task = 'Trim in parser.py'
+  await submit('fix', task)
+  state.receipt = '[exit code: 1]'
+  expect(await submit('fail', task)).toContain(state.replacement)
+  state.execute = false
+  expect(await submit('later', task)).not.toContain(state.replacement)
+  expect(await submit('inspect', 'memory list')).toContain('"failureCount":1')
+  state.execute = true
+  state.receipt = '{"verified":true}'
+  await submit('retest', task)
+  state.execute = false
+  expect(await submit('recovered', task)).toContain(state.replacement)
+})
+
+it('requires an explicit direct lesson budget for verified patch tools', async () => {
+  await expect(createEnv([], { verifiedPatchTools: ['test_edit'] })).rejects.toThrow('directLessonLimit')
+})
+
+it('keeps checker evidence local even with a lesson link and rechecks both source events', async () => {
+  const from = mkdtempSync(join(tmpdir(), 'patch-source-'))
+  const to = mkdtempSync(join(tmpdir(), 'patch-target-'))
+  onTestFinished(() => {
+    for (const dir of [from, to]) rmSync(dir, { recursive: true, force: true })
+  })
+  const { state, send, ctx } = await patchEnv({ lessonLinks: [{ from, to }] })
+  const task = 'Trim in parser.py'
+  for (const dir of [from, to]) writeFileSync(join(dir, state.file), 'def clean(value):\n    return value')
+  await memory.whenPublished((await send('fix', task, from)).agent.session)
+  state.execute = false
+  expect((await send('same', task, from)).mindmem.join('')).toContain(state.replacement)
+  expect((await send('other', task, to)).mindmem.join('')).toBe('')
+  const read = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  let missing = 'tool/call'
+  vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementation(async (req, signal) => {
+    const result = await read(req, signal)
+    if (result.target.type === missing) throw new Error('source unavailable')
+    return result
+  })
+  expect((await send('call', task, from)).mindmem.join('')).toBe('')
+  missing = 'tool/result'
+  expect((await send('result', task, from)).mindmem.join('')).toBe('')
+})
+
+it.each(['recall', 'list', 'show', 'search'])('limits whole patches and rechecks forget during %s', async action => {
+  const { state, submit, ctx } = await patchEnv({ maxContextBytes: 2400 })
+  const task = 'Clean parser.py'
+  state.replacement = 'x'.repeat(1800)
+  await submit('large', task)
+  state.execute = false
+  expect(await submit('small', task)).toBe('')
+  const key = JSON.parse((await submit('list', 'memory list')).split('\n')[1]!).key
+  await submit('forget', 'memory forget ' + key)
+  state.execute = true
+  state.replacement = '    return value.upper()'
+  await submit('ordinary', task)
+  state.execute = false
+  const next = JSON.parse((await submit('next', task)).split('\n')[1]!).key
+  const read = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  let revoked = false
+  vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementation(async (req, signal) => {
+    const result = await read(req, signal)
+    if (result.target.type === 'tool/result' && !revoked) {
+      revoked = true
+      await submit('delete', 'memory forget ' + next)
+    }
+    return result
+  })
+  const query = action === 'recall' ? task : action === 'show' ? 'memory show ' + next
+    : action === 'list' ? 'memory list' : 'memory search parser.py'
+  expect(await submit('pending', query)).not.toContain(state.replacement)
+  expect(revoked).toBe(true)
+})
+
+it.each([false, true])('rebinds a lost source on a fresh pass unless concurrently forgotten (%s)', async forget => {
+  const { submit, state, ctx } = await patchEnv()
+  const task = 'Clean parser.py'
+  await submit('original', task)
+  state.execute = false
+  const key = JSON.parse((await submit('list', 'memory list')).split('\n')[1]!).key
+  const read = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  let gone = false
+  let revoked = false
+  vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementation(async (req, signal) => {
+    if (req.sessionId === 'original') {
+      if (forget && gone && !revoked) {
+        revoked = true
+        state.execute = false
+        await submit('forget', 'memory forget ' + key)
+      }
+      gone = true
+      throw new Error('deleted session')
+    }
+    return read(req, signal)
+  })
+  state.execute = true
+  await submit('fresh', task)
+  state.execute = false
+  if (forget) {
+    expect(revoked).toBe(true)
+    expect(await submit('again', task)).toBe('')
+  } else {
+    expect(await submit('again', task)).toContain('"session":"fresh"')
+  }
+})
+
+it('reserves room for selected user rules even when a command was ranked ahead of them', async () => {
+  const { submit, state, ctx, adapter } = await patchEnv({ maxEvidence: 2, directLessonLimit: 2, preflightLessons: false })
+  await submit('fix', 'Clean parser.py')
+  state.replacement = '    return value.upper()'
+  await submit('another', 'Uppercase parser.py')
+  state.execute = false
+  await submit('guide', 'memory set guide Always preserve whitespace')
+  registerShellTool(ctx, () => 'ok')
+  let learn = true
+  vi.spyOn(adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const frame = JSON.parse((o.messages[0]!.content[0] as { text: string }).text)
+      if (frame.toolSteps) return yield* textResponse(JSON.stringify({ decision: 'store', lesson: {
+        key: 'lesson:build', quote: 'Build with make', cue: 'build', evidenceSeqs: [frame.toolSteps.at(-1).seq],
+      } }))
+      return yield* textResponse(JSON.stringify({ tau: 'verify', S: learn ? [] : ['lesson:build', 'guide'], V: [] }))
+    }
+    if (learn && !o.messages.some(m => m.role === 'tool')) return yield* toolCallResponse('build', 'run_shell', { cmd: 'make' })
+    yield* textResponse('Build with make')
+  })
+  await submit('build', 'Build')
+  learn = false
+  const recall = await submit('read', 'Uppercase parser.py')
+  expect(recall).toContain('Always preserve whitespace')
+  expect(recall).toContain(state.replacement)
+  expect(recall).not.toContain('Build with make')
+})
+
+it('keeps a forgotten patch deleted when a pending successful replay finishes', async () => {
+  const { state, submit } = await patchEnv()
+  const task = 'Trim parser.py'
+  await submit('first', task)
+  state.execute = false
+  const key = JSON.parse((await submit('list', 'memory list')).split('\n')[1]!).key
+  state.execute = true
+  state.onTest = async () => {
+    state.execute = false
+    expect(await submit('delete', 'memory forget ' + key)).toContain('removed')
+  }
+  expect(await submit('repeat', task)).toContain(state.replacement)
+  expect(await submit('after', task)).toBe('')
+})
+
+it('prefers the named relative path to a newer suffix match', async () => {
+  const { state, dir, submit } = await patchEnv()
+  mkdirSync(join(dir, 'tests'))
+  state.file = 'tests/parser.py'
+  writeFileSync(join(dir, state.file), 'def test(value):\n    return value')
+  await submit('testfile', 'Normalize tests')
+  state.file = 'parser.py'
+  state.replacement = '    return value.upper()'
+  await submit('rootfile', 'Normalize library')
+  state.execute = false
+  const result = await submit('target', 'Update tests/parser.py for new syntax')
+  expect(result).toContain('"file":"tests/parser.py"')
+  expect(result).not.toContain(state.replacement)
+})

@@ -80,6 +80,11 @@ const entry = factSchema.omit({ quote: true }).extend({
 /** A quote is usable only with its exact source event. */
 export type MindMemEntry = z.infer<typeof entry>
 
+/** Only automatic execution sources can belong to the reserved patch namespace. */
+export function isPatch(row: Pick<MindMemEntry, 'sourceKind' | 'key'>) {
+  return row.sourceKind === 'execution' && /^lesson:patch-[a-f0-9]{24}-[a-f0-9]{32}$/u.test(row.key)
+}
+
 /** Memory revisions are independent of the Session format. */
 export const spec = defineDomain({
   name: 'mindmem', version: 3, compatibleVersions: [1, 2], layout: 'per-record',
@@ -197,7 +202,7 @@ export class Projects {
       if (value) {
         const { quote, manual, ...row } = value
         const digest = fingerprint(quote)
-        if (!manual && !current && rest.some(item => item.digest === digest && !unavailable?.has(revision(item)))) return true
+        if (!manual && !current && !isPatch(row) && rest.some(item => !isPatch(item) && item.digest === digest && !unavailable?.has(revision(item)))) return true
         const vector = await this.encoder?.encode(row.cue + '\n' + quote)
         const pinned = row.pinned ?? current?.pinned
         const next: MindMemEntry = { ...row, manual, digest, vector }

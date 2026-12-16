@@ -1,6 +1,6 @@
 /** One project, repetition and arm with fresh state and genuine source edits. No user workspace or credentials in the test process. */
 import assert from 'node:assert/strict'
-import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
@@ -18,7 +18,9 @@ import { model } from '../../v38/live-gateway.ts'
 import { comparator, codingPolicy, metered, type Comparator } from '../compare.ts'
 
 import { dirname } from 'node:path'
-import { arms, digest, edit, execute, policy, schedule, source, type Edit, type Job } from './jobs.ts'
+import { arms, patches, digest, edit, execute, policy, schedule, source, type Edit, type Job } from './jobs.ts'
+
+const patchPolicy = codingPolicy + ' For each successful bug fix keep the precise task, file version, verified line range and literal replacement code in JSON for reuse on repeat or backport. Preserve indentation and distinguish different fixes in one file.'
 
 const [arm, project, trialText, directory] = process.argv.slice(2)
 assert(arm && arms.some(name => name === arm) && project && directory && process.env.MINDMEM_REPAIR_LIVE === 'yes')
@@ -35,6 +37,9 @@ const dsh = arm === 'mindmem' || arm === 'previous'
 const counters = { actor: 0, selector: 0, reflection: 0, preflight: 0, consolidation: 0 }
 let db: Comparator | undefined
 let task: Job
+let shared = 0
+let inspecting = false
+let listing = ''
 let recall = ''
 let reply = ''
 let patch: Edit | null = null
@@ -45,8 +50,19 @@ async function choose(signal?: AbortSignal) {
   counters.actor++
   const { context } = source(inputs, task)
   const content = JSON.stringify({ task: task.text, context, memory: recall.slice(0, 8000), attempts })
-  const answer = await meter.send([{ role: 'system', content: policy }, { role: 'user', content }], 1024, signal)
-  try { return edit.safeParse(JSON.parse(answer.content)).data ?? null } catch { return null }
+  const messages = [{ role: 'system' as const, content: policy }, { role: 'user' as const, content }]
+  // All arms run sequentially within this project/trial. Share only the empty-store job.
+  const cold = patches && task === jobs[0]
+  const cache = join(out, 'cold-' + project + '-' + trial + '-' + digest(JSON.stringify(messages)))
+  let answer: string
+  if (cold && existsSync(cache)) {
+    shared++
+    answer = readFileSync(cache, 'utf8')
+  } else {
+    answer = (await meter.send(messages, 1024, signal)).content
+    if (cold) writeFileSync(cache, answer, { flag: 'wx', mode: 0o600 })
+  }
+  try { return edit.safeParse(JSON.parse(answer)).data ?? null } catch { return null }
 }
 
 class Runner extends MockAdapter {
@@ -61,9 +77,14 @@ class Runner extends MockAdapter {
           { role: 'user', content: block.text }], 1024, options.signal)
         return yield* textResponse(answer.content)
       }
-      if (dsh && !attempts.length) {
-        recall = options.messages.flatMap(m => m.role === 'user' && m.source?.kind === 'mindmem'
+      if (dsh && (inspecting || !attempts.length)) {
+        const records = options.messages.flatMap(m => m.role === 'user' && m.source?.kind === 'mindmem'
           ? m.content.flatMap(b => b.type === 'text' ? [b.text] : []) : []).join('\n')
+        if (inspecting) {
+          listing = records
+          return yield* textResponse('OK')
+        }
+        recall = records
       }
       const last = attempts.at(-1)
       if (last?.verdict === 'passed' || attempts.length >= 2) {
@@ -80,7 +101,7 @@ class Runner extends MockAdapter {
 async function init() {
   if (!dsh) {
     const make = await comparator(48626, meter.send)
-    db = make('team-' + project, arm === 'coding' ? codingPolicy : undefined)
+    db = make('team-' + project, arm === 'coding' ? (patches ? patchPolicy : codingPolicy) : undefined)
   }
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true, tools: { mode: 'native' } })
   await ctx.plugin(AgentLoop, {})
@@ -99,18 +120,35 @@ async function init() {
         assert.deepEqual(args, { file: task.path, patch })
         const verdict = execute(inputs, task, patch)
         attempts.push({ patch, verdict })
-        return verdict === 'passed' ? 'regression passed' : verdict + '\n[exit code: 1]'
+        return verdict === 'passed' ? (patches ? '{"verified":true}' : 'regression passed') : verdict + '\n[exit code: 1]'
       } catch (error) { failure = error; throw error }
     },
   })
   ctx.llm.registerAdapter(['runner'], new Runner([]))
   if (dsh) await ctx.plugin(memory, {
-    postTurnLessons: true, preflightLessons: arm === 'mindmem', directLessonLimit: 12,
+    postTurnLessons: true, preflightLessons: patches || arm === 'mindmem', directLessonLimit: 12,
+    ...(patches && arm === 'mindmem' ? { verifiedPatchTools: ['check_patch'] } : {}),
     modelDirectory: '', consolidateEvery: 6, consolidationWindow: 20, maxEvidence: 16,
     recentTurns: 10, role: 'DSH coding assistant', maxCandidates: 20, simpleCandidates: 8,
     simpleMaxTokens: 1024, maxAgeMs: 7776000000, maxEntries: 96, maxInputBytes: 262144,
     maxContextBytes: 8000, maxTokens: 1024, timeoutMs: 60000,
   })
+}
+
+async function inspectStore(i: number) {
+  if (db) return db.all()
+  inspecting = true
+  listing = ''
+  try {
+    const { agent } = await ctx.agents.create({
+      sessionId: SessionId('audit-' + i), agentOptions: { provider: 'runner', model }, meta: { cwd: root },
+    })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'memory list' }], source: { kind: 'user' } }))
+    await agent.whenIdle()
+    if (failure) throw failure
+    assert(listing)
+    return listing
+  } finally { inspecting = false }
 }
 
 async function run(job: Job, i: number) {
@@ -139,7 +177,9 @@ async function run(job: Job, i: number) {
   if (db) await db.add(transcript)
   meter.check()
 
-  const row = { id: job.id, phase: job.phase, input: digest(JSON.stringify([job.text, context])),
+  const probe = patches ? { memory: recall.slice(0, 8000),
+    stored: job.phase === 'initial' && attempts.at(-1)?.verdict === 'passed' ? await inspectStore(i) : '' } : undefined
+  const row = { probe, id: job.id, phase: job.phase, input: digest(JSON.stringify([job.text, context])),
     attempts, recall: digest(recall.slice(0, 8000)), chars: recall.slice(0, 8000).length,
     checked: dsh && recall.includes('"applicability":'), adapt: dsh && recall.includes('"mode":"adapt"') }
   appendFileSync(join(prefix, 'rows.jsonl'), JSON.stringify(row) + '\n', { mode: 0o600 })
@@ -151,7 +191,7 @@ try {
   meter.check()
   const totals = meter.costs.reduce((a, c) => ({ tokens: a.tokens + c.input + c.output,
     cached: a.cached + (c.cachedInput ?? 0) }), { tokens: 0, cached: 0 })
-  writeFileSync(join(prefix, 'done.json'), JSON.stringify({ arm, project, trial, counters, ...totals, calls: meter.costs.length }),
+  writeFileSync(join(prefix, 'done.json'), JSON.stringify({ arm, project, trial, ...(patches ? { shared } : {}), counters, ...totals, calls: meter.costs.length }),
     { flag: 'wx', mode: 0o600 })
 } finally {
   meter.close()

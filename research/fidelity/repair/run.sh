@@ -10,14 +10,21 @@ case "$RUN/" in "$(pwd -P)"/*) exit 1;; esac
 test -x "$parent/py/bin/python" && test -d "$parent/upstream" || exit 1
 mkdir -m 700 "$RUN"
 shasum -a 256 src/*.ts plugins/mindmem/*.ts research/fidelity/repair/{jobs.ts,run.ts,cases.json,worker.py,protocol.md,requirements.txt,prepare.py} tests/fixtures/mock-adapter.ts research/fidelity/compare.ts research/v38/mem0/*.ts research/v38/live-gateway.ts >"$RUN/versions"
+if [[ "${MINDMEM_REPAIR_COHORT:-}" = patches ]]; then
+  shasum -a 256 research/fidelity/repair/{run.sh,score.ts,stats.ts,patches/{cases.json,protocol.md,requirements.txt}} >>"$RUN/versions"
+fi
 export RUN
 node --input-type=module -e '
   import { arms, projects } from "./research/fidelity/repair/jobs.ts"
   for (let trial = 0; trial < 3; trial++) {
     for (const [i, project] of projects.entries()) {
-      for (let k = 0; k < arms.length; k++) console.log(arms[(k+i+trial)%arms.length], project, trial)
+      console.log(project, trial, ...arms.map((_, k) => arms[(k+i+trial)%arms.length]))
     }
   }
-' | xargs -n 3 -P 6 bash -c '
-  node --experimental-transform-types research/fidelity/repair/run.ts "$1" "$2" "$3" "$RUN" > "$RUN/$1-$2-$3.log" 2>&1
+' | xargs -n 6 -P 6 bash -ec '
+  project=$1 trial=$2
+  shift 2
+  for arm in "$@"; do
+    node --experimental-transform-types research/fidelity/repair/run.ts "$arm" "$project" "$trial" "$RUN" > "$RUN/$arm-$project-$trial.log" 2>&1
+  done
 ' _
