@@ -61,6 +61,8 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
 
+[14 个新开源项目的 Python 修复实测](research/fidelity/repair/README.md)覆盖 21 个历史缺陷。三轮首试通过数为 MindMem 开启预检 122/168、关闭预检 126/168、Mem0 默认 133/168、编程指令 139/168。重复任务首试分别通过 50、51、55、58 题，共 63 题。预检保持默认关闭。
+
 [12 个开源项目的 pytest 评测](research/fidelity/oss/README.md)中，MindMem 在受控 JUnit 发布任务上通过 68/216，修复文件跟踪后同题复测通过 142/216。Mem0 OSS 默认组通过 109/216，编程组通过 139/216。复测与编程组按项目各赢 6 个，尚未稳定领先。
 
 [PR #10 任务实测](research/fidelity/README.md)在合成项目上运行真实命令，每题最多两次尝试。审查修复前的 C 轮 #10 开启 `postTurnLessons` 后通过 30/36，#9 通过 17/36，Mem0 OSS 默认和编程指令组分别通过 34/36 和 32/36。这项测试只覆盖限定命令选择。另一个项目中，同一批 12 个任务执行三遍，#10 通过 33/36，两组 Mem0 各通过 32/36。一题之差来自第一遍。

@@ -1,0 +1,160 @@
+/** One project, repetition and arm with fresh state and genuine source edits. No user workspace or credentials in the test process. */
+import assert from 'node:assert/strict'
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
+import AgentLoop from '@deepseek-ai/dsh-agent-loop'
+import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import Commands from '@deepseek-ai/dsh-commands'
+import { createUserMessage, type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import Query from '@deepseek-ai/dsh-session-query-sqlite'
+import Storage from '@deepseek-ai/dsh-storage'
+import * as domains from '@deepseek-ai/dsh-storage-domain'
+import * as sqlite from '@deepseek-ai/dsh-storage-sqlite'
+import * as memory from '../../../src/index.ts'
+import { MockAdapter, textResponse, toolCallResponse } from '../../../tests/fixtures/mock-adapter.ts'
+import { model } from '../../v38/live-gateway.ts'
+import { comparator, codingPolicy, metered, type Comparator } from '../compare.ts'
+
+import { dirname } from 'node:path'
+import { arms, digest, edit, execute, policy, schedule, source, type Edit, type Job } from './jobs.ts'
+
+const [arm, project, trialText, directory] = process.argv.slice(2)
+assert(arm && arms.some(name => name === arm) && project && directory && process.env.MINDMEM_REPAIR_LIVE === 'yes')
+const trial = Number(trialText)
+const jobs = schedule(project, trial)
+const out = realpathSync(directory)
+const inputs = dirname(out)
+const prefix = join(out, [arm, project, trial].join('-'))
+mkdirSync(prefix, { mode: 0o700 })
+const meter = metered(join(prefix, 'calls.sqlite'))
+const root = mkdtempSync(join(out, 'job-'))
+const ctx = new Context()
+const dsh = arm === 'mindmem' || arm === 'previous'
+const counters = { actor: 0, selector: 0, reflection: 0, preflight: 0, consolidation: 0 }
+let db: Comparator | undefined
+let task: Job
+let recall = ''
+let reply = ''
+let patch: Edit | null = null
+let failure: unknown
+let attempts: { patch: Edit | null; verdict: string }[] = []
+
+async function choose(signal?: AbortSignal) {
+  counters.actor++
+  const { context } = source(inputs, task)
+  const content = JSON.stringify({ task: task.text, context, memory: recall.slice(0, 8000), attempts })
+  const answer = await meter.send([{ role: 'system', content: policy }, { role: 'user', content }], 1024, signal)
+  try { return edit.safeParse(JSON.parse(answer.content)).data ?? null } catch { return null }
+}
+
+class Runner extends MockAdapter {
+  override async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
+    try {
+      if (options.purpose === 'mindmem') {
+        const block = options.messages[0]!.content[0]!
+        assert(block.type === 'text')
+        const frame = JSON.parse(block.text)
+        counters[frame.preflight ? 'preflight' : frame.toolSteps ? 'reflection' : frame.records ? 'consolidation' : 'selector']++
+        const answer = await meter.send([{ role: 'system', content: options.system! },
+          { role: 'user', content: block.text }], 1024, options.signal)
+        return yield* textResponse(answer.content)
+      }
+      if (dsh && !attempts.length) {
+        recall = options.messages.flatMap(m => m.role === 'user' && m.source?.kind === 'mindmem'
+          ? m.content.flatMap(b => b.type === 'text' ? [b.text] : []) : []).join('\n')
+      }
+      const last = attempts.at(-1)
+      if (last?.verdict === 'passed' || attempts.length >= 2) {
+        reply = last?.verdict === 'passed'
+          ? task.text + ' Verified edit: ' + JSON.stringify(last.patch) : 'Repair failed.'
+        return yield* textResponse(reply)
+      }
+      patch = await choose(options.signal)
+      yield* toolCallResponse('edit-' + attempts.length, 'check_patch', { file: task.path, patch })
+    } catch (error) { failure = error; throw error }
+  }
+}
+
+async function init() {
+  if (!dsh) {
+    const make = await comparator(48626, meter.send)
+    db = make('team-' + project, arm === 'coding' ? codingPolicy : undefined)
+  }
+  await mountAgentLoopTestDependencies(ctx, { workingDirectory: true, tools: { mode: 'native' } })
+  await ctx.plugin(AgentLoop, {})
+  await ctx.plugin(Commands)
+  await ctx.plugin(Query, { path: ':memory:', openAt: 'never' })
+  await ctx.plugin(Storage)
+  await ctx.plugin(sqlite, { path: ':memory:' })
+  await ctx.plugin(domains, { backend: 'sqlite' })
+  ctx.tools.register({
+
+    name: 'check_patch', description: 'Test a source edit on a clean copy',
+    parameters: { type: 'object', properties: { file: { type: 'string' }, patch: {} }, required: ['file', 'patch'] },
+    output: { schema: { type: 'string' }, render: (_, value) => [{ type: 'text', text: String(value) }] },
+    execute: async args => {
+      try {
+        assert.deepEqual(args, { file: task.path, patch })
+        const verdict = execute(inputs, task, patch)
+        attempts.push({ patch, verdict })
+        return verdict === 'passed' ? 'regression passed' : verdict + '\n[exit code: 1]'
+      } catch (error) { failure = error; throw error }
+    },
+  })
+  ctx.llm.registerAdapter(['runner'], new Runner([]))
+  if (dsh) await ctx.plugin(memory, {
+    postTurnLessons: true, preflightLessons: arm === 'mindmem', directLessonLimit: 12,
+    modelDirectory: '', consolidateEvery: 6, consolidationWindow: 20, maxEvidence: 16,
+    recentTurns: 10, role: 'DSH coding assistant', maxCandidates: 20, simpleCandidates: 8,
+    simpleMaxTokens: 1024, maxAgeMs: 7776000000, maxEntries: 96, maxInputBytes: 262144,
+    maxContextBytes: 8000, maxTokens: 1024, timeoutMs: 60000,
+  })
+}
+
+async function run(job: Job, i: number) {
+  task = job
+
+  const cwd = root
+  const { file, context } = source(inputs, job)
+  const path = join(root, job.path)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, file)
+  attempts = []
+  reply = ''
+  recall = db ? await db.search(job.text) : ''
+  const { agent } = await ctx.agents.create({
+    sessionId: SessionId('run-' + i), agentOptions: { provider: 'runner', model }, meta: { cwd },
+  })
+  agent.followup(createUserMessage({ content: [{ type: 'text', text: job.text }], source: { kind: 'user' } }))
+  await agent.whenIdle()
+  if (dsh) await memory.whenPublished(agent.session)
+  if (failure) throw failure
+  meter.check()
+  const end = agent.session.snapshotEvents().findLast(e => e.type === 'turn/end')
+  assert(end?.data.reason.kind === 'completed' && attempts.length && attempts.length <= 2 && reply)
+  const transcript = [{ role: 'user' as const, content: job.text },
+    { role: 'assistant' as const, content: JSON.stringify(attempts) + '\n' + reply }]
+  if (db) await db.add(transcript)
+  meter.check()
+
+  const row = { id: job.id, phase: job.phase, input: digest(JSON.stringify([job.text, context])),
+    attempts, recall: digest(recall.slice(0, 8000)), chars: recall.slice(0, 8000).length,
+    checked: dsh && recall.includes('"applicability":'), adapt: dsh && recall.includes('"mode":"adapt"') }
+  appendFileSync(join(prefix, 'rows.jsonl'), JSON.stringify(row) + '\n', { mode: 0o600 })
+}
+
+try {
+  await init()
+  for (const [i, job] of jobs.entries()) await run(job, i)
+  meter.check()
+  const totals = meter.costs.reduce((a, c) => ({ tokens: a.tokens + c.input + c.output,
+    cached: a.cached + (c.cachedInput ?? 0) }), { tokens: 0, cached: 0 })
+  writeFileSync(join(prefix, 'done.json'), JSON.stringify({ arm, project, trial, counters, ...totals, calls: meter.costs.length }),
+    { flag: 'wx', mode: 0o600 })
+} finally {
+  meter.close()
+  await ctx.fiber.dispose()
+  rmSync(root, { recursive: true, force: true })
+}

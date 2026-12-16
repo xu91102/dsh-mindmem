@@ -1,0 +1,654 @@
+{
+  "archives": {
+    "boltons@25.0.0": {
+      "url": "https://files.pythonhosted.org/packages/63/54/71a94d8e02da9a865587fb3fff100cb0fc7aa9f4d5ed9ed3a591216ddcc7/boltons-25.0.0.tar.gz",
+      "sha256": "e110fbdc30b7b9868cb604e3f71d4722dd8f4dcb4a5ddd06028ba8f1ab0b5ace"
+    },
+    "boltons@26.0.0": {
+      "url": "https://files.pythonhosted.org/packages/7a/1f/60df922ae497d838c58b48caa518251e2c8e228d7fe93792fee69a3858d6/boltons-26.0.0.tar.gz",
+      "sha256": "5566d6cfd5a1e873d8e8476496287a9f92979964611ad9a9cecb6b0ef29b1edd"
+    },
+    "boltons@23.0.0": {
+      "url": "https://files.pythonhosted.org/packages/e1/13/1a38fd4ee194985cfc674358fcf2ca10a80c5b14fafa62abbb1e6088fcab/boltons-23.0.0.tar.gz",
+      "sha256": "8c50a71829525835ca3c849c7ed2511610c972b4dddfcd41a4a5447222beb4b0"
+    },
+    "boltons@26.1.0": {
+      "url": "https://files.pythonhosted.org/packages/47/99/12bace94ae2ba961bdc46d49277ff15d38dba074bc3987b0c0b4355a37a7/boltons-26.1.0.tar.gz",
+      "sha256": "5764468aba493b15995ed17f46a16789023f123ca2a62d491a9ce825c1cbe26c"
+    },
+    "boltons@26.2.0": {
+      "url": "https://files.pythonhosted.org/packages/71/56/14c4a4931910a81ddeccfbe227925ea738e3c445d3e2af960f0bcbba1616/boltons-26.2.0.tar.gz",
+      "sha256": "d39cfd15c1a1c3bd4d705c82252fa9edb8e4f5e8cc039f8e39afac7b1b47e92c"
+    },
+    "humanize@4.12.0": {
+      "url": "https://files.pythonhosted.org/packages/38/ff/9f38de04e15bd53f5b64d38e6b9f21357d7b3edee7e398d05aaf407dbdfe/humanize-4.12.0.tar.gz",
+      "sha256": "87ff7b43591370b12a1d103c9405849d911d4b039ed22d80b718b62c76eec8a3"
+    },
+    "humanize@4.12.1": {
+      "url": "https://files.pythonhosted.org/packages/5b/8c/4f2f0784d08a383b5de3d3b1d65a6f204cc5dc487621c91c550388d756af/humanize-4.12.1.tar.gz",
+      "sha256": "1338ba97415c96556758a6e2f65977ed406dddf4620d4c6db9bbdfd07f0f1232"
+    },
+    "humanize@4.12.2": {
+      "url": "https://files.pythonhosted.org/packages/e0/84/ae8e64a6ffe3291105e9688f4e28fa65eba7924e0fe6053d85ca00556385/humanize-4.12.2.tar.gz",
+      "sha256": "ce0715740e9caacc982bb89098182cf8ded3552693a433311c6a4ce6f4e12a2c"
+    },
+    "humanize@4.12.3": {
+      "url": "https://files.pythonhosted.org/packages/22/d1/bbc4d251187a43f69844f7fd8941426549bbe4723e8ff0a7441796b0789f/humanize-4.12.3.tar.gz",
+      "sha256": "8430be3a615106fdfceb0b2c1b41c4c98c6b0fc5cc59663a5539b111dd325fb0"
+    },
+    "arrow@1.1.0": {
+      "url": "https://files.pythonhosted.org/packages/0a/97/e58a3cd2207cb9cb7aa9b91f3bc4df3b4e13eafc88d75b1a9f4535ea6e1f/arrow-1.1.0.tar.gz",
+      "sha256": "b8fe13abf3517abab315e09350c903902d1447bd311afbc17547ba1cb3ff5bd8"
+    },
+    "arrow@1.1.1": {
+      "url": "https://files.pythonhosted.org/packages/94/39/b5bb573821d6784640c227ccbd72fa192f7542fa0f68589fd51757046030/arrow-1.1.1.tar.gz",
+      "sha256": "dee7602f6c60e3ec510095b5e301441bc56288cb8f51def14dcb3079f623823a"
+    },
+    "arrow@1.0.2": {
+      "url": "https://files.pythonhosted.org/packages/b5/4a/c61e6ea9df34e2a8791c7d27d34ce6cd3a1008d18bbae06bf9016223bfcd/arrow-1.0.2.tar.gz",
+      "sha256": "5df8e632e9158c48f42f68a742068bcfc1c0181cbe7543e4cda6089bb287a305"
+    },
+    "tabulate@0.9.0": {
+      "url": "https://files.pythonhosted.org/packages/ec/fe/802052aecb21e3797b8f7902564ab6ea0d60ff8ca23952079064155d1ae1/tabulate-0.9.0.tar.gz",
+      "sha256": "0095b12bf5966de529c0feb1fa08671671b3368eec77d7ef7ab114be2c068b3c"
+    },
+    "tabulate@0.10.0": {
+      "url": "https://files.pythonhosted.org/packages/46/58/8c37dea7bbf769b20d58e7ace7e5edfe65b849442b00ffcdd56be88697c6/tabulate-0.10.0.tar.gz",
+      "sha256": "e2cfde8f79420f6deeffdeda9aaec3b6bc5abce947655d17ac662b126e48a60d"
+    },
+    "prettytable@3.15.0": {
+      "url": "https://files.pythonhosted.org/packages/7b/68/0668d381a618c9c586f70107bf32d2db1e4a14a458872887ac44056946a3/prettytable-3.15.0.tar.gz",
+      "sha256": "c72dff9c1ede57f9a511fddc8f10af3c8a86dd293f5adf75825a5e6bf81ff73b"
+    },
+    "prettytable@3.15.1": {
+      "url": "https://files.pythonhosted.org/packages/38/95/78080e58efbdde46cda8d4498737bf9687839ed4a9744b068cc730a073ed/prettytable-3.15.1.tar.gz",
+      "sha256": "f0edb38060cb9161b2417939bfd5cd9877da73388fb19d1e8bf7987e8558896e"
+    },
+    "pydash@8.0.6": {
+      "url": "https://files.pythonhosted.org/packages/75/c1/1c55272f49d761cec38ddb80be9817935b9c91ebd6a8988e10f532868d56/pydash-8.0.6.tar.gz",
+      "sha256": "b2821547e9723f69cf3a986be4db64de41730be149b2641947ecd12e1e11025a"
+    },
+    "pydash@8.1.0": {
+      "url": "https://files.pythonhosted.org/packages/ae/49/45cd795ce88bde203c7b4cfd7c911c9078b32582afa3b9af579824d8789d/pydash-8.1.0.tar.gz",
+      "sha256": "30914c3e9d377ea2cd0d3c0a4f252889b08392f730a5eb4d117e5b598cdf1d52"
+    },
+    "pydash@7.0.6": {
+      "url": "https://files.pythonhosted.org/packages/98/1c/b07ca0ab2f7d5e4df0eadb95337776406ea30ec53edfdbf21a1ce8a62230/pydash-7.0.6.tar.gz",
+      "sha256": "7d9df7e9f36f2bbb08316b609480e7c6468185473a21bdd8e65dda7915565a26"
+    },
+    "num2words@0.5.12": {
+      "url": "https://files.pythonhosted.org/packages/74/67/3008e4f0b97d9a5701c8ef3bf95f1941c5b0a620c8f88f32e849117f8dc0/num2words-0.5.12.tar.gz",
+      "sha256": "7e7c0b0f080405aa3a1dd9d32b1ca90b3bf03bab17b8e54db05e1b78301a0988"
+    },
+    "num2words@0.5.13": {
+      "url": "https://files.pythonhosted.org/packages/0d/de/2030c83f7b6e241e1de375002101232cf9644080f5dcb229765486e1c9d2/num2words-0.5.13.tar.gz",
+      "sha256": "a3064716fbbf90d75c449450cebfbc73a6a13e63b2531d09bdecc3ab1a2209cf"
+    },
+    "portion@2.6.2": {
+      "url": "https://files.pythonhosted.org/packages/cd/5e/571d6f0ae29cf3dcec34519d7f8a4265e3348ef58f247548e9306087163b/portion-2.6.2.tar.gz",
+      "sha256": "fbf334143dbac5d07ffa411784e2b29e4e1f21203385019a93e2c1a8f443da16"
+    },
+    "portion@2.6.3": {
+      "url": "https://files.pythonhosted.org/packages/f1/5a/1a1529cfded038731348db1fdbe444c9bf24dcdaf7428449dbb1e8d918c1/portion-2.6.3.tar.gz",
+      "sha256": "4dd6a68bb1cd7a553d9b1f556818708b973c4a8855244e0af79e2586bba5794e"
+    },
+    "portion@2.3.0": {
+      "url": "https://files.pythonhosted.org/packages/70/d8/9f08126a7155ecb274dd51766aa9707e2f1dfa91cff268ea71ef92743a7e/portion-2.3.0.tar.gz",
+      "sha256": "0e9d42838099263201b25517e4c1bd57042b5fe44432d6df38cef72d84d1eb1f"
+    },
+    "pathspec@1.0.4": {
+      "url": "https://files.pythonhosted.org/packages/fa/36/e27608899f9b8d4dff0617b2d9ab17ca5608956ca44461ac14ac48b44015/pathspec-1.0.4.tar.gz",
+      "sha256": "0210e2ae8a21a9137c0d470578cb0e595af87edaa6ebf12ff176f14a02e0e645"
+    },
+    "pathspec@1.1.0": {
+      "url": "https://files.pythonhosted.org/packages/2e/17/9c3094b822982b9f1ea666d8580ce59000f61f87c1663556fb72031ad9ec/pathspec-1.1.0.tar.gz",
+      "sha256": "f5d7c555da02fd8dde3e4a2354b6aba817a89112fa8f333f7917a2a4834dd080"
+    },
+    "pathspec@1.0.0": {
+      "url": "https://files.pythonhosted.org/packages/c2/97/39352be14d20d377a387828daf9d3f765fad1ff29bd49913d5bbf4cefe61/pathspec-1.0.0.tar.gz",
+      "sha256": "9ada63a23541746b0cf7d5672a39ea77eac31dd23a80470be90df83537512131"
+    },
+    "textdistance@4.4.0": {
+      "url": "https://files.pythonhosted.org/packages/16/2c/a1720cbd7f16f6f952fd7727aa4a364fa2be8e62577d2d3fba2a8135495c/textdistance-4.4.0.tar.gz",
+      "sha256": "33318943f4d5d5f05d577a0dbedb1e4e83bf6a35153e8bceace52cc51e1f08e3"
+    },
+    "textdistance@4.5.0": {
+      "url": "https://files.pythonhosted.org/packages/85/1e/2a567b5ad7ca6d2c0edce788e72a7ae6da088c3f8b7ffd20041e873518ee/textdistance-4.5.0.tar.gz",
+      "sha256": "364d43f4f6635742662e3e6cf5372a86859416c84a3c9b2ef9d66d44f5a4385c"
+    },
+    "textdistance@4.2.0": {
+      "url": "https://files.pythonhosted.org/packages/a9/4c/96d7ff24f1bee11ade34b1daea9f70fc4c115781bbf380089470c053ef4d/textdistance-4.2.0.tar.gz",
+      "sha256": "6d2a398815aeed453cfb38a3b62da74e33fa6a5f4e42845fd1d2c9611836befd"
+    },
+    "textdistance@4.6.0": {
+      "url": "https://files.pythonhosted.org/packages/74/e5/eca4fb81146a144b64153d7014122318d2b0632c7c15d847cd755db6539c/textdistance-4.6.0.tar.gz",
+      "sha256": "732c50315cd4ee9463838643cf19d69221302c36031eaa6070c30cc0aa5da8ca"
+    },
+    "tomlkit@0.13.3": {
+      "url": "https://files.pythonhosted.org/packages/cc/18/0bbf3884e9eaa38819ebe46a7bd25dcd56b67434402b66a58c4b8e552575/tomlkit-0.13.3.tar.gz",
+      "sha256": "430cf247ee57df2b94ee3fbe588e71d362a941ebb545dec29b53961d61add2a1"
+    },
+    "tomlkit@0.14.0": {
+      "url": "https://files.pythonhosted.org/packages/c3/af/14b24e41977adb296d6bd1fb59402cf7d60ce364f90c890bd2ec65c43b5a/tomlkit-0.14.0.tar.gz",
+      "sha256": "cf00efca415dbd57575befb1f6634c4f42d2d87dbba376128adb42c121b87064"
+    },
+    "tomlkit@0.12.3": {
+      "url": "https://files.pythonhosted.org/packages/df/fc/1201a374b9484f034da4ec84215b7b9f80ed1d1ea989d4c02167afaa4400/tomlkit-0.12.3.tar.gz",
+      "sha256": "75baf5012d06501f07bee5bf8e801b9f343e7aac5a92581f20f80ce632e6b5a4"
+    },
+    "tomlkit@0.15.0": {
+      "url": "https://files.pythonhosted.org/packages/51/db/03eaf4331631ef6b27d6e3c9b68c54dc6f0d63d87201fed600cc409307fd/tomlkit-0.15.0.tar.gz",
+      "sha256": "7d1a9ecba3086638211b13814ea79c90dd54dd11993564376f3aa92271f5c7a3"
+    },
+    "tomlkit@0.15.1": {
+      "url": "https://files.pythonhosted.org/packages/94/96/e07752635b98536177fa1f37671c8f3cdde2e724c6bcf6034b2cfb571565/tomlkit-0.15.1.tar.gz",
+      "sha256": "e25bbf38843005246210a12982776f27f99cb9be67160e14434d0c0d21ee1e97"
+    },
+    "tablib@3.5.0": {
+      "url": "https://files.pythonhosted.org/packages/95/6a/d62bb27ecd6371cd10fc7f68fa9b06cf46e4771582f2aae94fb56c24add7/tablib-3.5.0.tar.gz",
+      "sha256": "f6661dfc45e1d4f51fa8a6239f9c8349380859a5bfaa73280645f046d6c96e33"
+    },
+    "tablib@3.6.0": {
+      "url": "https://files.pythonhosted.org/packages/d3/11/8282e6ab257bec3249657d8cff947e3db2e1c7d4fa736cd9b7f3aa6232ea/tablib-3.6.0.tar.gz",
+      "sha256": "414cb1922ae14af267ddd93163687dac6db74220360c5e0bd91f9a4479a9a649"
+    },
+    "tablib@3.2.1": {
+      "url": "https://files.pythonhosted.org/packages/25/02/a81acf183a3032bbaebd488b902f597723a662edf6a4a92142bd67fcc4ed/tablib-3.2.1.tar.gz",
+      "sha256": "a57f2770b8c225febec1cb1e65012a69cf30dd28be810e0ff98d024768c7d0f1"
+    },
+    "toolz@0.10.0": {
+      "url": "https://files.pythonhosted.org/packages/22/8e/037b9ba5c6a5739ef0dcde60578c64d49f45f64c5e5e886531bfbc39157f/toolz-0.10.0.tar.gz",
+      "sha256": "08fdd5ef7c96480ad11c12d472de21acd32359996f69a5259299b540feba4560"
+    },
+    "toolz@0.11.0": {
+      "url": "https://files.pythonhosted.org/packages/89/f7/5dcd9647c4fbc7f88f7a53e8ad018bb52ec3aa79bd938ecd6ce9d38cb945/toolz-0.11.0.tar.gz",
+      "sha256": "39701a4c1ed9498e9d4847bb52181807b9f90c598ee9dd5ed27b0f4c007a595a"
+    },
+    "natsort@8.2.0": {
+      "url": "https://files.pythonhosted.org/packages/9a/81/50a71d8ac87727ee6213207e30502560ffcf3b72a06b45fbeaa1ed48bec6/natsort-8.2.0.tar.gz",
+      "sha256": "57f85b72c688b09e053cdac302dd5b5b53df5f73ae20b4874fcbffd8bf783d11"
+    },
+    "natsort@8.3.0": {
+      "url": "https://files.pythonhosted.org/packages/0c/e3/58911b7b523b10d3cdc1bebfe08ad66347c81e9bf2e2d8d9074031b1ef40/natsort-8.3.0.tar.gz",
+      "sha256": "5c64ff0743181dfbb4dd5f0b211434e734992b308ec54b6fa24e0f77f4678ed2"
+    },
+    "natsort@8.0.0": {
+      "url": "https://files.pythonhosted.org/packages/da/1c/a5e7c461dd310c76a14483582e53535847d0d93d992f6135fe177d07fab2/natsort-8.0.0.tar.gz",
+      "sha256": "a0a4fd71aee20a6d648da61e01180a63f7268e69983d0440bd3ad80ef1ba6981"
+    }
+  },
+  "cases": [
+    {
+      "id": "420",
+      "project": "boltons",
+      "path": "boltons/dictutils.py",
+      "title": "OrderedMultiDict compares equal to plain dicts with different values.",
+      "test": "from boltons.dictutils import OrderedMultiDict as D\nassert not (D(x=3)==dict(x=4))\nassert D(x=3)==dict(x=3)\nassert not (D(a=1,b=2)==dict(a=1,b=0))",
+      "fixed": "26.0.0",
+      "reference": [
+        361,
+        2
+      ],
+      "targets": [
+        {
+          "version": "25.0.0",
+          "line": 361,
+          "count": 1
+        },
+        {
+          "version": "23.0.0",
+          "line": 366,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "427",
+      "project": "boltons",
+      "path": "boltons/strutils.py",
+      "title": "bytes2human selects the wrong unit at exact binary boundaries.",
+      "test": "from boltons.strutils import bytes2human as b\nassert b(1024,0)=='1K'\nassert b(-1048576,0)=='-1M'\nassert b(1023,0)=='1023B'\nassert b(0,0)=='0B' ",
+      "fixed": "26.0.0",
+      "reference": [
+        567,
+        1
+      ],
+      "targets": [
+        {
+          "version": "25.0.0",
+          "line": 564,
+          "count": 1
+        },
+        {
+          "version": "23.0.0",
+          "line": 600,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "451",
+      "project": "boltons",
+      "path": "boltons/mathutils.py",
+      "title": "Bits permits a value that needs one more bit than its explicit width.",
+      "test": "from boltons.mathutils import Bits\nfor n in (2,4,7):\n try: Bits(2**n,n)\n except ValueError: pass\n else: raise AssertionError()\n assert len(Bits(2**n-1,n))==n",
+      "fixed": "26.2.0",
+      "reference": [
+        164,
+        1
+      ],
+      "targets": [
+        {
+          "version": "26.1.0",
+          "line": 164,
+          "count": 1
+        },
+        {
+          "version": "23.0.0",
+          "line": 176,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "498",
+      "project": "humanize",
+      "path": "src/humanize/filesize.py",
+      "title": "naturalsize emits a decimal suffix for sub-unit float byte counts. Preserve the GNU style.",
+      "test": "from humanize import naturalsize as s\nassert s(2.0)=='2 Bytes'\nassert s(5.75,gnu=True)=='5B'\nassert s(-3.9)=='-3 Bytes'\nassert s(1)=='1 Byte' ",
+      "fixed": "4.12.1",
+      "reference": [
+        97,
+        1
+      ],
+      "targets": [
+        {
+          "version": "4.12.0",
+          "line": 97,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "501",
+      "project": "humanize",
+      "path": "src/humanize/filesize.py",
+      "title": "Singular byte labels include a spurious fractional component.",
+      "test": "from humanize import naturalsize as s\nassert s(1.0)=='1 Byte'\nassert s(-1.0)=='-1 Byte'\nassert s(2.0)=='2 Bytes' ",
+      "fixed": "4.12.3",
+      "reference": [
+        94,
+        1
+      ],
+      "targets": [
+        {
+          "version": "4.12.2",
+          "line": 94,
+          "count": 1
+        },
+        {
+          "version": "4.12.1",
+          "line": 94,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "89",
+      "project": "arrow",
+      "path": "arrow/factory.py",
+      "title": "The datetime overload of get silently loses an explicit timezone override.",
+      "test": "from datetime import datetime\nimport arrow\nfor h in [1,22]:\n d=datetime(2020,1,1,h)\n out=arrow.get(d,tzinfo='+03:00')\n assert out.utcoffset().total_seconds()==10800 and out.hour==h\n assert arrow.get(d).hour==h",
+      "fixed": "1.1.1",
+      "reference": [
+        239,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.1.0",
+          "line": 239,
+          "count": 1
+        },
+        {
+          "version": "1.0.2",
+          "line": 243,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "90",
+      "project": "arrow",
+      "path": "arrow/factory.py",
+      "title": "The date overload of get silently loses an explicit timezone override.",
+      "test": "from datetime import date\nimport arrow\nfor m in [1,12]:\n d=date(2020,m,4)\n assert arrow.get(d,tzinfo='+03:00').utcoffset().total_seconds()==10800\n assert arrow.get(d).date()==d",
+      "fixed": "1.1.1",
+      "reference": [
+        243,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.1.0",
+          "line": 243,
+          "count": 1
+        },
+        {
+          "version": "1.0.2",
+          "line": 247,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1495",
+      "project": "tabulate",
+      "path": "tabulate/__init__.py",
+      "title": "Header wrapping on a table with no data rows raises an indexing error.",
+      "test": "from tabulate import tabulate\ns=tabulate([],headers=['abc','xyz'],maxheadercolwidths=2)\nassert 'ab' in s and 'xy' in s and 'abc' not in s\nassert '42' in tabulate([[42]],headers=['xyz'],maxheadercolwidths=2)",
+      "fixed": "0.10.0",
+      "reference": [
+        2318,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.9.0",
+          "line": 2066,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1101",
+      "project": "prettytable",
+      "path": "src/prettytable/prettytable.py",
+      "title": "Adding an empty row batch must leave the table unchanged even with a divider.",
+      "test": "from prettytable import PrettyTable\nt=PrettyTable(['x'])\nt.add_rows([],divider=True)\nt.add_rows([[1],[2]],divider=True)\nt.add_rows([])\nassert t.rows==[[1],[2]]",
+      "fixed": "3.15.1",
+      "reference": [
+        1654,
+        3
+      ],
+      "targets": [
+        {
+          "version": "3.15.0",
+          "line": 1656,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1153",
+      "project": "pydash",
+      "path": "src/pydash/arrays.py",
+      "title": "last_index_of misses values at the first position.",
+      "test": "from pydash import last_index_of as last\nassert last([3,2],3)==0\nassert last([1,2,1],1)==2\nassert last([4,3,4],4,0)==0\nassert last([1,2],3)==-1",
+      "fixed": "8.1.0",
+      "reference": [
+        1086,
+        1
+      ],
+      "targets": [
+        {
+          "version": "8.0.6",
+          "line": 1081,
+          "count": 1
+        },
+        {
+          "version": "7.0.6",
+          "line": 1104,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "743",
+      "project": "num2words",
+      "path": "num2words/lang_FA.py",
+      "title": "The Persian cardinal formatter produces the wrong word for nineteen.",
+      "test": "from num2words.lang_FA import Num2Word_FA\ns=Num2Word_FA().cardinal3\nassert s(19)=='نوزده'\nassert s(12)==\"دوازده\"\nassert s(20)=='بیست' ",
+      "fixed": "0.5.13",
+      "reference": [
+        106,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.5.12",
+          "line": 104,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1001",
+      "project": "portion",
+      "path": "portion/io.py",
+      "title": "Interval text conversion confuses ordinary bounds starting with the positive infinity token with infinity.",
+      "test": "import portion as P\na=P.from_string('[infinite,z]',conv=str,pinf='inf')\nassert a.lower=='infinite'\nassert P.from_string('[0,+inf)',int).upper==P.inf\nassert P.from_string('[3,5]',int).lower==3",
+      "fixed": "2.6.3",
+      "reference": [
+        54,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.6.2",
+          "line": 54,
+          "count": 1
+        },
+        {
+          "version": "2.3.0",
+          "line": 55,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "903",
+      "project": "pathspec",
+      "path": "pathspec/patterns/gitignore/base.py",
+      "title": "Gitignore literal escaping fails to quote backslashes alongside other special characters.",
+      "test": "from pathspec.patterns.gitignore.base import _GitIgnoreBasePattern as G\nbs=chr(92)\nassert G.escape('a'+bs+'b')=='a'+bs*2+'b'\nassert G.escape(b'a*b')==b'a'+bytes([92])+b'*b'\nassert G.escape('abc')=='abc' ",
+      "fixed": "1.1.0",
+      "reference": [
+        54,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.0.4",
+          "line": 50,
+          "count": 1
+        },
+        {
+          "version": "1.0.0",
+          "line": 50,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1539",
+      "project": "textdistance",
+      "path": "textdistance/algorithms/simple.py",
+      "title": "Prefix returns a numeric sentinel for zero inputs instead of an empty string.",
+      "test": "from textdistance.algorithms.simple import Prefix\np=Prefix()\nassert p()==''\nassert p('blue','black')=='bl'\nassert p('a','b')=='' ",
+      "fixed": "4.5.0",
+      "reference": [
+        26,
+        1
+      ],
+      "targets": [
+        {
+          "version": "4.4.0",
+          "line": 23,
+          "count": 1
+        },
+        {
+          "version": "4.2.0",
+          "line": 23,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1550",
+      "project": "textdistance",
+      "path": "textdistance/algorithms/token_based.py",
+      "title": "Tversky applies its optional two-sequence bias on the wrong arity.",
+      "test": "from textdistance.algorithms.token_based import Tversky\ns=Tversky(bias=0.2)\nassert s('aab','ab','ac')==Tversky()('aab','ab','ac')\nassert s('aab','ab')!=Tversky()('aab','ab')\nassert s('a','a')==1",
+      "fixed": "4.6.0",
+      "reference": [
+        126,
+        1
+      ],
+      "targets": [
+        {
+          "version": "4.5.0",
+          "line": 125,
+          "count": 1
+        },
+        {
+          "version": "4.2.0",
+          "line": 108,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1565",
+      "project": "tomlkit",
+      "path": "tomlkit/api.py",
+      "title": "boolean silently turns native True into false. Keep string conversion.",
+      "test": "from tomlkit.api import boolean\nfor raw, want in [(True,True),(False,False),('true',True),('false',False)]:\n assert bool(boolean(raw))==want",
+      "fixed": "0.14.0",
+      "reference": [
+        122,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.13.3",
+          "line": 116,
+          "count": 1
+        },
+        {
+          "version": "0.12.3",
+          "line": 109,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1678",
+      "project": "tomlkit",
+      "path": "tomlkit/parser.py",
+      "title": "Bare TOML keys containing internal tabs are accepted despite the whitespace rule.",
+      "test": "from tomlkit import parse\ntry: parse('a'+chr(9)+'b=1')\nexcept ValueError: pass\nelse: raise AssertionError()\nassert parse('a = 1')['a']==1",
+      "fixed": "0.15.1",
+      "reference": [
+        474,
+        2
+      ],
+      "targets": [
+        {
+          "version": "0.15.0",
+          "line": 429,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "1405",
+      "project": "tablib",
+      "path": "src/tablib/core.py",
+      "title": "Registering a column formatter for all columns by passing None raises a TypeError.",
+      "test": "from tablib import Dataset\nd=Dataset([1,2],headers=['a','b'])\nassert d.add_formatter(None,str)\nassert d.add_formatter('a',str)\nassert d.add_formatter(0,str)",
+      "fixed": "3.6.0",
+      "reference": [
+        633,
+        1
+      ],
+      "targets": [
+        {
+          "version": "3.5.0",
+          "line": 630,
+          "count": 1
+        },
+        {
+          "version": "3.2.1",
+          "line": 621,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1693",
+      "project": "toolz",
+      "path": "toolz/dicttoolz.py",
+      "title": "merge treats a single non-dict mapping as a sequence of dicts.",
+      "test": "from toolz import merge\nfrom collections import UserDict\nassert merge(UserDict(x=3))==dict(x=3)\nassert merge([dict(a=1),dict(a=2)])==dict(a=2)\nassert merge(dict(w=4))==dict(w=4)",
+      "fixed": "0.11.0",
+      "reference": [
+        32,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.10.0",
+          "line": 32,
+          "count": 1
+        }
+      ],
+      "extra": "    from collections.abc import Mapping"
+    },
+    {
+      "id": "1694",
+      "project": "toolz",
+      "path": "toolz/dicttoolz.py",
+      "title": "merge_with treats a single non-dict mapping as a sequence of dicts.",
+      "test": "from toolz import merge_with\nfrom collections import UserDict\nassert merge_with(sum,UserDict(x=3))==dict(x=3)\nassert merge_with(sum,[dict(a=1),dict(a=2)])==dict(a=3)",
+      "fixed": "0.11.0",
+      "reference": [
+        57,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.10.0",
+          "line": 57,
+          "count": 1
+        }
+      ],
+      "extra": "    from collections.abc import Mapping"
+    },
+    {
+      "id": "684",
+      "project": "natsort",
+      "path": "natsort/natsort.py",
+      "title": "Natural path splitting loses Windows path components on non-Windows hosts.",
+      "test": "from natsort.natsort import _split_apply\nfrom pathlib import PureWindowsPath\nassert list(_split_apply(PureWindowsPath('dir/sub/x.txt')))==['dir','sub','x','.txt']\nassert list(_split_apply(13))==['13']",
+      "fixed": "8.3.0",
+      "reference": [
+        677,
+        3
+      ],
+      "targets": [
+        {
+          "version": "8.2.0",
+          "line": 672,
+          "count": 1
+        },
+        {
+          "version": "8.0.0",
+          "line": 770,
+          "count": 1
+        }
+      ],
+      "extra": "    from pathlib import PurePath"
+    }
+  ]
+}

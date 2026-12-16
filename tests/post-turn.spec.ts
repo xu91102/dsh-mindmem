@@ -1049,8 +1049,9 @@ it.each([
   { lessonLinks: [{ from: '/work', to: '/target' }], postTurnLessons: false },
   { directLessonLimit: 1, postTurnLessons: false },
   { directLessonLimit: 17 },
+  { preflightLessons: true, postTurnLessons: false },
 ])('rejects inconsistent lesson sharing configuration %o', async config => {
-  await expect(createEnv([], config)).rejects.toThrow(/lessonLinks|directLessonLimit/)
+  await expect(createEnv([], config)).rejects.toThrow(/lessonLinks|directLessonLimit|preflightLessons/)
 })
 
 it('rejects an ordinary automatic update to an execution recipe', async () => {
@@ -1091,4 +1092,69 @@ it('drops a snapshot changed between the tool result and asynchronous hashing', 
   observeToolEvent(trace, result)
   writeFileSync(join(env.dir, 'test.ini'), 'changed')
   expect(await trace.tools[0]!.files).toBeUndefined()
+})
+
+it('checks the current task against cited conditions before reusing a verified method', async () => {
+  const env = await createEnv([], { preflightLessons: true, directLessonLimit: 4, simpleMaxTokens: 128 })
+  const input = join(env.dir, 'build.ini')
+  writeFileSync(input, 'old')
+  const command = 'builder -c build.ini'
+  const quote = 'For preview builds use ' + command
+  const task = 'Make a preview build with current settings'
+  let train = true
+  let answer: unknown = { matches: [{ id: 0, mode: 'reuse', condition: 'preview builds', current: 'preview build' }] }
+  let change = false
+  let revoke = false
+  const checks: string[] = []
+  const budgets: (number | undefined)[] = []
+  registerShellTool(env.ctx, () => 'passed')
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const body = (o.messages[0]!.content[0] as { text: string }).text
+      const frame = JSON.parse(body)
+      if (frame.toolSteps) return yield* textResponse(JSON.stringify({ decision: 'store',
+        lesson: { key: 'lesson:build', cue: 'preview', quote, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+      if (frame.preflight) {
+        checks.push(body)
+        budgets.push(o.maxTokens)
+        if (change) writeFileSync(input, 'new')
+        return yield* textResponse(JSON.stringify(answer))
+      }
+      if (revoke) {
+        revoke = false
+        await env.send('remove', 'memory forget lesson:build')
+      }
+      return yield* textResponse('{"tau":"No applicable memory","S":[],"V":[]}')
+    }
+    if (train && !o.messages.some(m => m.role === 'tool')) return yield* toolCallResponse('b', 'run_shell', { cmd: command })
+    yield* textResponse(train ? quote : 'ok')
+  })
+  await memory.whenPublished((await env.send('learn', 'Run a preview')).agent.session)
+  train = false
+  const ask = async (id: string) => (await env.send(id, task)).mindmem.join('')
+  expect(await ask('same')).toContain('"mode":"reuse"')
+  expect(checks[0]).toContain(quote)
+  expect(budgets).toEqual([128])
+  change = true
+  const changed = await ask('race')
+  expect(changed).toContain('"mode":"adapt"')
+  expect(changed).not.toContain('"verifiedCommand"')
+  change = false
+  expect(await ask('changed')).toContain('"recheckCommand"')
+  expect(checks.at(-1)).toContain('build.ini')
+  expect(checks.at(-1)).not.toContain('"new"')
+  answer = { matches: [{ id: 0, mode: 'reuse', condition: 'preview builds', current: 'made up' }] }
+  expect(await ask('fabricated')).toBe('')
+  answer = { matches: [] }
+  expect(await ask('wrong-job')).toBe('')
+  expect((await env.send('refusal', 'Do it without using memory')).mindmem).toEqual([])
+  expect(checks).toHaveLength(5)
+  expect((await env.send('list', 'memory list')).mindmem.join('')).toContain(command)
+  await env.send('note', 'memory set info preview')
+  revoke = true
+  const revoked = await env.send('concurrent', task)
+  expect(revoke).toBe(false)
+  expect(checks).toHaveLength(5)
+  expect(JSON.stringify(revoked.events)).not.toContain(command)
+  expect(revoked.mindmem).toEqual([])
 })

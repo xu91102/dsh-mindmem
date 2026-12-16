@@ -31,7 +31,7 @@ import {
   toolOutcome,
   type TurnTrace,
 } from './post-turn.ts'
-import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
+import { assess, checkConditions, reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
 import { createVectorCache, localEvidencePool, semanticPool } from './semantic.ts'
 import { directText, fingerprint, keySchema, Projects, rawDirectText, sensitive, spec, type MindMemEntry } from './state.ts'
@@ -55,6 +55,8 @@ export interface Config {
   autoExtract?: boolean
   /** Enable opt-in post-turn lesson capture backed by tool execution evidence. */
   postTurnLessons?: boolean
+  /** Ask the current model to match past conditions to the current task before injection. */
+  preflightLessons?: boolean
   /** Host-authorized, directional sharing of verified execution lessons between exact local directories. */
   lessonLinks?: { from: string; to: string }[]
   /** Let the main model assess small verified execution histories without a second selection step. */
@@ -113,6 +115,7 @@ export const Config: z<Config> = z.object({
   compactSemantic: z.boolean(),
   autoExtract: z.boolean(),
   postTurnLessons: z.boolean(),
+  preflightLessons: z.boolean(),
   directLessonLimit: z.number(),
   lessonLinks: z.array(z.object({ from: z.string().required(), to: z.string().required() })),
   projectStatements: z.boolean(),
@@ -175,6 +178,9 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
       ...(entries.some(e => e.sourceKind === 'execution') ? [
         'A recheckCommand is historical. Prefer the latest successful method for the same task. Remap its requirements to the current configuration before use. A failedCommand or invalidatedCommand failed under past conditions. filesUnverified means file versions were unavailable.',
       ] : []),
+      ...(entries.some(e => e.applicability) ? [
+        'Before the first attempt, check the cited condition against current inputs. For reuse, preserve the exact proven method where compatible. For adapt, keep only the invariant and derive the edit or command from current files. If uncertain inspect first. Never replay an invalidated command.',
+      ] : []),
       ...(entries.some(e => e.relatedProject) ? [
         'relatedProject is a verified example from a different repository. First match the exact purpose and conditions. Use local corrections for that purpose when available. Map stable requirements to current files, even when filenames have changed.',
       ] : []),
@@ -183,7 +189,7 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
   const included = rendered ?? new Set<string>()
   const rows: { quote: string; line: string }[] = []
   let bytes = Buffer.byteLength(header)
-  for (const { key, kind, quote, session, seq, time, pinned, sourceKind, evidence, relatedProject, staleFiles, filesUnverified, feedback, verifiedCommand, failedCommand } of entries) {
+  for (const { key, kind, quote, session, seq, time, pinned, sourceKind, evidence, applicability, relatedProject, staleFiles, filesUnverified, feedback, verifiedCommand, failedCommand } of entries) {
     const line = JSON.stringify({
       key,
       kind,
@@ -192,9 +198,9 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
       time,
       ...(pinned ? { pinned: true } : {}),
       ...(feedback ? { feedback } : {}),
-      filesUnverified, failedCommand,
+      applicability, filesUnverified, failedCommand,
       ...(feedback?.needsReview ? { invalidatedCommand: verifiedCommand }
-        : relatedProject || staleFiles?.length ? { recheckCommand: verifiedCommand } : { verifiedCommand }),
+        : applicability?.mode === 'adapt' || relatedProject || staleFiles?.length ? { recheckCommand: verifiedCommand } : { verifiedCommand }),
       ...(sourceKind === 'execution' ? { source: 'execution', evidenceSeqs: relatedProject ? undefined : (evidence ?? []).map(anchor => anchor.seq) } : {}),
       ...(staleFiles?.length ? { staleFiles } : {}),
     })
@@ -427,6 +433,9 @@ export async function whenPublished(session: Session): Promise<void> {
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   if (!config.role.trim()) throw new HarnessError('mindmem: invalid role', 'MINDMEM_INVALID_CONFIG')
+  if (config.preflightLessons && !config.postTurnLessons) {
+    throw new HarnessError('mindmem: preflightLessons requires postTurnLessons', 'MINDMEM_INVALID_CONFIG')
+  }
   if (config.directLessonLimit !== undefined && (!config.postTurnLessons || config.directLessonLimit > config.maxEvidence)) {
     throw new HarnessError('mindmem: invalid directLessonLimit', 'MINDMEM_INVALID_CONFIG')
   }
@@ -445,7 +454,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   for (const [key, value] of Object.entries(config)) {
     if (key === 'lessonLinks') continue
     if (key === 'modelDirectory' || key === 'role') continue
-    if (key === 'compactSemantic' || key === 'autoExtract' || key === 'postTurnLessons' || key === 'projectStatements' || key === 'teamStatements' || key === 'workflowStatements' || key === 'localEvidence' || key === 'adaptiveEvidence' || key === 'structuredEvidence') {
+    if (key === 'compactSemantic' || key === 'autoExtract' || key === 'postTurnLessons' || key === 'preflightLessons' || key === 'projectStatements' || key === 'teamStatements' || key === 'workflowStatements' || key === 'localEvidence' || key === 'adaptiveEvidence' || key === 'structuredEvidence') {
       if (typeof value !== 'boolean') throw new HarnessError('mindmem: invalid ' + key, 'MINDMEM_INVALID_CONFIG')
       continue
     }
@@ -826,16 +835,29 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         if (!item || (status && key === fact?.key)) continue
         chosenItems.push(item)
       }
-      const selected = (await verifyAll(ctx, cwd, chosenItems, timer.signal)).slice(0, config.maxEvidence)
-      const { current, related } = await liveEvidence(cwd, entries, !!imported.length, timer.signal)
       const selectedKeys = new Set(choice.episodes)
-      selected.push(...related.filter(item => selectedKeys.has(item.key)
+      const methods = config.preflightLessons
+        ? all.filter(row => row.sourceKind === 'execution' && (selectedKeys.has(row.key) || sources.includes(row.key))) : []
+      if (methods.length && !await stillCurrent()) return status ? respond(status) : decision
+      const matches = methods.length ? await checkConditions(task, methods,
+        (system, input) => request(ctx, session, modelSelection, system, input, limits, timer.signal)).catch(() => {
+        ctx.logger.warn('mindmem: could not check execution conditions')
+        return new Map<never, never>()
+      }) : undefined
+      timer.signal.throwIfAborted()
+      const eligible = (item: MindMemEntry) => !matches || item.sourceKind !== 'execution' || matches.has(item.key)
+      const selected = (await verifyAll(ctx, cwd, chosenItems.filter(eligible), timer.signal)).slice(0, config.maxEvidence)
+      const { current, related } = await liveEvidence(cwd, entries, !!imported.length, timer.signal)
+      selected.push(...related.filter(item => eligible(item) && selectedKeys.has(item.key)
         && imported.some(prior => revision(prior) === revision(item))).slice(0, config.maxEvidence - selected.length))
       const budget = config.maxContextBytes - Buffer.byteLength(status) - Number(Boolean(status))
       const live = new Map([...current, ...related].map(row => [revision(row), row]))
       const verified = selected.flatMap(item => {
         const latest = live.get(revision(item))
-        return latest ? [{ ...item, feedback: latest.feedback }] : []
+        if (!latest) return []
+        const row = { ...item, feedback: latest.feedback }
+        const match = matches?.get(row.key)
+        return [match ? assess(row, match) : row]
       }).sort((a, b) => a.time - b.time)
       const stale = all.some(item => {
         const latest = live.get(revision(item))
@@ -844,7 +866,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       })
       const calendarTask = config.structuredEvidence && localQuestion && semantic ? task : undefined
       const rendered = new Set<string>()
-      const text = render(verified, budget, false, plan.outcome || stale ? undefined : choice, calendarTask, rendered)
+      const text = render(verified, budget, false, plan.outcome || stale || matches ? undefined : choice, calendarTask, rendered)
       if ((!text && !status) || timer.signal.aborted || workspace(ctx, session) !== cwd) return decision
       const trace = traces.get(session)
       if (trace && text && !trace.suppressed) {

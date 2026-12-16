@@ -61,6 +61,8 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
 
+[Python repair study on 14 new projects](research/fidelity/repair/README.md) · Across three runs, MindMem passed 122/168 jobs on the first attempt with experimental condition checks and 126/168 without them. Mem0 OSS passed 133/168 with defaults and 139/168 with coding instructions. On repeated repairs the counts were 50, 51, 55 and 58 out of 63. The check stays off by default.
+
 [12-project pytest study](research/fidelity/oss/README.md) · MindMem completed 68/216 controlled JUnit publishing jobs in validation and 142/216 on the same jobs after a file-tracking fix. Mem0 OSS default completed 109/216 and the coding configuration completed 139/216. The recheck split project wins 6–6 against the coding configuration. Neither round established a stable lead.
 
 [PR #10 task evaluation](research/fidelity/README.md) ran real commands on generated projects. With two attempts per task, #10 with `postTurnLessons` passed 30/36, #9 passed 17/36, and Mem0 OSS with default and coding instructions passed 34/36 and 32/36 respectively in round C before review fixes. The tasks cover constrained command selection. On a separate project with 12 tasks repeated three times, #10 passed 33/36 and each Mem0 configuration passed 32/36. The one-task difference came from the first pass.

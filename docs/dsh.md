@@ -73,6 +73,7 @@ See the [example patch](../src/mindmem.patch.yml). Add `mindmem: sqlite` to your
 | `structuredEvidence` | Optional, off by default. Requires `adaptiveEvidence`. For up to 256 verified originals, use title references in either direction or repeated capitalized names before vector retrieval. Prefer concise, complementary titled records and keep at most 19. With room for day offsets, temporal questions can show quotes in event order when each has one explicit date. Candidate and context caps still apply. Ambiguous names and terms can cause false matches or omissions. |
 | `postTurnLessons` | Off by default. Set to `true` in the MindMem plugin configuration to enable task lessons and reuse feedback independently. |
 | `lessonLinks` | Empty by default. With post-turn learning, authorize up to 32 one-way links from an exact `from` directory to a `to` directory. |
+| `preflightLessons` | Off by default. With `postTurnLessons`, ask the current model to check conditions before including execution lessons. |
 | `directLessonLimit` | Optional positive integer up to `maxEvidence`. Requires post-turn learning. Let the main model assess small sets of execution lessons directly. |
 | `autoExtract` | Off by default. Sends ordinary statements with their time limits to the model for classification. Local checks still filter recognized secrets, refusals, simple questions and greetings from extraction. |
 | `projectStatements` / `teamStatements` / `workflowStatements` | Legacy compatibility aliases that enable the same LLM-first automatic extraction pipeline (`teamStatements` requires `projectStatements`; `workflowStatements` requires `teamStatements`). |
@@ -120,6 +121,12 @@ Inspect lessons with `memory list` or interactive `/memory show lesson:topic`. T
 Changed files mark a command for revalidation. Only lessons with a single distinct successful call qualify. For each injected lesson, the last subsequent terminal result matching a previously successful tool name and exact argument bytes counts once per completed turn. A failure sets `needsReview` until a later success. Replacing or deleting a lesson discards feedback for the old revision. Counts inform selection and cannot establish causality.
 
 Files created or rewritten during a tool call are excluded from stable inputs. This avoids invalidating a method when a generated report changes, but also excludes files edited in place. Reflection can see prior commands, reuse feedback and changed filenames. An automatic execution correction requires a model proposal and an observed failed replay followed by a successful result. Both outcomes stay attached. Without a failed replay a distinct method may be stored separately. Ordinary automatic notes cannot replace execution lessons. A later successful replay takes precedence over a pending correction. If an input changes during hashing after the tool returns, the plugin discards that proposed lesson.
+
+### Checking conditions before acting
+
+Set `postTurnLessons: true` and `preflightLessons: true` in trusted host configuration. When an execution lesson is selected, an extra tool-free model request compares the task with the verified quote, command, feedback and file-change flags. This also applies to `directLessonLimit`. The request uses the remaining selection timeout, the same token limits and the session log. No file contents are added by this check.
+
+The model cites a condition from the old quote and a constraint from the current task. Missing, unsupported or malformed matches withhold execution advice. A stale file, missing proposed snapshot, outstanding failure or borrowed example forces `adapt` even if the model says `reuse`. The main agent must check current inputs and derive the edit or command again. An unchanged tracked file cannot prove the entire environment is unchanged. Neither mode authorizes execution. Disable the option to restore the previous selection path.
 
 ### Reusing methods across trusted projects
 
