@@ -281,7 +281,7 @@ async function manage(
   if (match[1] === 'set') {
     const quote = words.join(' ').trim()
     if (!quote) return usage
-    if (privateInput(quote)) return 'Only local, non-sensitive memory commands are supported.'
+    if (privateInput(task) || privateInput(quote)) return 'Only local, non-sensitive memory commands are supported.'
     if (!previous && entries.filter(item => sameScope(item.key, key) && item.pinned).length >= config.maxEntries) {
       return 'Project memory is full of pinned entries. Unpin or forget one first.'
     }

@@ -66,7 +66,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | `localEvidence` | 可选。须设置 `semanticPort`，不能同时开启 `compactSemantic`、`evidenceCandidates` 或 `rerankPort`。在无写入意图且仅含项目/决策记录时，为独立只读问题（含多轮中的独立提问、省略问号的问题以及自动提取的 `project`/`decision` 记录；若库中存在 `global:`、`lesson:` 或整理摘要则仍交由模型选择器）本地选取原话。可按稀有字母数字编号关联最多三层记录，最多占候选名额的一半。嵌入失败或超出输入上限时回到常规选择流程。 |
 | `adaptiveEvidence` | 可选，默认关闭。须开启 `localEvidence`。根据“名称：原文”关联记录，按问题选取最多 6 条普通记录、10 条时间相关记录或 18 条带名称或变更线索的记录。名称也可从排名靠前的原文推断。仍受候选和上下文上限约束。相同名称可能误关联，缩小候选可能漏掉证据。 |
 | `structuredEvidence` | 可选，默认关闭。须开启 `adaptiveEvidence`。在不超过 256 条的已核验原文中，先按标题间的双向引用或重复的英文专名筛选，未命中时沿用向量检索。标题模式降低重复匹配和较长原文的权重，最多取 19 条。时间问题可按原文日期补充相对天数。每条原文均有唯一明确日期且预算足够时，按日期先后展示。重名或词义相近可能误选、漏选。 |
-| `autoExtract` | 默认关闭。开启后把普通陈述和时间限制一起交给模型判断。插件仍在本地过滤常见凭据、明确拒存、简单问句和寒暄。 |
+| `autoExtract` | 默认关闭。开启后把普通陈述和时间限制一起交给模型判断。本地过滤识别出的隐私值、凭据、明确拒存、简单问句和寒暄。无论是否开启，明确要求记住的内容只要识别出撤回或有效期，即使模型只摘录规则也不会写入。 |
 | `projectStatements` / `teamStatements` / `workflowStatements` | 旧版兼容开关，开启后同样启用 LLM-first 自动提取链路（`teamStatements` 依赖 `projectStatements`，`workflowStatements` 依赖 `teamStatements`）。 |
 | `evidenceCandidates` | 可选。只读轮次多调用一次当前模型，在同一时间预算内对已核验原话排序。需开启 `compactSemantic`，数值须大于 `maxCandidates`，与 `rerankPort` 互斥。V6 研究用 112 选 20。实际数量受可见记录和字节上限约束。更多原话会发给模型并写入会话日志。 |
 | `directReadLimit` | 随包补丁对最多 6 条已核实的项目原话启用本地筛选。省略此项时，符合条件的读取交给模型筛选。 |

@@ -725,14 +725,17 @@ it('omits empty dimensions and write instructions only on read-only recall', asy
 
 it('passes only recent direct non-sensitive tasks to the selector', async () => {
   const choice = '{"tau":"unused","S":[],"V":[]}'
-  const { ctx, adapter } = await setup(['ok', 'ok', choice, 'ok', choice, 'ok'])
+  const { ctx, adapter } = await setup(['ok', 'ok', 'ok', 'ok', choice, 'ok', choice, 'ok'])
   const agent = await ctx.agentLoop.create(SessionId('context'), { provider: 'mock', model: 'mock' }, { cwd })
-  for (const text of ['memory set status pending', 'password: blocked', 'blueprints', 'status?']) {
+  for (const text of ['memory set status pending', 'password: blocked', 'Remember: my home address is 123 Main Street.',
+    'Remember: my personal email is user@example.com.', 'blueprints', 'status?']) {
     agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
     await agent.whenIdle()
   }
-  const frame = JSON.stringify(adapter.requests[4]?.messages)
+  const frame = JSON.stringify(adapter.requests.filter(r => r.purpose === 'mindmem').at(-1)?.messages)
   expect(frame).toContain('blueprints')
+  expect(frame).not.toContain('123 Main Street')
+  expect(frame).not.toContain('user@example.com')
   expect(frame).not.toContain('password')
   expect(frame).not.toContain('memory set')
 })
@@ -1576,6 +1579,102 @@ it('validates legacy teamStatements/workflowStatements config dependencies and r
   await send('w', '团队默认通过 Cobalt 发布服务')
   expect(adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(1)
   expect((await send('list', 'memory list')).join('')).toContain('Cobalt')
+})
+
+it.each([
+  'my home address is 123 Main Street', 'my personal phone number is +1 202 555 0100',
+  'my personal phone number is +1 (202) 555-0100',
+  'my home address 123 Main Street', 'home address：123 Main Street', 'my personal email is user@example.com',
+  'my password is valid-67891', 'DB_PASSWORD is fakeExample23',
+  'my passport number is A12345678', 'my nationality is Canadian', 'my religious beliefs are Buddhist',
+  'personal phone number +1 202 555 0100', 'passport number A12345678',
+  '我的家庭住址是示例路一号', '我的护照号码是A12345678', '我的手机号是13800000000',
+])('excludes literal personal details from selection and manual writes: %s', async quote => {
+  for (const autoExtract of [false, true]) {
+    const { send, adapter } = await setup(['ok', 'ok', 'ok'], { ...config, autoExtract })
+    await send('declare', 'Remember: ' + quote)
+    expect(adapter.requests.some(r => r.purpose === 'mindmem')).toBe(false)
+    expect((await send('manual', 'memory set personal ' + quote)).join('')).toContain('non-sensitive')
+    expect((await send('list', 'memory list')).join('')).toContain('No verified')
+  }
+})
+
+it.each([['phone', '+1 202 555 0100'], ['phone', '+1 (202) 555-0100'], ['手机号', '13800000000']])(
+  'rejects a personal number split across the memory key %s and value without replacing a safe note', async (key, value) => {
+    const { send } = await setup(['ok', 'ok', 'ok'])
+    await send('seed', 'memory set ' + key + ' validate the input')
+    expect((await send('replace', 'memory set ' + key + ' ' + value)).join('')).toContain('non-sensitive')
+    expect((await send('list', 'memory list')).join('')).toContain('validate the input')
+  })
+
+function affirmativeStore(quote: string, autoExtract: boolean) {
+  const store = { decision: 'store', remember: { key: 'rule', kind: 'project', cue: 'policy', quote } }
+  return JSON.stringify(autoExtract ? store : { ...store, tau: 'ok', S: [], V: [] })
+}
+
+it.each([
+  ['Remember: use yarn for this release.', 'use yarn'],
+  ['Remember: for this release use yarn.', 'use yarn'],
+  ['Remember: "use yarn for this release".', 'use yarn'],
+  ['Remember: “use yarn this time only”. Just reply OK.', 'use yarn'],
+  ['Remember: use yarn for this release and then switch back to pnpm.', 'use yarn'],
+  ['Remember: use yarn until 2026-12-31.', 'use yarn'],
+  ['Remember: use yarn. This week only.', 'use yarn'],
+  ['Remember: use yarn for one hour.', 'use yarn'],
+  ['Remember: use `yarn` for one hour.', 'use `yarn`'],
+  ['Remember: switch to "yarn" for 2 hours.', 'switch to "yarn"'],
+  ['Remember: use pnpm instead of npm for one hour.', 'use pnpm instead of npm'],
+  ['Remember: use yarn until `2026-12-31`.', 'use yarn'],
+  ['Remember: use yarn for the next hour.', 'use yarn'],
+  ['Remember: use yarn for the next 2 hours.', 'use yarn'],
+  ['Remember: use yarn for this task.', 'use yarn'],
+  ['Remember: use yarn this month.', 'use yarn'],
+  ['Remember: use yarn only for the current task.', 'use yarn'],
+  ['Remember: use pnpm. Cancel that request.', 'use pnpm'],
+  ['Remember: use pnpm. Cancel that request. Thanks!', 'use pnpm'],
+  ['Remember: use pnpm. Never mind. Only say OK.', 'use pnpm'],
+  ['Remember: use pnpm. Actually, never mind.', 'use pnpm'],
+  ['Save this in project memory: Use npm. Please forget what I just said.', 'Use npm'],
+  ['记住，改用 yarn，截止到2027年3月5日。', '改用 yarn'],
+  ['记住，改用 yarn，为期三天。', '改用 yarn'],
+  ['把这条规则写进项目记忆：本月改用 make，下月恢复。', '改用 make'],
+  ['把这条规则写进项目记忆：今晚改用 make。', '改用 make'],
+  ['记住，本次发布改用 yarn。', '改用 yarn'],
+  ['记住，改用 yarn。仅本次。', '改用 yarn'],
+  ['记住，改用 yarn。算了。', '改用 yarn'],
+  ['记住，改用 yarn。算了。谢谢！', '改用 yarn'],
+])('blocks a mistaken store even when the model omits a limit or withdrawal: %s', async (task, quote) => {
+  for (const autoExtract of [false, true]) {
+    const { send } = await setup([affirmativeStore(quote, autoExtract), 'ok', 'ok'], { ...config, autoExtract })
+    await send('declare', task)
+    expect((await send('list', 'memory list')).join('')).toContain('No verified')
+  }
+})
+
+it.each([
+  'Always validate home address and passport number fields',
+  'The phone number is required for checkout',
+  'The home address is optional for guest checkout',
+  'The nationality is required on this form',
+  '发布前必须脱敏家庭住址和护照号码字段',
+  '护照号码是必填字段',
+  '家庭住址是选填项',
+  '手机号是11位数字',
+  'cache responses for 5 minutes',
+  'Always use Redis to cache responses for 5 minutes',
+  'our legal team reviews phrases such as “this quarter only” before every renewal',
+  '界面按钮文案固定为“仅本次”',
+  '权限选项包括“只此一次”和“始终允许”',
+  '每次发布前都要检查截止日期',
+  'Always retain build logs for one month',
+  'The CLI accepts the phrase “cancel that request”',
+  'Always wait until the build passes before publishing',
+])('still stores project rules about sensitive fields or commands: %s', async quote => {
+  for (const autoExtract of [false, true]) {
+    const { send } = await setup([affirmativeStore(quote, autoExtract), 'ok', 'ok'], { ...config, autoExtract })
+    await send('declare', 'Remember: ' + quote)
+    expect((await send('list', 'memory list')).join('')).toContain(quote)
+  }
 })
 
 const excludedDeclarations = [

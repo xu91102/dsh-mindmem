@@ -8,7 +8,7 @@ const assignmentSecret =
   /(?:^|[^A-Za-z0-9])(?:password|passwd|pwd|secret(?:[ _-]*access)?(?:[ _-]*key)?|api[ _-]*key|access[ _-]*key|private[ _-]*key|client[ _-]*secret|(?:auth|access|refresh|bearer|session|api|id)[ _-]*token|token)["']?\s*(?:=|:)\s*["']?[^\s"',;}]{3,}/iu
 
 const proseSecret =
-  /\b(?:my |the )?(?:password|passwd|api[ _-]*key|secret(?:[ _-]*key)?|access[ _-]*key|private[ _-]*key|client[ _-]*secret|token)\s+is\s+["']?(?!(?:hashed|encrypted|stored|managed|valid|validated|used|verified|checked|rotated|expired|required|optional|missing|invalid|empty|null|none|masked|redacted|set|configured|in|not|never|always|handled|generated)\b)[A-Za-z0-9._~+/=!@#$%^&*-]{4,}/iu
+  /(?:^|[^A-Za-z0-9])(?:password|passwd|api[ _-]*key|secret(?:[ _-]*key)?|access[ _-]*key|private[ _-]*key|client[ _-]*secret|token)\s+is\s+["']?(?!(?:hashed|encrypted|stored|managed|valid|validated|used|verified|checked|rotated|expired|required|optional|missing|invalid|empty|null|none|masked|redacted|set|configured|in|not|never|always|handled|generated)(?=$|[\s,;:"']|[.!?](?:\s|$)))[A-Za-z0-9._~+/=!@#$%^&*-]{4,}/iu
 
 const zhSecret =
   /(?:密码|密钥|口令|私钥|令牌)\s*(?:[:：=]|是|为)\s*["'“”‘’]?[^\s"'，。；,;]{4,}/u
