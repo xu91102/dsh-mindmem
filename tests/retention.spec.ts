@@ -51,3 +51,120 @@ it('preserves only current revisions and unexpired records across a simulated ye
     rmSync(dir, { recursive: true, force: true })
   }
 }, 30000)
+
+it('protects pinned entries from 90-day TTL expiry and 96-entry capacity eviction across restarts', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mindmem-pinned-'))
+  const dayMs = 86400000
+  const start = Date.UTC(2024, 0, 1)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    const dbPath = join(dir, 'memory.sqlite')
+    const writeCtx = async (fn: (store: Projects) => Promise<void>) => {
+      const ctx = new Context()
+      try {
+        await ctx.plugin(Storage)
+        await ctx.plugin(sqlite, { path: dbPath })
+        await ctx.plugin(domains, { backend: 'sqlite' })
+        const store = new Projects(await ctx.storageDomain.open(spec), 96, 90 * dayMs, undefined)
+        try {
+          await fn(store)
+        } finally { await store.close() }
+      } finally { await ctx.fiber.dispose() }
+    }
+    vi.setSystemTime(start)
+    await writeCtx(async (store) => {
+      expect(await store.change('project', 'pinned-core', undefined, {
+        key: 'pinned-core', seq: 1, kind: 'project', quote: 'core', cue: 'core',
+        length: 4, start: 0, manual: true, session: 's1', time: Date.now(),
+      })).toBe(true)
+      const core = (await store.read('project')).find(r => r.key === 'pinned-core')!
+      expect(await store.setPinned('project', 'pinned-core', core, true)).toBe(true)
+    })
+    await writeCtx(async (store) => {
+      for (let i = 1; i <= 110; i++) {
+        vi.setSystemTime(start + (95 + i) * dayMs)
+        expect(await store.change('project', 'later-' + i, undefined, {
+          key: 'later-' + i, seq: i, kind: 'project', quote: 'later ' + i, cue: 'later ' + i,
+          length: 8, start: 0, manual: true, session: 's-' + i, time: Date.now(),
+        })).toBe(true)
+      }
+      const rows = await store.read('project')
+      expect(rows.find(r => r.key === 'pinned-core')?.pinned).toBe(true)
+      expect(rows.find(r => r.key === 'later-1')).toBeUndefined()
+    })
+  } finally {
+    vi.useRealTimers()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('reads version 1 and only upgrades its SQLite version when a mutation commits', async () => {
+  const { DatabaseSync } = await import('node:sqlite')
+  const dir = mkdtempSync(join(tmpdir(), 'mindmem-upgrade-'))
+  const file = join(dir, 'state.sqlite')
+  const ctx = new Context()
+  try {
+    await ctx.plugin(Storage)
+    await ctx.plugin(sqlite, { path: file })
+    await ctx.plugin(domains, { backend: 'sqlite' })
+    const legacy = await ctx.storageDomain.open({ ...spec, version: 1, compatibleVersions: [] })
+    const { fingerprint } = await import('../src/state.ts')
+    await legacy.table('projects').put(fingerprint('p'), [{
+      key: 'build', kind: 'project', cue: 'pnpm', time: Date.now(), length: 4, start: 0, session: 's', seq: 1,
+    }])
+    await legacy.close()
+    const version = () => {
+      const db = new DatabaseSync(file, { readOnly: true })
+      try { return db.prepare("SELECT version FROM units WHERE name = 'mindmem'").get()?.version }
+      finally { db.close() }
+    }
+    const store = new Projects(await ctx.storageDomain.open(spec), 5, 60000, undefined)
+    try {
+      const [row] = await store.read('p')
+      expect(row?.key).toBe('build')
+      expect(await store.change('p', 'build', row, {
+        ...row!, manual: false, cue: 'yarn', quote: 'yarn',
+      })).toBe(false)
+      expect(version()).toBe(1)
+      expect(await store.setPinned('p', 'build', row!, true)).toBe(true)
+      expect(version()).toBe(2)
+    } finally { await store.close() }
+    await expect(ctx.storageDomain.open({ ...spec, version: 1, compatibleVersions: [] })).rejects.toThrow()
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('prefers pins when capacity shrinks and permits explicit removal after clock rollback', async () => {
+  const ctx = new Context()
+  const now = Date.now()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    await ctx.plugin(Storage)
+    await ctx.plugin(sqlite, { path: ':memory:' })
+    await ctx.plugin(domains, { backend: 'sqlite' })
+    const domain = await ctx.storageDomain.open(spec)
+    const large = new Projects(domain, 4, 60000, undefined)
+    const small = new Projects(domain, 1, 60000, undefined)
+    for (const key of ['a', 'b', 'c']) {
+      await large.change('p', key, undefined, {
+        key, kind: 'project', cue: key, quote: key, start: 0, length: 1, time: now, manual: true, seq: 1, session: key,
+      })
+      if (key !== 'c') await large.setPinned('p', key, (await large.read('p'))[0]!, true)
+    }
+    expect((await small.read('p')).map(x => x.key)).toEqual(['b', 'a'])
+    const latest = await small.forManagement('p', 'c')
+    expect(await small.setPinned('p', 'c', latest!, true)).toBe(false)
+    vi.setSystemTime(now - 5000)
+    expect(await small.read('p')).toEqual([])
+    const future = await small.forManagement('p', 'a')
+    expect(await small.change('p', 'a', future)).toBe(true)
+    vi.setSystemTime(now)
+    expect((await small.read('p')).map(x => x.key)).toEqual(['b'])
+    await small.close()
+  } finally {
+    vi.useRealTimers()
+    await ctx.fiber.dispose()
+  }
+})

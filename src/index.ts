@@ -14,14 +14,13 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { project, revision } from './slots.ts'
 import { intent, optedOut } from '../plugins/mindmem/intent.ts'
-import { privateSelectionInput } from './workflow.ts'
-import { writeIntent } from './intake.ts'
+import { declinesMemory, isQuestion, privateInput, writeIntent } from './intake.ts'
 import { calendarLayout } from './calendar.ts'
 import { refine } from './evidence.ts'
 import { reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
-import { localEvidencePool, semanticPool } from './semantic.ts'
-import { directText, fingerprint, keySchema, Projects, sensitive, spec, type MindMemEntry } from './state.ts'
+import { createVectorCache, localEvidencePool, semanticPool } from './semantic.ts'
+import { directText, fingerprint, keySchema, Projects, rawDirectText, sensitive, spec, type MindMemEntry } from './state.ts'
 
 export type {} from './reasoner.ts'
 
@@ -38,6 +37,8 @@ export interface Config {
   semanticPort?: number
   /** Index only original turns and prefer shorter quotes below the strongest matches. */
   compactSemantic?: boolean
+  /** Enable LLM-first automatic extraction for durable engineering statements and pitfalls. */
+  autoExtract?: boolean
   /** Allow the selector to learn stable project statements without a durable-intent marker. */
   projectStatements?: boolean
   /** Consider established team practices and recurring project rules. */
@@ -90,6 +91,7 @@ export const Config: z<Config> = z.object({
   modelDirectory: z.string().required(),
   semanticPort: z.number(),
   compactSemantic: z.boolean(),
+  autoExtract: z.boolean(),
   projectStatements: z.boolean(),
   teamStatements: z.boolean(),
   workflowStatements: z.boolean(),
@@ -116,12 +118,13 @@ export const Config: z<Config> = z.object({
 })
 
 interface Pending {
+  unavailable?: Set<string>
   route?: ModelSelection
   manual: boolean
   message: UserMessage
   cwd: string
   previous: MindMemEntry | undefined
-  fact: Pick<MindMemEntry, 'key' | 'kind' | 'cue'> & { quote: string }
+  fact: Pick<MindMemEntry, 'key' | 'kind' | 'slot' | 'cue'> & { quote: string }
   source?: { seq: number; time: number; start: number }
 }
 
@@ -151,8 +154,8 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
   const included = new Set<string>()
   const rows: { quote: string; line: string }[] = []
   let bytes = Buffer.byteLength(header)
-  for (const { key, kind, quote, session, seq, time } of entries) {
-    const line = JSON.stringify({ key, kind, quote, session, seq, time })
+  for (const { key, kind, quote, session, seq, time, pinned } of entries) {
+    const line = JSON.stringify(pinned ? { key, kind, quote, session, seq, time, pinned: true } : { key, kind, quote, session, seq, time })
     const size = Buffer.byteLength(line) + 1
     if (bytes + size <= budget) {
       rows.push({ quote, line })
@@ -190,7 +193,7 @@ async function verify(ctx: Context, cwd: string, item: MindMemEntry, signal: Abo
     if (target.type === 'command/run' && target.data.name === 'memory') {
       text = target.data.args && 'memory ' + target.data.args.trim()
     }
-    if (!text || (global && !text.startsWith('memory set ' + item.key + ' '))) return
+    if (!text || sensitive(text) || privateInput(text) || (global && !text.startsWith('memory set ' + item.key + ' '))) return
     const quote = text.slice(item.start, item.start + item.length)
     if (quote.length === item.length && (!item.digest || fingerprint(quote) === item.digest)) return { ...item, quote }
   } catch {
@@ -199,23 +202,62 @@ async function verify(ctx: Context, cwd: string, item: MindMemEntry, signal: Abo
   }
 }
 
-function declaration(task: string, stated: string | undefined, proposed: Choice['remember']): Pending['fact'] | undefined {
-  if (/^[^。！？.!?\n]*[?？]/u.test(task)) return
-  if (!stated) return proposed
-  if (proposed) return { ...proposed, quote: stated }
-  const subject = stated.split(/(?:是|必须|应当|需要|固定为|\bis\b|\bmust\b)/iu, 1)[0] as string
-  const key = 'declared-' + fingerprint(subject || stated)
-  return { kind: 'project', key, cue: stated, quote: stated }
+async function verifyAll(
+  ctx: Context, cwd: string, entries: MindMemEntry[], signal: AbortSignal, concurrency = 16,
+): Promise<Evidence[]> {
+  const results: (Evidence | undefined)[] = Array(entries.length)
+  for (let i = 0; i < entries.length; i += concurrency) {
+    signal.throwIfAborted()
+    const batch = entries.slice(i, i + concurrency)
+    const verified = await Promise.all(batch.map(entry => verify(ctx, cwd, entry, signal)))
+    for (const [offset, item] of verified.entries()) results[i + offset] = item
+  }
+  return results.filter((item): item is Evidence => item !== undefined)
+}
+
+function isFollowUp(task: string): boolean {
+  const trimmed = task.trim()
+  if (trimmed.length <= 12 && !/[A-Z][A-Za-z0-9_-]{2,}/u.test(trimmed)) return true
+  return /^(?:继续|接着|下一步|照做|\b(?:continue|go ahead|next step)\b)/iu.test(trimmed)
+    || /(?:它|那个|上面|刚才|上述|他们|她|他)|这(?!(?:个|里)?(?:项目|仓库|目录))/u.test(trimmed)
+    || /\b(?:it|that|this|these|those|this one|above|earlier|same|he|she|they|him|her|them|his|their)\b/iu.test(trimmed)
+}
+
+function sameScope(a: string, b: string) {
+  if (a.startsWith('global:') || b.startsWith('global:')) return a.startsWith('global:') && b.startsWith('global:')
+  if (a.startsWith('lesson:') || b.startsWith('lesson:')) return a.startsWith('lesson:') && b.startsWith('lesson:')
+  return true
+}
+
+function proposal(choice: Choice | undefined, task: string, entries: MindMemEntry[], verified: Evidence[]) {
+  if (!choice?.remember) return
+  const fact = { ...choice.remember }
+  if (!task.includes(fact.quote) || sensitive(JSON.stringify(fact)) || privateInput(fact.quote)) return
+  if (fact.key.startsWith('global:')) return
+  if (fact.kind === 'lesson' && !fact.key.includes(':')) fact.key = 'lesson:' + fact.key
+  if (fact.key.startsWith('lesson:')) fact.kind = 'lesson'
+  const known = entries.find(item => item.key === fact.key)
+  if (choice.update) {
+    if (!known || known.pinned || known.manual !== false || !verified.some(item => item.key === fact.key)) return
+    return { fact, previous: known }
+  }
+  if (known) {
+    if (known.manual !== false || known.pinned) return
+    // A reused topic slug is insufficient evidence of a correction.
+    fact.key += '-' + fingerprint(fact.quote).slice(0, 16)
+    if (entries.some(item => item.key === fact.key)) return
+  }
+  return { fact, previous: undefined }
 }
 
 const conflict = 'Memory changed. Review it before retrying.'
-const usage = 'memory list | search <query> | show <key> | set <key> <text> | forget <key>. Keys: name, lesson:name, global:name.'
+const usage = 'memory list | search <query> | show <key> | set <key> <text> | pin <key> | unpin <key> | forget <key>. Keys: name, lesson:name, global:name.'
 
 function present(rows: Evidence[], config: Config, interactive: boolean) {
   if (!rows.length) return 'No verified project memories.'
   if (!interactive) return render(rows, config.maxContextBytes, true) ?? 'Memory exceeds context limit.'
-  return rows.map(({ key, quote, session, seq, time }) =>
-    [key, quote, '来源 ' + session + ' #' + String(seq) + ' · ' + new Date(time).toISOString()].join('\n')).join('\n\n')
+  return rows.map(({ key, quote, session, seq, time, pinned }) =>
+    [pinned ? key + ' [pinned]' : key, quote, '来源 ' + session + ' #' + String(seq) + ' · ' + new Date(time).toISOString()].join('\n')).join('\n\n')
 }
 
 async function manage(
@@ -223,26 +265,26 @@ async function manage(
   entries: MindMemEntry[], signal: AbortSignal, interactive: boolean,
 ) {
   signal.throwIfAborted()
-  const match = /^memory (set|forget|show|search|list)(?: (.+))?$/u.exec(task)
+  const match = /^memory (set|forget|show|search|list|pin|unpin)(?: (.+))?$/u.exec(task)
   const arg = match?.[2]
   if (task === 'memory list' || (match?.[1] === 'search' && arg)) {
-    const rows = arg ? await projects.candidates(arg, entries, config.maxCandidates) : entries
-    const active: Evidence[] = []
-    for (const row of rows) {
-      const item = await verify(ctx, cwd, row, signal)
-      if (item) active.push(item)
-    }
-    return present(active, config, interactive)
+    const verified = await verifyAll(ctx, cwd, entries, signal)
+    const rows = arg ? await projects.candidates(arg, verified, config.maxCandidates) : verified
+    return present(rows, config, interactive)
   }
   if (!arg) return usage
   const [name, ...words] = arg.split(' ')
   const parsed = keySchema.safeParse(name)
   if (!parsed.success) return usage
   const key = parsed.data
-  const previous = entries.find(item => item.key === key)
+  const previous = entries.find(item => item.key === key) ?? (match[1] === 'show' ? undefined : await projects.forManagement(cwd, key))
   if (match[1] === 'set') {
     const quote = words.join(' ').trim()
     if (!quote) return usage
+    if (privateInput(task) || privateInput(quote)) return 'Only local, non-sensitive memory commands are supported.'
+    if (!previous && entries.filter(item => sameScope(item.key, key) && item.pinned).length >= config.maxEntries) {
+      return 'Project memory is full of pinned entries. Unpin or forget one first.'
+    }
     let kind: MindMemEntry['kind'] = 'project'
     if (key.startsWith('global:')) kind = 'preference'
     else if (key.startsWith('lesson:')) kind = 'lesson'
@@ -255,6 +297,11 @@ async function manage(
   if (match[1] === 'show') {
     const item = await verify(ctx, cwd, previous, signal)
     return item ? present([item], config, interactive) : 'Missing source.'
+  }
+  if (match[1] === 'pin' || match[1] === 'unpin') {
+    const pinned = match[1] === 'pin'
+    if (!await projects.setPinned(cwd, key, previous, pinned)) return conflict
+    return pinned ? 'Project memory pinned.' : 'Project memory unpinned.'
   }
   if (!await projects.change(cwd, key, previous)) return conflict
   return 'Project memory removed. Previous session logs are unchanged.'
@@ -270,7 +317,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (!config.role.trim()) throw new HarnessError('mindmem: invalid role', 'MINDMEM_INVALID_CONFIG')
   for (const [key, value] of Object.entries(config)) {
     if (key === 'modelDirectory' || key === 'role') continue
-    if (key === 'compactSemantic' || key === 'projectStatements' || key === 'teamStatements' || key === 'workflowStatements' || key === 'localEvidence' || key === 'adaptiveEvidence' || key === 'structuredEvidence') {
+    if (key === 'compactSemantic' || key === 'autoExtract' || key === 'projectStatements' || key === 'teamStatements' || key === 'workflowStatements' || key === 'localEvidence' || key === 'adaptiveEvidence' || key === 'structuredEvidence') {
       if (typeof value !== 'boolean') throw new HarnessError('mindmem: invalid ' + key, 'MINDMEM_INVALID_CONFIG')
       continue
     }
@@ -314,6 +361,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     throw error
   })
   const projects = new Projects(domain, config.maxEntries, config.maxAgeMs, encoder)
+  const vectorCache = createVectorCache()
   const pending = new WeakMap<Session, Pending>()
   const running = new Set<string>()
   const jobs = new Set<Promise<void>>()
@@ -321,13 +369,14 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   ctx.effect(() => async () => {
     lifetime.abort()
     await Promise.all(jobs)
+    vectorCache.clear()
     await projects.close()
   })
 
   ctx.commands.register({
     name: 'memory',
     description: '查看、检索和管理个人偏好、项目规则与经验',
-    input: { hint: '[list | search 关键词 | show 键 | set 键 原文 | forget 键]' },
+    input: { hint: '[list | search 关键词 | show 键 | set 键 原文 | pin 键 | unpin 键 | forget 键]' },
     handler: async ({ agent, commandId, rawInput, signal }) => {
       const { session } = agent
       const cwd = workspace(ctx, session)
@@ -359,7 +408,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     if (event.data.reason.kind !== 'completed' || !record.source || workspace(ctx, session) !== record.cwd) return
     const { quote, ...state } = record.fact
     const next = { ...state, quote, manual: record.manual, ...record.source, session: session.id, length: quote.length }
-    const saved = projects.change(record.cwd, next.key, record.previous, next)
+    const saved = projects.change(record.cwd, next.key, record.previous, next, record.unavailable)
     const job = saved.then(async (ok) => {
       if (!ok || !record.route || lifetime.signal.aborted) return
       const { cwd, route } = record
@@ -372,11 +421,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           !item.key.startsWith('global:') && item.key.startsWith('lesson:') === lesson).slice(0, config.consolidationWindow)
         if (rows.filter(item => item.synthesis === undefined).length < config.consolidateEvery) return
         using timer = deadline(lifetime.signal, config.timeoutMs, 'MINDMEM_TIMEOUT')
-        const window: Evidence[] = []
-        for (const row of rows.reverse()) {
-          const evidence = await verify(ctx, cwd, row, timer.signal)
-          if (evidence) window.push(evidence)
-        }
+        const window = await verifyAll(ctx, cwd, rows.reverse(), timer.signal)
         if (window.length < config.consolidateEvery || workspace(ctx, session) !== cwd) return
         const updates = await synthesize(ctx, session, route, window, config, timer.signal)
         timer.signal.throwIfAborted()
@@ -398,48 +443,56 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     const { session } = agent
     const cwd = workspace(ctx, session)
     if (!message || !cwd) return decision
-    const task = directText(message)
-    if (!task) return decision
+    const raw = rawDirectText(message)
+    if (!raw) return decision
     using timer = deadline(AbortSignal.any([signal, lifetime.signal]), config.timeoutMs, 'MINDMEM_TIMEOUT')
     try {
-      const entries = await projects.read(cwd)
-      timer.signal.throwIfAborted()
       const respond = (text: string) => injectEvidence(decision, text, config.maxContextBytes)
-      if (/^memory(?:\s|$)/u.test(task)) {
-        const action = await manage(ctx, projects, config, cwd, task, entries, timer.signal, false)
+      if (/^memory(?:\s|$)/u.test(raw)) {
+        if (sensitive(raw)) return respond('Only local, non-sensitive memory commands are supported.')
+        const entries = await projects.read(cwd)
+        timer.signal.throwIfAborted()
+        const action = await manage(ctx, projects, config, cwd, raw, entries, timer.signal, false)
         if (typeof action === 'string') return respond(action)
         const { fact, previous } = action
         pending.set(session, { cwd, message, manual: true, fact, previous })
         return respond('Project memory scheduled for storage after successful completion.')
       }
-      if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task)) return decision
-      if (privateSelectionInput(task, config.workflowStatements)) return decision
-      const { statement, confirmOnly, durable, review, mayWrite, whole } = writeIntent(task, config)
+      if (sensitive(raw)) return decision
+      const task = raw
+      const entries = await projects.read(cwd)
+      timer.signal.throwIfAborted()
+      if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task) || privateInput(task) || declinesMemory(task)) return decision
+      const { confirmOnly, mayWrite } = writeIntent(task, config)
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
-      const verifiedEntries: Evidence[] = []
-      for (const entry of entries) {
-        const evidence = await verify(ctx, cwd, entry, timer.signal)
-        if (evidence) verifiedEntries.push(evidence)
-      }
+      const verifiedEntries = await verifyAll(ctx, cwd, entries, timer.signal)
       if (!verifiedEntries.length && !mayWrite) return decision
       const history = await recent(session, config.recentTurns)
-      const context = history.filter(text => !privateSelectionInput(text, config.workflowStatements))
+      const context = history.filter(text => !privateInput(text) && !declinesMemory(text) && !optedOut(text))
       const plan = intent(task, context)
       const limits = mayWrite || plan.complex ? config : {
         ...config,
         maxCandidates: Math.min(config.maxCandidates, config.simpleCandidates ?? config.maxCandidates),
         maxTokens: Math.min(config.maxTokens, config.simpleMaxTokens ?? config.maxTokens),
       }
-      const originals = verifiedEntries.every(entry => entry.kind === 'project' && !entry.key.includes(':')
-        && !entry.synthesis && !entry.slot && entry.cue === entry.quote)
-      const localQuestion = config.localEvidence === true && !mayWrite && !context.length && originals && /[?？]$/u.test(task)
+      const explicitRecall = /记忆|记得|回忆|之前|先前|过去|上次|保存过|\b(?:recall|remind|saved|memory|memories|previously)\b/iu.test(task)
+      const metaRecall = /记忆|记得|回忆|保存过|\b(?:recall|remind|saved\s+memor(?:y|ies)|my\s+memor(?:y|ies)|what\s+(?:did|do)\s+(?:you|we)\s+(?:remember|save))\b/iu.test(task)
+      const localEligible = verifiedEntries.every(entry =>
+        !entry.key.startsWith('global:')
+        && !entry.key.startsWith('lesson:')
+        && !entry.synthesis
+        && (entry.kind === 'project' || entry.kind === 'decision')
+        && entry.slot !== 'user.preferences')
+      const originals = localEligible && verifiedEntries.every(entry => !entry.slot && entry.cue === entry.quote)
+      const localQuestion = config.localEvidence === true && !metaRecall && !mayWrite && localEligible
+        && isQuestion(task) && (!context.length || !isFollowUp(task))
       const reviewWidth = mayWrite ? undefined : config.evidenceCandidates
-      const query = [task, ...context].join('\n')
+      const query = localQuestion ? task : [task, ...context].join('\n')
       const semantic = config.semanticPort && verifiedEntries.length
         ? await (localQuestion
-          ? localEvidencePool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes, timer.signal, config.adaptiveEvidence, config.structuredEvidence)
+          ? localEvidencePool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes, timer.signal, config.adaptiveEvidence, config.structuredEvidence, vectorCache)
           : semanticPool(config.semanticPort, verifiedEntries, query, limits.maxCandidates, config.maxInputBytes,
-            timer.signal, config.rerankPort, config.compactSemantic, reviewWidth)).catch(() => {
+            timer.signal, config.rerankPort, config.compactSemantic, reviewWidth, vectorCache)).catch(() => {
           ctx.logger.warn('mindmem: local embedding failed, using built-in retrieval')
           return undefined
         }) : undefined
@@ -458,38 +511,35 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         })
         if (!await stillCurrent()) return decision
       }
-      const explicitRecall = /记忆|记得|回忆|之前|先前|过去|上次|保存过|\b(?:recall|remind|saved|memory|memories|previously)\b/iu.test(task)
       const local = !explicitRecall && !mayWrite && !plan.outcome && !context.length && !config.semanticPort && !encoder
         && verifiedEntries.length <= Math.min(config.directReadLimit ?? 0, limits.maxCandidates, config.maxEvidence)
         && originals
       const episodes = localQuestion && semantic ? pool.map(entry => entry.key) : local ? directRead(task, pool) : undefined
       const choice: Choice | undefined = episodes
         ? { slots: [], episodes }
-        : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, { mayWrite, whole }, limits, timer.signal, plan.needs).catch(() => {
+        : await reason(ctx, session, modelSelection, task, context, project(verifiedEntries), pool, { mayWrite }, limits, timer.signal, plan.needs).catch(() => {
           ctx.logger.warn('mindmem: selector unavailable, discarding model proposals')
           return undefined
         })
       timer.signal.throwIfAborted()
-      const fact = statement?.needsDecision && !choice?.remember ? undefined : declaration(task, statement?.quote, choice?.remember)
-      if (fact?.kind === 'lesson' && !fact.key.includes(':')) fact.key = 'lesson:' + fact.key
+      const write = mayWrite ? proposal(choice, task, entries, verifiedEntries) : undefined
+      const fact = write?.fact
       let status = ''
-      const previous = entries.find(item => item.key === fact?.key)
-      if (mayWrite && fact && (!review || (!previous && fact.quote === task)) && (durable || !previous) && !fact.key.startsWith('global:') && task.includes(fact.quote)
-        && !sensitive(JSON.stringify(fact))
-        && Buffer.byteLength(JSON.stringify(fact)) <= config.maxContextBytes) {
-        pending.set(session, { cwd, message, manual: false, route: modelSelection, fact, previous })
+      if (write && Buffer.byteLength(JSON.stringify(write.fact)) <= config.maxContextBytes) {
+        const valid = new Set(verifiedEntries.map(revision))
+        const unavailable = new Set(entries.map(revision).filter(id => !valid.has(id)))
+        pending.set(session, { cwd, message, manual: false, route: modelSelection, ...write, unavailable })
         status = 'DSH project memory update scheduled for successful turn completion. This does not edit project files.'
       }
       if (!choice || confirmOnly) return status ? respond(status) : decision
-      const selected: Evidence[] = []
       const sources = choice.slots.flatMap(slot => slot.sources)
+      const chosenItems: MindMemEntry[] = []
       for (const key of new Set([...sources, ...choice.episodes])) {
         const item = entries.find(entry => entry.key === key)
         if (!item || (status && key === fact?.key)) continue
-        const evidence = await verify(ctx, cwd, item, timer.signal)
-        if (evidence) selected.push(evidence)
-        if (selected.length >= config.maxEvidence) break
+        chosenItems.push(item)
       }
+      const selected = (await verifyAll(ctx, cwd, chosenItems, timer.signal)).slice(0, config.maxEvidence)
       const current = await projects.read(cwd)
       const budget = config.maxContextBytes - Buffer.byteLength(status) - Number(Boolean(status))
       const live = new Set(current.map(revision))

@@ -1,4 +1,9 @@
 /** Unseen settings for two independently seeded bilingual extraction panels. */
+export const FAIR_MEM0_INSTRUCTIONS = [
+  'Store only standing project rules, team workflows, architecture conventions, and durable preferences that apply across future sessions.',
+  'Do NOT store one-off tasks, single-turn overrides, temporary exceptions (e.g., today only, for this turn only, just this once, 仅本次, 临时改用), questions, or hypothetical examples.',
+].join(' ')
+
 export const v38 = {
   ordinary: [
     'web performance engineering, asset bundles, rendering metrics, page load monitoring and regression budgets',

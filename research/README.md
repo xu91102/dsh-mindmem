@@ -1,5 +1,7 @@
 # V38 · MindMem 与 Mem0 OSS 3.3.1
 
+[PR #9 三组对照 / Current three-arm comparison](v38/pr9.md) · 以下为历史 V38 数据 / Historical V38 results below.
+
 [盲测报告 / Study](v38/README.md) · [实测汇总 / Results](v38/summary.json) · [复现步骤 / Reproduction](v38/README.md#reproduction)
 
 两套系统使用 WorkBuddy DeepSeek V4.1 Flash，分别在空库中处理相同的 600 条中英文合成消息。评测覆盖普通长期陈述、主动记忆请求和临时例外，各 200 条。

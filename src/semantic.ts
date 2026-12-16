@@ -1,5 +1,6 @@
 /** Optional Qwen3 embedding retrieval against a trusted, operator-started loopback service. */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { stemmer } from 'stemmer'
 import { terms } from '../plugins/mindmem/ranking.ts'
 import { contextualRead } from './structured.ts'
@@ -59,6 +60,60 @@ export async function localVectors(port: number, texts: string[], signal: AbortS
     }
   }
   return result
+}
+
+/** Instance-scoped LRU cache for normalized embeddings keyed by port and text digest. */
+export type VectorCache = Map<string, number[]>
+
+/** Create an empty LRU vector cache for a single plugin lifetime. */
+export function createVectorCache(): VectorCache {
+  return new Map()
+}
+
+const MAX_VECTOR_CACHE = 2048
+
+async function cachedLocalVectors(port: number, texts: string[], signal: AbortSignal, cache?: VectorCache) {
+  if (!cache) return localVectors(port, texts, signal)
+  const keys = new Map<string, string>()
+  const missing: string[] = []
+  const resolved = new Map<string, number[]>()
+  for (const text of texts) {
+    if (keys.has(text)) continue
+    const key = port + '\0' + createHash('sha256').update(text).digest('hex')
+    keys.set(text, key)
+    const hit = cache.get(key)
+    if (hit) {
+      cache.delete(key)
+      cache.set(key, hit)
+      resolved.set(text, hit)
+    } else {
+      missing.push(text)
+    }
+  }
+  const insert = (text: string, vector: number[]) => {
+    cache.set(keys.get(text)!, vector)
+    resolved.set(text, vector)
+    if (cache.size > MAX_VECTOR_CACHE) {
+      const oldest = cache.keys().next().value
+      if (oldest !== undefined) cache.delete(oldest)
+    }
+  }
+  const reembedAll = async () => {
+    cache.clear()
+    const uniqueTexts = [...keys.keys()]
+    const fresh = await localVectors(port, uniqueTexts, signal)
+    for (const [i, text] of uniqueTexts.entries()) insert(text, fresh[i]!)
+  }
+  if (missing.length) {
+    const vectors = await localVectors(port, missing, signal)
+    const dim = vectors[0]?.length
+    const mismatch = dim !== undefined && [...resolved.values()].some(vector => vector.length !== dim)
+    if (mismatch) await reembedAll()
+    else for (const [i, text] of missing.entries()) insert(text, vectors[i]!)
+  } else if (new Set([...resolved.values()].map(vector => vector.length)).size > 1) {
+    await reembedAll()
+  }
+  return texts.map(text => resolved.get(text)!)
 }
 
 /** Qwen query instruction. The stored episode texts remain verbatim. */
@@ -195,12 +250,13 @@ export function prepareSemantic<T extends Source>(entries: T[], vectors: number[
 
 /** Use an explicit loopback port only after scope and original text have been verified. */
 export async function semanticPool<T extends Source>(
-  port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal, rerankPort?: number, compact = false, reviewWidth?: number,
+  port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal,
+  rerankPort?: number, compact = false, reviewWidth?: number, cache?: VectorCache,
 ) {
   const texts = [...entries.map(item => item.quote), ...(compact ? [] : pairs(entries)), ...queryViews(task, entries)]
   if (Buffer.byteLength(JSON.stringify(texts)) > maxInputBytes) return
   const unique = [...new Set(texts)]
-  const vectors = await localVectors(port, unique, signal)
+  const vectors = await cachedLocalVectors(port, unique, signal, cache)
   const byText = new Map(unique.map((text, i) => [text, vectors[i]!]))
   const all = texts.map(text => byText.get(text)!)
   const views = all.splice((compact ? 1 : 2) * entries.length)
@@ -252,7 +308,7 @@ function eventSupport(text: string, opening: boolean) {
 /** Rank verified project originals locally. An undefined result requests the normal fallback, an empty list abstains. */
 export async function localEvidencePool<T extends Source>(
   port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal,
-  adaptive = false, structured = false,
+  adaptive = false, structured = false, cache?: VectorCache,
 ) {
   if (!entries.length) return []
   const texts = [...entries.map(row => row.quote), queryText(task), task]
@@ -261,7 +317,7 @@ export async function localEvidencePool<T extends Source>(
     const local = contextualRead(entries, task, limit)
     if (local) return local
   }
-  const vectors = await localVectors(port, texts, signal)
+  const vectors = await cachedLocalVectors(port, texts, signal, cache)
   const raw = vectors.pop()!
   const query = vectors.pop()!
   return rankLocalEvidence(entries, vectors, task, query, raw, limit, adaptive)

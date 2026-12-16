@@ -1,5 +1,7 @@
 # V38 · 自动记忆提取盲测 / Blind extraction study
 
+[PR #9 三组对照 / Current three-arm comparison](pr9.md) · 以下为历史 V38 数据 / Historical V38 results below.
+
 [最终实测 / Results](summary.json) · [场景 / Settings](requests.ts) · [评分 / Scoring](score-intent.ts) · [复现 / Reproduction](#reproduction)
 
 ## 实测结果 / Results
@@ -101,9 +103,9 @@ llama-server --embedding --pooling last -np 1 -c 8192 --port 48626 -m Qwen3-Embe
 
 Qwen3 GGUF SHA-256 `06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439`
 
-在本机端口 3425 启动 [WorkBuddy 网关](live-gateway.ts)，在环境中私下配置 `MAGPIE_GATEWAY_KEY`。MindMem 开启 `projectStatements`、`teamStatements` 和 `workflowStatements`。Mem0 使用 `infer: true`。从仓库根目录执行以下命令。生成阶段允许从已完成的批次继续，重新请求会消耗模型额度。
+在本机端口 3425 启动 [WorkBuddy 网关](live-gateway.ts)，在环境中私下配置 `MAGPIE_GATEWAY_KEY`。当前代码开启 `autoExtract`。设置 `MEM0_COMPARE_BOTH=yes` 即可在同一批消息上依次运行默认和仅保留长期信息的两组对照。Mem0 使用 `infer: true`。从仓库根目录执行以下命令。生成阶段允许从已完成的批次继续，重新请求会消耗模型额度。
 
-Run the local WorkBuddy gateway on port 3425 with `workbuddy/deepseek-v4.1-flash` and set `MAGPIE_GATEWAY_KEY` privately. MindMem enables all three statement options and Mem0 uses automatic inference. Run the following from the repository root. Generation can reuse completed batches. New requests consume quota.
+Run the local WorkBuddy gateway on port 3425 with `workbuddy/deepseek-v4.1-flash` and set `MAGPIE_GATEWAY_KEY` privately. Current code enables `autoExtract`. Set `MEM0_COMPARE_BOTH=yes` to run both default and durable-only Mem0 inference on the same inputs. Run the following from the repository root. Generation can reuse completed batches. New requests consume quota.
 
 ```sh
 set -eo pipefail
@@ -111,10 +113,12 @@ umask 077
 npm ci
 npm ci --prefix research/v38/mem0
 export RUN="$(mktemp -d)/v38"
-export PORT=48626 MINDMEM_INTENT_LIVE=yes MINDMEM_GENERATION_RESUMES=7
+export PORT=48626 MEM0_COMPARE_BOTH=yes MINDMEM_INTENT_LIVE=yes MINDMEM_GENERATION_RESUMES=7
 bash research/v38/extract.sh
 node research/v38/score-intent.ts "$RUN" | cmp - "$RUN/v38-summary.json"
 node research/v38/paired.ts "$RUN"
+MEM0_FAIR_INSTRUCTIONS=yes node research/v38/score-intent.ts "$RUN" | cmp - "$RUN/v38-fair-summary.json"
+MEM0_FAIR_INSTRUCTIONS=yes node research/v38/paired.ts "$RUN"
 ```
 
 种子只固定标识符，新生成的消息和分数可能变化。与历史语料的查重单独进行。以下指纹仅对应原始盲测。

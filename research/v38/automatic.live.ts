@@ -58,7 +58,7 @@ it('observes verified project quotes across sessions', async () => {
         await ctx.plugin(domains, { backend: 'sqlite' })
         ctx.llm.registerAdapter(['synthetic'], new Transport([]))
         await ctx.plugin(memory, {
-          workflowStatements: true, teamStatements: true, projectStatements: true, modelDirectory: '', consolidateEvery: 10, consolidationWindow: 20, maxEvidence: 16, recentTurns: 10,
+          autoExtract: true, modelDirectory: '', consolidateEvery: 10, consolidationWindow: 20, maxEvidence: 16, recentTurns: 10,
           role: 'DSH coding assistant', maxCandidates: 20, directReadLimit: 6, simpleCandidates: 6, simpleMaxTokens: 1024,
           maxAgeMs: 7776000000, maxEntries: 96, maxInputBytes: 262144, maxContextBytes: 16384, maxTokens: 1024, timeoutMs: 60000,
         })

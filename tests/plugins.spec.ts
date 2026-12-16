@@ -1,5 +1,6 @@
 import { expect, it, onTestFinished } from 'vitest'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -124,6 +125,9 @@ it('does not capture ordinary text, credentials, invalid commands or ambiguous w
   expect(run('codex', 'please remember that Atlas is blue')).toEqual({})
   expect(run('codex', 'mindmem is a plugin. How does it work?')).toEqual({})
   expect(run('cursor', 'mindmem 是什么？')).toEqual({ continue: true })
+  expect(run('claude', 'mindmem set password example123').reason).toContain('sensitive')
+  expect(run('codex', 'mindmem set DB_PASSWORD example123').reason).toContain('sensitive')
+  expect(run('codex', 'mindmem set account my password is valid-67891').reason).toContain('sensitive')
   expect(run('claude', 'mindmem set check password: dummy').reason).toContain('sensitive')
   expect(run('claude', 'mindmem set api  key=demo').reason).toContain('sensitive')
   expect(run('codex', 'mindmem remember flag api   key=demo').reason).toContain('sensitive')
@@ -174,7 +178,7 @@ it('excludes expired, future and unsafe stored quotes before linking and caps ea
   const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
   try {
     const now = Date.now()
-    const seed = db.prepare("INSERT INTO notes SELECT project, ?, ?, session, ? FROM notes WHERE quote = 'Atlas deploy'")
+    const seed = db.prepare("INSERT INTO notes (project, key, quote, session, time) SELECT project, ?, ?, session, ? FROM notes WHERE quote = 'Atlas deploy'")
     seed.run('old', 'Atlas obsolete', now - 91 * 86400000)
     seed.run('future', 'Atlas premature', now + 86400000)
     seed.run('bad', 'Atlas password: dummy', now)
@@ -198,7 +202,7 @@ it('retains new writes when the system clock moves back after the project fills 
   expect(run('codex', 'mindmem set build initial').reason).toContain('Saved')
   const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
   try {
-    const seed = db.prepare("INSERT INTO notes SELECT project, ?, quote, session, time FROM notes WHERE key = 'build'")
+    const seed = db.prepare("INSERT INTO notes (project, key, quote, session, time) SELECT project, ?, quote, session, time FROM notes WHERE key = 'build'")
     for (let i = 0; i < 95; i++) seed.run('before' + i)
     db.prepare('UPDATE notes SET time = ?').run(Date.now() + 86400000)
   } finally {
@@ -209,4 +213,83 @@ it('retains new writes when the system clock moves back after the project fills 
   expect(run('codex', 'mindmem show check').reason).toContain('Current rules')
   expect(run('codex', 'mindmem show second').reason).toContain('Current tests')
   expect(run('codex', 'mindmem status').reason).toContain('2 notes.')
+})
+
+it('protects pinned notes from 90-day expiry, 96-note eviction and set overwrites', () => {
+  const { run, home } = isolated()
+  expect(run('codex', 'mindmem set arch Core architecture rule').reason).toContain('Saved')
+  expect(run('codex', 'mindmem pin arch').reason).toContain('Pinned')
+  expect(run('codex', 'mindmem set arch Updated core architecture rule').reason).toContain('Saved')
+  expect(run('codex', 'mindmem set temp Temporary note').reason).toContain('Saved')
+  const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    const now = Date.now()
+    db.prepare('UPDATE notes SET time = ?').run(now - 95 * 86400000)
+    const seed = db.prepare("INSERT INTO notes (project, key, quote, session, time, pinned) SELECT project, ?, ?, session, ?, 0 FROM notes WHERE key = 'arch'")
+    for (let i = 0; i < 95; i++) seed.run('fill' + i, 'Filler ' + i, now - 1000 - i)
+  } finally {
+    db.close()
+  }
+  expect(run('codex', 'mindmem set latest Latest rule').reason).toContain('Saved')
+  expect(run('codex', 'mindmem show arch').reason).toContain('Updated core architecture rule')
+  expect(run('codex', 'mindmem show arch').reason).toContain('"pinned":true')
+  expect(run('codex', 'mindmem show temp').reason).toContain('No matching')
+  expect(run('codex', 'mindmem unpin arch').reason).toContain('Unpinned')
+  expect(run('codex', 'mindmem show arch').reason).toContain('No matching')
+})
+
+it('migrates legacy 5-column SQLite tables safely on write while supporting read-only recall first', () => {
+  const { run, home, cwd } = isolated()
+  const dbDir = join(home, '.mindmem')
+  mkdirSync(dbDir, { recursive: true })
+  const db = new DatabaseSync(join(dbDir, 'claude.sqlite'))
+  try {
+    const projectHash = createHash('sha256').update(realpathSync.native(cwd)).digest('hex')
+    db.exec('CREATE TABLE notes (project TEXT, key TEXT, quote TEXT, session TEXT, time INTEGER, PRIMARY KEY (project, key)) STRICT')
+    db.exec('CREATE TABLE paused (project TEXT PRIMARY KEY) STRICT')
+    db.prepare('INSERT INTO notes (project, key, quote, session, time) VALUES (?, ?, ?, ?, ?)')
+      .run(projectHash, 'legacy', 'Legacy Atlas rule', 's1', Date.now())
+  } finally {
+    db.close()
+  }
+  expect(run('claude', 'Atlas').hookSpecificOutput?.additionalContext).toContain('Legacy Atlas rule')
+  expect(run('claude', 'mindmem pin legacy').reason).toContain('Pinned')
+  expect(run('claude', 'mindmem show legacy').reason).toContain('"pinned":true')
+})
+
+it('stores and recalls coding conventions mentioning JWT token and bearer token', () => {
+  const { run } = isolated()
+  expect(run('claude', 'mindmem set auth 后端认证统一用 JWT token，过期时间 15 分钟').reason).toContain('Saved')
+  expect(run('claude', 'mindmem set middleware Auth middleware validates the bearer token against Redis').reason).toContain('Saved')
+  const recalled = run('claude', 'JWT token 怎么校验？').hookSpecificOutput?.additionalContext ?? ''
+  expect(recalled).toContain('JWT token')
+})
+
+it('refuses a 97th unpinned note when 96 pinned notes fill the project and handles clock rollback safely', () => {
+  const { run, home } = isolated()
+  expect(run('codex', 'mindmem set p0 Pinned 0').reason).toContain('Saved')
+  const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    const now = Date.now()
+    const seed = db.prepare("INSERT INTO notes (project, key, quote, session, time, pinned) SELECT project, ?, ?, session, ?, 1 FROM notes WHERE key = 'p0'")
+    db.prepare("UPDATE notes SET pinned = 1 WHERE key = 'p0'").run()
+    for (let i = 1; i < 96; i++) seed.run('p' + i, 'Pinned ' + i, now - i)
+  } finally {
+    db.close()
+  }
+  expect(run('codex', 'mindmem set overflow Should fail').reason).toContain('full of pinned notes')
+  expect(run('codex', 'mindmem show overflow').reason).toContain('No matching')
+  expect(run('codex', 'mindmem set p0 Updated pinned 0').reason).toContain('Saved')
+
+  const db2 = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    db2.prepare('UPDATE notes SET time = ?').run(Date.now() + 86400000)
+  } finally {
+    db2.close()
+  }
+  expect(run('codex', 'mindmem set fresh Current after rollback').reason).toContain('full of pinned')
+  const after = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
+  try {
+    expect(after.prepare('SELECT COUNT(*) AS n FROM notes WHERE pinned = 1').get()?.n).toBe(96)
+  } finally { after.close() }
 })

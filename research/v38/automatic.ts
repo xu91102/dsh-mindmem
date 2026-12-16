@@ -7,7 +7,7 @@ import { loadAuto } from './auto.ts'
 import { openGateway, type Cost } from './live-gateway.ts'
 
 /** Enforce one output file per arm and cap paid attempts even on failure. */
-export function start(arm: 'mem0' | 'team') {
+export function start(arm: 'mem0' | 'mem0-fair' | 'team') {
   assert(process.env.MINDMEM_AUTO_LIVE === 'yes' && process.env.MINDMEM_RUN_DIR)
   const dir = resolve(process.env.MINDMEM_RUN_DIR)
   const turns = loadAuto(dir)

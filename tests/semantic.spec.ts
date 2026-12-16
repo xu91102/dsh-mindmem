@@ -315,3 +315,64 @@ it('keeps the dispatch and destination originals without reading a long list of 
   const selected = await localEvidencePool(48626, rows, task, 20, 16384, AbortSignal.timeout(1000), true, true)
   expect(selected).toEqual(rows.slice(0, 2))
 })
+
+it('caches embedded quotes per plugin instance and bounds LRU cache size', async () => {
+  const { createVectorCache, localEvidencePool, semanticPool } = await import('../src/semantic.ts')
+  const batches: string[][] = []
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    batches.push(input)
+    return Response.json({ data: input.map((s, index) => ({ index, embedding: s.includes('pnpm') ? [0, 1] : [1, 0] })) })
+  })
+  try {
+    const cache = createVectorCache()
+    const rows = [
+      { quote: 'Build uses pnpm', session: 's1' },
+      { quote: 'Theme is blue', session: 's2' },
+    ]
+    await localEvidencePool(48626, rows, 'Which package manager?', 2, 4096, AbortSignal.timeout(1000), false, false, cache)
+    await localEvidencePool(48626, rows, 'What build tool?', 2, 4096, AbortSignal.timeout(1000), false, false, cache)
+    expect(batches[0]).toHaveLength(4)
+    expect(batches[1]).toEqual([
+      'Instruct: Retrieve conversation turns containing facts needed to answer the question about the people, events or project.\nQuery: What build tool?',
+      'What build tool?',
+    ])
+    await semanticPool(48626, rows, 'What theme?', 2, 4096, AbortSignal.timeout(1000), undefined, true, undefined, cache)
+    expect(batches[2]).toEqual([
+      'Instruct: Retrieve conversation turns containing facts needed to answer the question about the people, events or project.\nQuery: What theme?',
+    ])
+
+    const large = Array.from({ length: 2100 }, (_, i) => ({ quote: 'unique-' + i, session: 's' }))
+    await localEvidencePool(48626, large, 'unique-1', 2, 262144, AbortSignal.timeout(1000), false, false, cache)
+    expect(cache.size).toBeLessThanOrEqual(2048)
+  } finally { post.mockRestore() }
+})
+
+it('clears and recovers VectorCache automatically if the embedding dimension changes on the same port', async () => {
+  const { createVectorCache, localEvidencePool } = await import('../src/semantic.ts')
+  let dim = 2
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { input } = JSON.parse(String(init?.body)) as { input: string[] }
+    return Response.json({
+      data: input.map((text, index) => ({
+        index,
+        embedding: Array.from({ length: dim }, (_, d) => d === 0 ? (text.includes('pnpm') ? 1 : 0) : 0.1),
+      })),
+    })
+  })
+  try {
+    const cache = createVectorCache()
+    const rows = [{ quote: 'Build uses pnpm', session: 's1' }]
+    await localEvidencePool(48626, rows, 'pnpm?', 1, 4096, AbortSignal.timeout(1000), false, false, cache)
+    dim = 4
+    const hits = await localEvidencePool(48626, rows, 'Which pnpm package manager?', 1, 4096, AbortSignal.timeout(1000), false, false, cache)
+    expect(hits).toEqual(rows)
+    expect(cache.values().next().value).toHaveLength(4)
+
+    dim = 6
+    await localEvidencePool(48626, [{ quote: 'Cache tier', session: 's2' }], 'cache tier?', 1, 4096, AbortSignal.timeout(1000), false, false, cache)
+    const combined = await localEvidencePool(48626, [rows[0]!, { quote: 'Cache tier', session: 's2' }], 'Which pnpm package manager?', 2, 4096, AbortSignal.timeout(1000), false, false, cache)
+    expect(combined).toHaveLength(2)
+    expect([...cache.values()].every(vector => vector.length === 6)).toBe(true)
+  } finally { post.mockRestore() }
+})

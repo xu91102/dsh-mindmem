@@ -6,6 +6,12 @@ test "${MINDMEM_INTENT_LIVE:-}" = yes || { echo 'Enable live intent evaluation e
 : "${MAGPIE_GATEWAY_KEY:?Configure your local gateway}" "${RUN:?Use a new directory outside the checkout}"
 test ! -e "$RUN"
 test "$#" -eq 0 || { echo 'Usage: bash research/v38/extract.sh' >&2; exit 1; }
+both=${MEM0_COMPARE_BOTH:-no}
+case "$both" in
+  yes) export MEM0_FAIR_INSTRUCTIONS=no ;;
+  no) ;;
+  *) echo 'Expected MEM0_COMPARE_BOTH=yes or no' >&2; exit 1 ;;
+esac
 resumes=${MINDMEM_GENERATION_RESUMES:-0}
 case "$resumes" in [0-7]) ;; *) echo 'Expected 0 to 7 generation resumes' >&2; exit 1;; esac
 parent=$(CDPATH= cd -- "$(dirname -- "$RUN")" && pwd -P)
@@ -58,8 +64,15 @@ done
 for mode in ordinary direct; do
   dir="$RUN/$mode"
   extract node research/v38/mem0/automatic.ts "$port"
+  if [ "$both" = yes ]; then
+    (export MEM0_FAIR_INSTRUCTIONS=yes; extract node research/v38/mem0/automatic.ts "$port")
+  fi
   extract node_modules/.bin/vitest run --config research/v38/vitest.automatic.ts --no-cache
 done
 unset MAGPIE_GATEWAY_KEY MINDMEM_AUTO_LIVE MINDMEM_SYNTHETIC_LIVE
 node research/v38/score-intent.ts "$RUN" >"$RUN/v38-summary.json"
 cat "$RUN/v38-summary.json"
+if [ "$both" = yes ]; then
+  MEM0_FAIR_INSTRUCTIONS=yes node research/v38/score-intent.ts "$RUN" >"$RUN/v38-fair-summary.json"
+  cat "$RUN/v38-fair-summary.json"
+fi

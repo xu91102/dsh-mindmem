@@ -19,20 +19,20 @@ Atlas 通过 Cobalt 发布，团队把验证命令写在 Cobalt 的说明里。�
 | 第一次会话 | 分别输入 `/memory set route Atlas 通过 Cobalt 发布` 和 `/memory set check Cobalt 发布前需要运行 pnpm verify`。 |
 | 同一目录下的新会话 | 问「Atlas 发布前怎么验证？」助手可以沿着 Cobalt 找到第二条约定，回答「运行 `pnpm verify`」。 |
 | 想核实出处 | 输入 `/memory show check`，查看原话和来源。 |
-| 约定变了 | 用 `/memory set check` 加上新内容覆盖旧值，或用 `/memory forget check` 删除。 |
+| 约定变了或需常驻 | 用 `/memory set check` 加上新内容覆盖旧值，用 `/memory pin check` 常驻防淘汰，或用 `/memory forget check` 删除。 |
 
 记忆只提供参考，不能授权助手执行命令。DSH 默认按目录隔离项目，只有手动设置的 `global:` 偏好可以跨目录使用。
 
 <a id="clients"></a>
 ## 选择你的客户端
 
-| 客户端 | 什么时候会想起一条记忆 | 安装与使用 |
-|---|---|---|
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 结合当前任务检索并核对会话原文。支持手动写入和自动提取，默认自动写入要求有「记住」等长期意图。 | [构建与配置](docs/dsh.zh-CN.md) |
-| Claude Code、Codex | 发送问题时匹配你主动保存的笔记，并查找关联条目。 | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
-| Cursor | 会话开始时载入最近最多 5 条笔记，较早的笔记可以手动查找。 | [安装本地插件](plugins/mindmem/README.zh-CN.md) |
+| 客户端 | 召回与提取能力 | 存储与同步 | 安装与使用 |
+|---|---|---|---|
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 完整管线：LLM-first `autoExtract`（取代旧版正则门控）、10 个工程状态槽位、会话原文双重核验、`pin`/`unpin` 常驻、可选本地 BGE/Qwen3 向量。 | `$DSH_HOME/storages/mindmem.sqlite`（独立） | [构建与配置](docs/dsh.zh-CN.md) |
+| Claude Code、Codex | 仅主动 `mindmem set/pin/forget` 笔记 + 提问词法 1-hop 关联召回（无自动提取与原文回查）。 | `~/.mindmem/<client>.sqlite`（独立） | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
+| Cursor | 仅主动 `mindmem set/pin/forget` 笔记 + 会话开始载入最近最多 5 条（不能按后续提问过滤）。 | `~/.mindmem/cursor.sqlite`（独立） | [安装本地插件](plugins/mindmem/README.zh-CN.md) |
 
-各客户端独立存储，互不同步。Claude Code、Codex 和 Cursor 只保存明确写入的笔记。安装后在聊天框单独发送 `mindmem status` 检查插件，再用 `mindmem set check Cobalt 发布前需要运行 pnpm verify` 保存第一条笔记。
+各客户端独立存储，互不同步。Claude Code、Codex 和 Cursor 只保存明确写入的笔记。敏感信息过滤改用凭据格式与赋值模式检测（如 `sk-...`、`password: ...`、`api_key=...`），不会误伤讨论 `JWT token` 或 `bearer token` 的正常开发对话。安装后在聊天框单独发送 `mindmem status` 检查插件，再用 `mindmem set check Cobalt 发布前需要运行 pnpm verify` 保存第一条笔记。
 
 <a id="quick-start"></a>
 ## 快速开始 · DSH
@@ -53,7 +53,7 @@ dsh --profile headless --patch ./dist/mindmem.patch.yml "本项目应该用什�
 <a id="known-limitations-and-deferred-work"></a>
 ### 数据存在哪里
 
-DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，每层最多 96 条。超过 90 天的记忆不再参与召回，下次向该层写入时才会清理。请避免多个宿主同时写入同一主目录。其他三个客户端各自在 `~/.mindmem/` 下使用独立的 SQLite 文件。
+DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，每层最多 96 条（淘汰优先级为 `pinned` > `manual` > 自动提取）。使用 `/memory pin KEY` 或 `mindmem pin KEY` 固定的记忆不受 90 天过期与容量淘汰影响；未固定记忆超过 90 天不再参与召回，下次向该层写入时清理。请避免多个宿主同时写入同一主目录。其他三个客户端各自在 `~/.mindmem/` 下使用独立的 SQLite 文件。
 
 模型服务商能看到被选中的原文。DSH 启用模型筛选时还会发送候选内容和相关状态。会话日志可能包含这些内容，删除记忆不会清除已有日志或备份。请勿保存密钥。[查看模型能看到的内容](docs/dsh.zh-CN.md#model-experience)
 
@@ -61,23 +61,17 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
 
-[V38 自动提取盲测](research/v38/README.md)通过 WorkBuddy 使用 DeepSeek V4.1 Flash，在两个系统的独立空库中逐条处理相同的 600 条中英文合成消息。200 条是普通工作陈述，200 条明确要求跨会话记住，另外 200 条说明只在短期内有效。
+[PR #9 实测](research/v38/pr9.md)用 WorkBuddy DeepSeek V4.1 Flash 在 600 条中英文合成消息上对比三种配置。MindMem 开启 `autoExtract`。Mem0 OSS 3.3.1 分别使用默认配置和只保留长期信息的自定义指令。
 
-MindMem 记住了 **400 条长期信息中的 396 条**，比 Mem0 多 3 条，每条消息的平均提取用量**降低了 97.1%**。主动记忆方面，Mem0 领先 2 条。
+| 指标 | MindMem 复测 | Mem0 默认 | Mem0 仅长期 |
+|---|---:|---:|---:|
+| 普通陈述 | 190/200 | 187/200 | 179/200 |
+| 明确要求记忆 | 186/200 | 198/200 | 196/200 |
+| 长期命中 | 376/400 | 385/400 | 375/400 |
+| 临时写入 | 0/200 | 198/200 | 0/200 |
+| 平均提取 Token | 402.23 | 7,920.45 | 7,962.59 |
 
-200 条明确要求保存的消息中，196 条双方都记住了，1 条只有 MindMem 记住，3 条只有 Mem0 记住。可查看[逐题配对统计](research/v38/README.md)和[复算脚本](research/v38/paired.ts)。
-
-| V38 自动提取 | MindMem | Mem0 OSS 3.3.1 |
-|---|---:|---:|
-| 普通陈述命中 | 99.5% (199/200) | 97% (194/200) |
-| 主动记忆命中率 | 98.5% (197/200) | 99.5% (199/200) |
-| 长期命中合计 | 99% (396/400) | 98.25% (393/400) |
-| 临时误存 ↓ | 0% (0/200) | 97.5% (195/200) |
-| 长期命中及临时拒存合计 | 99.33% (596/600) | 66.33% (398/600) |
-| 平均提取 Token / 条 ↓ | 228.60 | 7919.29 |
-| 平均 Token / 模型调用 ↓ | 346.36 | 7919.29 |
-
-同一条记录中读回工具名和流程编号才计为长期命中。临时信息写入任何记录均计误存。临时拒存是本研究采用的产品目标，样本配比会影响合计分数。按消息计的平均 Token 包括本地跳过的零消耗。MindMem 需开启 `workflowStatements`，无需增加本地模型。详见[计分、审查修复与复现](research/v38/README.md)。
+MindMem 首轮长期命中 359 条，调整提示后复用原题。每题从空库开始，仅测写入与读回。Mem0 默认允许保留临时信息。Token 包含缓存输入，无法直接推算费用。详见[配对数据](research/v38/pr9.json)和[历史 V38 盲测](research/v38/README.md)。
 
 ### V13 首轮对照
 
@@ -117,7 +111,7 @@ Zhicheng Jia 等人在 2026 年的预印本 [*We Are What We Remember: Mental-St
 
 在编程中，「Cobalt 的验证命令是什么？」可以直接查到答案。「Atlas 改完了，怎么验证？」则要先判断哪条旧约定适用于当前任务。MindMem 把论文[第 3.2 节](https://arxiv.org/pdf/2611.16223v4#page=4)的检索思路用在 DSH 中。
 
-1. **保留来源。** [状态索引](src/slots.ts)沿用[附录 A](https://arxiv.org/pdf/2611.16223v4#page=12)的 40 个维度，将偏好、项目约定和经验关联到用户原话。
+1. **保留来源。** [状态索引](src/slots.ts)采用 10 个软件工程原生维度（`project.architecture`、`project.build_test`、`project.release`、`project.conventions`、`project.dependencies`、`project.pitfalls`、`project.decisions`、`project.goals`、`user.preferences`、`team.workflows`）将偏好、项目约定和经验关联到用户原话，并在读取时自动兼容升级早期[附录 A](https://arxiv.org/pdf/2611.16223v4#page=12) 格式的旧库记录。
 2. **判断相关性。** [检索器](src/retrieval.ts)找出候选原文。需要模型筛选时，[选择器](src/reasoner.ts)结合当前任务和已有状态判断哪些经验适用。
 3. **回查原话。** 选中的状态可以关联首轮候选以外的原文。[插件](src/index.ts)在交给助手前重新核对来源和版本，让你能追溯到原始约定。
 

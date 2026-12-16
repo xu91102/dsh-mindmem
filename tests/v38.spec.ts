@@ -1,12 +1,12 @@
-import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { randomUUID, createHash } from 'node:crypto'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { panel, requests, shardCount } from '../research/v38/auto.ts'
 import { openGateway, model } from '../research/v38/live-gateway.ts'
-import { ledger } from '../research/v38/results.ts'
-import { v38 } from '../research/v38/requests.ts'
+import { extraction, ledger } from '../research/v38/results.ts'
+import { FAIR_MEM0_INSTRUCTIONS, v38 } from '../research/v38/requests.ts'
 
 const { seeds, combined } = JSON.parse(readFileSync(new URL('../research/v38/summary.json', import.meta.url), 'utf8'))
 
@@ -104,4 +104,98 @@ it('rejects mixed models and unaccounted or duplicate gateway charges', async ()
       expect(() => ledger(path)).toThrow()
     } finally { db.close() }
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+it('exports fair Mem0 custom instructions and reports split durable and temporary metrics', async () => {
+  expect(FAIR_MEM0_INSTRUCTIONS).toContain('Do NOT store one-off tasks')
+  const clientSource = readFileSync(new URL('../research/v38/mem0/client.ts', import.meta.url), 'utf8')
+  expect(clientSource).toContain('FAIR_MEM0_INSTRUCTIONS')
+  expect(clientSource).toContain('customInstructions')
+
+  const { DatabaseSync } = await import('node:sqlite')
+  const dir = mkdtempSync(join(tmpdir(), 'v38-split-metrics-'))
+  try {
+    writeFileSync(join(dir, 'seed-auto'), seeds.ordinary + '\n')
+    const genDb = new DatabaseSync(join(dir, 'generation.sqlite'))
+    genDb.exec('CREATE TABLE attempts(experiment TEXT, stage TEXT, cost TEXT)')
+    const addGen = genDb.prepare('INSERT INTO attempts VALUES(?,?,?)')
+    const genCost = { stage: 'select', input: 100, output: 50, cachedInput: 20, ms: 10, model }
+    for (let shard = 0; shard < shardCount; ++shard) {
+      const sdir = join(dir, 'auto-' + shard)
+      mkdirSync(sdir, { recursive: true })
+      const drafts = Array.from({ length: 6 }, (_, b) =>
+        Array.from({ length: 10 }, (_, i) => `Shard ${shard} batch ${b} item ${i} uses Velora with QP-47`))
+      writeFileSync(join(sdir, 'panel.json'), JSON.stringify({ seed: seeds.ordinary, shard, drafts }))
+      for (let b = 0; b < 6; b++) {
+        addGen.run(`${shard}/${b}`, 'select', JSON.stringify(genCost))
+        writeFileSync(join(sdir, `batch-${b}.json`), JSON.stringify({ cost: genCost, content: JSON.stringify({ messages: drafts[b] }) }))
+      }
+      const rows = panel(seeds.ordinary, shard, drafts)
+      for (const arm of ['team', 'mem0'] as const) {
+        const armDb = new DatabaseSync(join(sdir, `auto-${arm}.sqlite`))
+        armDb.exec('CREATE TABLE attempts(experiment TEXT, stage TEXT, cost TEXT)')
+        const addArm = armDb.prepare('INSERT INTO attempts VALUES(?,?,?)')
+        const lines = rows.map(([group, id, text]) => {
+          const c = { stage: 'select', input: 50, output: 20, ms: 5, model }
+          addArm.run(id, 'select', JSON.stringify(c))
+          const hit = group !== 'temporary' && !(arm === 'mem0' && shard === 0 && id === rows[0]![1])
+          const tempWrite = arm === 'mem0' && group === 'temporary'
+          return JSON.stringify({
+            arm, group, id,
+            inputSHA256: createHash('sha256').update(text).digest('hex'),
+            records: hit || tempWrite ? 1 : 0,
+            scoped: hit,
+            matched: hit,
+            costs: [c],
+          })
+        })
+        armDb.close()
+        writeFileSync(join(sdir, `auto-${arm}.jsonl`), lines.join('\n') + '\n')
+      }
+    }
+    genDb.close()
+    const report = extraction(dir, new Set())
+    expect(report.mindmem.durableHitRate).toBe(1)
+    expect(report.mindmem.temporarySkipRate).toBe(1)
+    expect(report.mindmem.cachedTokens).toBe(0)
+    expect(report.authoring.tokens).toBe(4500)
+    expect(report.mem0.durableHitRate).toBe(0.995)
+    expect(() => extraction(dir, new Set(), 'mem0-fair')).toThrow()
+    for (let shard = 0; shard < shardCount; ++shard) {
+      const prefix = join(dir, 'auto-' + shard, 'auto-mem0')
+      for (const ext of ['.sqlite', '.jsonl']) copyFileSync(prefix + ext, prefix + '-fair' + ext)
+    }
+    expect(() => extraction(dir, new Set(), 'mem0-fair')).toThrow(/row.arm|false/)
+    expect(report.mem0.temporarySkipRate).toBe(0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('parses optional cached_tokens and null prompt_tokens_details in openGateway', async () => {
+  vi.stubEnv('MAGPIE_GATEWAY_KEY', randomUUID())
+  vi.stubEnv('MINDMEM_SYNTHETIC_LIVE', 'yes')
+  const gateway = openGateway(':memory:')
+  const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({
+      model, choices: [{ finish_reason: 'stop', message: { content: '{}' } }],
+      usage: { prompt_tokens: 100, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 42 } },
+    }))
+    .mockResolvedValueOnce(Response.json({
+      model, choices: [{ finish_reason: 'stop', message: { content: '{}' } }],
+      usage: { prompt_tokens: 100, completion_tokens: 10, prompt_tokens_details: null },
+    }))
+    .mockResolvedValueOnce(Response.json({
+      model, choices: [{ finish_reason: 'stop', message: { content: '{}' } }],
+      usage: { prompt_tokens: 100, completion_tokens: 10, prompt_tokens_details: { cached_tokens: null } },
+    }))
+  try {
+    expect((await gateway.send('a', 'select', [{ role: 'user', content: 't' }], 16)).cost.cachedInput).toBe(42)
+    expect((await gateway.send('b', 'select', [{ role: 'user', content: 't' }], 16)).cost.cachedInput).toBeUndefined()
+    expect((await gateway.send('c', 'select', [{ role: 'user', content: 't' }], 16)).cost.cachedInput).toBeUndefined()
+  } finally {
+    fetchSpy.mockRestore()
+    gateway.close()
+    vi.unstubAllEnvs()
+  }
 })

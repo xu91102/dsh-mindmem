@@ -5,11 +5,15 @@ import { z } from 'zod'
 
 export const model = 'workbuddy/deepseek-v4.1-flash'
 export type Message = { role: 'system' | 'user'; content: string }
-export type Cost = { stage: 'select'; input: number; output: number; ms: number; model: string }
+export type Cost = { stage: 'select'; input: number; output: number; cachedInput?: number; ms: number; model: string }
 const result = z.object({
   model: z.literal(model),
   choices: z.tuple([z.object({ finish_reason: z.literal('stop'), message: z.object({ content: z.string().min(1) }) })]),
-  usage: z.object({ prompt_tokens: z.int().positive(), completion_tokens: z.int().positive() }),
+  usage: z.object({
+    prompt_tokens: z.int().positive(),
+    completion_tokens: z.int().positive(),
+    prompt_tokens_details: z.object({ cached_tokens: z.int().nonnegative().nullish() }).nullish(),
+  }),
 })
 
 /** Reserve each attempt before sending, including a timeout or malformed response. Never retry silently. */
@@ -37,8 +41,12 @@ export function openGateway(path: string, limit: 115 | 300 = 300) {
       })
       assert(response.ok, 'Local gateway returned HTTP ' + response.status)
       const reply = result.parse(await response.json())
-      const cost = { stage, input: reply.usage.prompt_tokens, output: reply.usage.completion_tokens,
-        ms: Math.round(performance.now() - started), model: reply.model }
+      const cached = reply.usage.prompt_tokens_details?.cached_tokens
+      const cost: Cost = {
+        stage, input: reply.usage.prompt_tokens, output: reply.usage.completion_tokens,
+        ...(typeof cached === 'number' ? { cachedInput: cached } : {}),
+        ms: Math.round(performance.now() - started), model: reply.model,
+      }
       record.run(JSON.stringify(cost), lastInsertRowid)
       return { content: reply.choices[0].message.content, cost }
     },

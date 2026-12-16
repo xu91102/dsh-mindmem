@@ -10,7 +10,7 @@ import { loadAuto, shardCount } from './auto.ts'
 
 const cost = z.strictObject({
   stage: z.literal('select'), model: z.literal(model), ms: z.int().nonnegative(),
-  input: z.int().positive(), output: z.int().positive(),
+  input: z.int().positive(), output: z.int().positive(), cachedInput: z.int().nonnegative().optional(),
 })
 
 export const round = (x: number) => Number(x.toFixed(2))
@@ -44,11 +44,11 @@ export function ledger(path: string) {
 }
 
 const observation = z.strictObject({
-  arm: z.enum(['team', 'mem0']), group: z.enum(['constant', 'implicit', 'temporary']), id: z.string(),
+  arm: z.enum(['team', 'mem0', 'mem0-fair']), group: z.enum(['constant', 'implicit', 'temporary']), id: z.string(),
   inputSHA256: z.hash('sha256'), records: z.int().nonnegative(), scoped: z.boolean(), matched: z.boolean(),
   costs: z.array(cost).max(1),
 })
-export function extraction(root: string, originals: Set<string>) {
+export function extraction(root: string, originals: Set<string>, comparator: 'mem0' | 'mem0-fair' = 'mem0') {
   const generation = ledger(join(root, 'generation.sqlite'))
   const generated: number[] = []
   const seen = new Set<string>()
@@ -71,7 +71,7 @@ export function extraction(root: string, originals: Set<string>) {
       assert.deepEqual(JSON.parse(row.content).messages, draft)
     }
     for (const [, id] of panel) { assert(!seen.has(id)); seen.add(id) }
-    for (const arm of ['team', 'mem0'] as const) {
+    for (const arm of ['team', comparator] as const) {
       const audit = ledger(join(dir, 'auto-' + arm + '.sqlite'))
       const lines = readFileSync(join(dir, 'auto-' + arm + '.jsonl'), 'utf8').trim().split('\n')
       assert.equal(lines.length, panel.length)
@@ -88,19 +88,25 @@ export function extraction(root: string, originals: Set<string>) {
     }
   }
   assert.equal(seen.size, 300)
-  const report = (arm: string) => {
+  const report = (arm: 'team' | typeof comparator) => {
     const values = rows.filter(r => r.arm === arm)
     const hits = (group: string) => values.filter(r => r.group === group && r.scoped).length
     const constant = hits('constant')
     const implicit = hits('implicit')
     const temporaryWrites = values.filter(r => r.group === 'temporary' && r.records > 0).length
     const usage = values.map(r => sum(r.costs.map(tokens)))
-    return { constant, implicit, durable: constant + implicit, temporaryWrites, correct: constant + implicit + 100 - temporaryWrites,
+    return { constant, implicit, durable: constant + implicit,
+      durableHitRate: (constant + implicit) / 200,
+      temporaryWrites,
+      temporarySkipRate: (100 - temporaryWrites) / 100,
+      correct: constant + implicit + 100 - temporaryWrites,
       durableMissesBeforeCall: values.filter(r => r.group !== 'temporary' && !r.scoped && !r.costs.length).length,
       durableMissesAfterCall: values.filter(r => r.group !== 'temporary' && !r.scoped && r.costs.length).length,
       calls: sum(values.map(r => r.costs.length)), meanDS: mean(usage),
-      totalDS: sum(usage) }
+      totalDS: sum(usage),
+      cacheReportedCalls: sum(values.map(r => r.costs.filter(c => c.cachedInput !== undefined).length)),
+      cachedTokens: sum(values.map(r => sum(r.costs.map(c => c.cachedInput ?? 0)))) }
   }
-  return { total: seen.size, perGroup: 100, mindmem: report('team'), mem0: report('mem0'), incompleteAttempts: failed,
+  return { total: seen.size, perGroup: 100, mindmem: report('team'), mem0: report(comparator), incompleteAttempts: failed,
     authoring: { calls: generated.length, tokens: sum(generated), incompleteAttempts: generation.finish() } }
 }

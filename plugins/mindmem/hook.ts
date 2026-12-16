@@ -4,7 +4,7 @@ import { isAbsolute } from 'node:path'
 import { sensitive } from './sensitive.ts'
 import { memory, sensitiveNote, validKey, validText, type Client, type Request } from './store.ts'
 
-const usage = 'Usage: mindmem set KEY TEXT | show KEY | search TEXT | forget KEY | list | pause | resume | status'
+const usage = 'Usage: mindmem set KEY TEXT | show KEY | search TEXT | pin KEY | unpin KEY | forget KEY | list | pause | resume | status'
 
 function parse(command: string): Request | string {
   if (sensitive(command)) return 'Refused a potentially sensitive note or query.'
@@ -20,6 +20,8 @@ function parse(command: string): Request | string {
     }
     case 'show':
     case 'forget':
+    case 'pin':
+    case 'unpin':
       return validKey(rest) ? { action, key: rest } : usage
     case 'search':
       return validText(rest) ? { action, query: rest } : usage
@@ -48,7 +50,7 @@ function handle(client: Client, input: Record<string, unknown>) {
   const skip = cursor && submit ? { continue: true } : {}
   if ((!start && !submit) || input.agent_id || input.is_background_agent || input.agent_type) return skip
   const prompt = submit && typeof input.prompt === 'string' ? input.prompt.trim() : ''
-  const command = /^mindmem +(?:set|remember|show|forget|search|list|pause|resume|status)(?:\s|$)/u.test(prompt)
+  const command = /^mindmem +(?:set|remember|show|forget|pin|unpin|search|list|pause|resume|status)(?:\s|$)/u.test(prompt)
   const reply = (text: string) => cursor ? { continue: false, user_message: text } : { decision: 'block', reason: text }
   if (!start && !command && (cursor || !prompt || Buffer.byteLength(prompt) > 16384 || sensitive(prompt))) return skip
   try {

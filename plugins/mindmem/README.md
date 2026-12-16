@@ -49,6 +49,7 @@ Start a new session in the same client and directory. Ask “How do I verify Atl
 | `mindmem set KEY TEXT` or `mindmem remember KEY TEXT` | Save a note or replace the same key immediately. Keys allow up to 64 letters, digits, dots, underscores or hyphens. A note fits in 1,200 UTF-8 bytes. |
 | `mindmem search TEXT` | Return up to 20 direct and linked matches. |
 | `mindmem list` or `mindmem show KEY` | Inspect recent notes or one exact record. Long results are capped. |
+| `mindmem pin KEY` and `mindmem unpin KEY` | Protect or unprotect a note from 90-day expiry and 96-note eviction. |
 | `mindmem forget KEY` | Remove a key, even when paused. |
 | `mindmem pause` and `mindmem resume` | Suspend and restore automatic recall, inspection and new writes in this project. |
 | `mindmem status` | Show whether memory is active and the number of usable notes. |
@@ -63,6 +64,6 @@ Start a new session in the same client and directory. Ask “How do I verify Atl
 
 Only explicit management messages save notes. The hook reads the current event without opening transcripts. It makes no network calls. The client and its configured provider can see recalled text, and the client may log prompts or results. Common credential patterns are filtered, but never put secrets in notes.
 
-Each client uses a separate plaintext SQLite file under `~/.mindmem/`. Records are keyed by the canonical directory supplied by the host. Each directory keeps up to 96 notes. After 90 days a note drops out of recall and is removed on a later write. Forgetting leaves previous conversations and backups intact. Disable or uninstall the plugin in the client to stop loading hooks. Local databases remain.
+Each client uses a separate plaintext SQLite file under `~/.mindmem/`. Records are keyed by the canonical directory supplied by the host. Each directory keeps up to 96 notes. Pinned notes (`mindmem pin KEY`) are exempt from 90-day expiry and capacity eviction; unpinned notes drop out of recall after 90 days and are removed on a later write. Forgetting leaves previous conversations and backups intact. Disable or uninstall the plugin in the client to stop loading hooks. Local databases remain.
 
 DSH uses its own session-linked storage, optional embeddings and model selector. These adapters share ranking and sensitive-text checks with DSH. They cannot inspect DSH logs, automatically learn ordinary conversation, verify a note against a host transcript or synchronize records across clients. The DSH benchmark figures cover a different pipeline.
