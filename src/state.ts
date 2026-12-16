@@ -52,6 +52,10 @@ const entry = factSchema.omit({ quote: true }).extend({
   pinned: z.boolean().optional(),
   manual: z.boolean().optional(),
   sourceKind: sourceKindSchema.optional(),
+  // Earlier feedback includes tool outages and checks on other requests.
+  verifiedReplays: z.strictObject({
+    passed: z.int().nonnegative(), failed: z.int().nonnegative(),
+  }).optional(),
   feedback: z.strictObject({
     successCount: z.int().nonnegative(), failureCount: z.int().nonnegative(),
     lastAttemptAt: z.int().nonnegative(), lastVerifiedAt: z.int().nonnegative().optional(),
@@ -87,7 +91,7 @@ export function isPatch(row: Pick<MindMemEntry, 'sourceKind' | 'key'>) {
 
 /** Memory revisions are independent of the Session format. */
 export const spec = defineDomain({
-  name: 'mindmem', version: 3, compatibleVersions: [1, 2], layout: 'per-record',
+  name: 'mindmem', version: 4, compatibleVersions: [1, 2, 3], layout: 'per-record',
   tables: { projects: domainTable<string, MindMemEntry[]>(z.array(entry)) },
 })
 
@@ -208,7 +212,10 @@ export class Projects {
         const vector = await this.encoder?.encode(row.cue + '\n' + quote)
         const pinned = row.pinned ?? current?.pinned
         const next: MindMemEntry = { ...row, manual, digest, vector }
-        if (typeof check === 'object' && current?.feedback) next.feedback = current.feedback
+        if (typeof check === 'object' && current?.feedback) {
+          next.feedback = current.feedback
+          if (current.verifiedReplays) next.verifiedReplays = current.verifiedReplays
+        }
         if (pinned) next.pinned = true
         else delete next.pinned
         rest.unshift(next)
@@ -227,7 +234,7 @@ export class Projects {
   }
 
   /** Serialize a single reuse outcome against the exact version shown to the agent. */
-  feedback(cwd: string, seen: MindMemEntry, passed: boolean, time: number): Promise<void> {
+  feedback(cwd: string, seen: MindMemEntry, passed: boolean, time: number, checkedPatch = false): Promise<void> {
     const pending = this.tail.then(async () => {
       const table = this.domain.table('projects')
       const id = bucket(cwd, seen.key)
@@ -242,7 +249,14 @@ export class Projects {
         lastVerifiedAt: passed ? Math.max(time, old?.lastVerifiedAt ?? 0) : old?.lastVerifiedAt,
         needsReview: old && old.lastAttemptAt > time ? old.needsReview : !passed,
       }
-      await table.put(id, entries.map(row => row === current ? { ...row, feedback } : row))
+      const next = { ...current, feedback }
+      if (checkedPatch && isPatch(current)) {
+        next.verifiedReplays = {
+          passed: (current.verifiedReplays?.passed ?? 0) + Number(passed),
+          failed: (current.verifiedReplays?.failed ?? 0) + Number(!passed),
+        }
+      }
+      await table.put(id, entries.map(row => row === current ? next : row))
     })
     this.tail = pending.catch(() => { /* Caller logs failed feedback. */ })
     return pending

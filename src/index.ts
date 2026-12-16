@@ -24,6 +24,7 @@ import {
   detectStaleFiles,
   isSensitiveToolEvent,
   lastReplay,
+  patchReplay,
   rawContentBlocksText,
   observeAssistantEvent,
   observeToolEvent,
@@ -33,9 +34,9 @@ import {
   type TurnTrace,
 } from './post-turn.ts'
 import { readPatchReceipt } from './repair.ts'
-export { preparePatchInquiry, patchReview, type PatchReview } from './investigation.ts'
+export { preparePatchInquiry, patchReview, type PatchAssessment, type PatchReview } from './investigation.ts'
 export { preparePatch, patchVerified, patchRejection, type PatchProblem } from './repair.ts'
-import { parsePatch, patchCandidate, shortlist } from './patch.ts'
+import { calibrate, counterexamples, matchesRequest, parsePatch, positiveKey, patchCandidate, shortlist } from './patch.ts'
 import { assess, checkConditions, reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
 import { createVectorCache, localEvidencePool, semanticPool } from './semantic.ts'
@@ -66,6 +67,8 @@ export interface Config {
   verifiedPatchTools?: string[]
   /** Keep typed checker failures local to the same task and file version. */
   learnPatchFailures?: boolean
+  /** Give the actor verification counts and scope, separating tentative conditions from observed facts. */
+  calibratePatches?: boolean
   /** Host-authorized, directional sharing of verified execution lessons between exact local directories. */
   lessonLinks?: { from: string; to: string }[]
   /** Let the main model assess small verified execution histories without a second selection step. */
@@ -127,6 +130,7 @@ export const Config: z<Config> = z.object({
   preflightLessons: z.boolean(),
   verifiedPatchTools: z.array(z.string()),
   learnPatchFailures: z.boolean(),
+  calibratePatches: z.boolean(),
   directLessonLimit: z.number(),
   lessonLinks: z.array(z.object({ from: z.string().required(), to: z.string().required() })),
   projectStatements: z.boolean(),
@@ -189,6 +193,9 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
       ...(entries.some(e => e.sourceKind === 'execution') ? [
         'A recheckCommand is historical. Prefer the latest successful method for the same task. Remap its requirements to the current configuration before use. A failedCommand or invalidatedCommand failed under past conditions. filesUnverified means file versions were unavailable.',
       ] : []),
+      ...(entries.some(e => e.patchSupport) ? [
+        'Weigh patchSupport against current code and failures. Counts describe checks of one edit on its original input. They cannot prove a tentativeCondition. Prefer an exact passing edit only if the request, file and current constraints agree. For changed inputs derive a fresh edit. Discard contradicted assumptions.',
+      ] : []),
       ...(entries.some(e => e.patchReview) ? [
         'patchReview.basis is an observed failure. Its hypothesis is an unverified model explanation. Check appliesWhen and wrongAssumption against current definitions and callers. Discard unsupported claims even if the patch once passed.',
       ] : []),
@@ -209,7 +216,7 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
   const included = rendered ?? new Set<string>()
   const rows: { quote: string; line: string }[] = []
   let bytes = Buffer.byteLength(header)
-  for (const { key, kind, quote, session, seq, time, pinned, sourceKind, evidence, applicability, relatedProject, staleFiles, filesUnverified, feedback, verifiedCommand, failedCommand, historicalPatch, rejectedEdits, patchReview } of entries) {
+  for (const { key, kind, quote, session, seq, time, pinned, sourceKind, evidence, applicability, relatedProject, staleFiles, filesUnverified, feedback, verifiedCommand, failedCommand, historicalPatch, rejectedEdits, patchReview, patchSupport } of entries) {
     const line = JSON.stringify({
       key,
       kind,
@@ -218,7 +225,7 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
       time,
       ...(pinned ? { pinned: true } : {}),
       ...(feedback ? { feedback } : {}),
-      applicability, filesUnverified, failedCommand, historicalPatch, rejectedEdits, patchReview,
+      applicability, filesUnverified, failedCommand, historicalPatch, rejectedEdits, patchReview, patchSupport,
       ...(feedback?.needsReview ? { invalidatedCommand: verifiedCommand }
         : applicability?.mode === 'adapt' || relatedProject || staleFiles?.length ? { recheckCommand: verifiedCommand } : { verifiedCommand }),
       ...(sourceKind === 'execution' ? { source: rejectedEdits ? 'rejected' : 'execution', evidenceSeqs: relatedProject ? undefined : (evidence ?? []).map(anchor => anchor.seq) } : {}),
@@ -491,6 +498,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (config.learnPatchFailures && !tools.length) {
     throw new HarnessError('mindmem: learnPatchFailures requires verifiedPatchTools', 'MINDMEM_INVALID_CONFIG')
   }
+  if (config.calibratePatches && !tools.length) {
+    throw new HarnessError('mindmem: calibratePatches requires verifiedPatchTools', 'MINDMEM_INVALID_CONFIG')
+  }
   const links = config.lessonLinks ?? []
   if (!Array.isArray(links) || links.length > 32 || (links.length && !config.postTurnLessons)
     || links.some(link => !link || link.from === link.to || [link.from, link.to].some(path =>
@@ -506,7 +516,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   for (const [key, value] of Object.entries(config)) {
     if (key === 'lessonLinks' || key === 'verifiedPatchTools') continue
     if (key === 'modelDirectory' || key === 'role') continue
-    if (key === 'learnPatchFailures' || key === 'compactSemantic' || key === 'autoExtract' || key === 'postTurnLessons' || key === 'preflightLessons' || key === 'projectStatements' || key === 'teamStatements' || key === 'workflowStatements' || key === 'localEvidence' || key === 'adaptiveEvidence' || key === 'structuredEvidence') {
+    if (key === 'calibratePatches' || key === 'learnPatchFailures' || key === 'compactSemantic' || key === 'autoExtract' || key === 'postTurnLessons' || key === 'preflightLessons' || key === 'projectStatements' || key === 'teamStatements' || key === 'workflowStatements' || key === 'localEvidence' || key === 'adaptiveEvidence' || key === 'structuredEvidence') {
       if (typeof value !== 'boolean') throw new HarnessError('mindmem: invalid ' + key, 'MINDMEM_INVALID_CONFIG')
       continue
     }
@@ -677,8 +687,20 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     }
     if (trace) {
       traces.delete(session)
+      const patchUpdates: Promise<void>[] = []
       if (!trace.suppressed && event.data.reason.kind === 'completed' && workspace(ctx, session) === trace.cwd) {
         for (const { entry, after } of trace.recalled?.values() ?? []) {
+          if (entry.historicalPatch) {
+            if (trace.patchTaskChanged) continue
+            const updated = patchReplay(trace, { entry, after }, !!config.calibratePatches).then(replay => {
+              if (replay && workspace(ctx, session) === trace.cwd) {
+                return projects.feedback(trace.cwd, entry, !replay.isError, replay.time, !!(replay.confirmed || replay.rejection))
+              }
+            }).catch(() => { ctx.logger.warn('mindmem: could not record patch feedback') })
+            trackJob(session, updated)
+            patchUpdates.push(updated)
+            continue
+          }
           const replay = lastReplay(trace, { entry, after })
           if (replay) trackJob(session, projects.feedback(trace.cwd, entry, !replay.isError, replay.time)
             .catch(() => { ctx.logger.warn('mindmem: could not record reuse feedback') }))
@@ -687,10 +709,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       if (shouldReflectTurn(trace, event.data.reason.kind) && !lifetime.signal.aborted && workspace(ctx, session) === trace.cwd) {
         trackJob(session, (async () => {
           using timer = deadline(lifetime.signal, config.timeoutMs, 'MINDMEM_TIMEOUT')
+          if (patchUpdates.length) await Promise.all(patchUpdates)
           const entries = await projects.read(trace.cwd)
           // An unconfirmed checker result must never fall through to ordinary lesson extraction.
           const checked = trace.tools.some(t => t.name && tools.includes(t.name))
           if (checked) {
+            if (trace.patchTaskChanged) return
             const patch = await patchCandidate(trace)
             if (!patch) return
             const payload = {
@@ -710,7 +734,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
                 // Compare the old revision on write so recovery cannot undo a concurrent forget.
                 await projects.change(trace.cwd, payload.key, prior, payload, undefined, verifiedAt)
               } else if (valid.feedback?.needsReview) {
-                await projects.feedback(trace.cwd, valid, true, verifiedAt)
+                await projects.feedback(trace.cwd, valid, true, verifiedAt, true)
               } else if (patch.reviewed && !valid.patchReview && !valid.staleFiles?.length) {
                 // The same task, edit and file digest can gain a review without resetting successful replays.
                 await projects.change(trace.cwd, payload.key, prior, payload, undefined, { enrichAt: verifiedAt })
@@ -791,6 +815,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     const activeTrace = config.postTurnLessons ? traces.get(session) : undefined
     if (activeTrace && activeTrace.turn === turn) {
       activeTrace.route = modelSelection
+      if (userMessages.some(item => rawDirectText(item) !== activeTrace.userPrompt)) activeTrace.patchTaskChanged = true
       if (steerSuppressed) activeTrace.suppressed = true
     }
     if (!message || !cwd) return decision
@@ -834,14 +859,17 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       } else if (config.postTurnLessons && traces.get(session)?.turn !== turn) {
         const patchRevisions = tools.length ? new Map(entries.filter(isPatch).map(row => [row.key, revision(row)])) : undefined
         traces.set(session, {
-          turn, cwd, route: modelSelection, userPrompt: task, verifiedPatchTools: tools, learnPatchFailures: config.learnPatchFailures, patchRevisions, suppressed: false, tools: [],
+          turn, cwd, route: modelSelection, userPrompt: task, verifiedPatchTools: tools,
+          patchTaskChanged: userMessages.some(item => rawDirectText(item) !== task),
+          learnPatchFailures: config.learnPatchFailures, patchRevisions, suppressed: false, tools: [],
         })
       }
       const { confirmOnly, mayWrite } = writeIntent(task, config)
       // A cue may be a verbatim manual entry. Check every state source before logging the selector input.
       const own = await verifyAll(ctx, cwd, entries, timer.signal, tools, config.learnPatchFailures)
       const imported = await linkedLessons(cwd, entries, timer.signal)
-      const patches = shortlist(task, own, config.directLessonLimit ?? 0)
+      const disputed = config.calibratePatches ? counterexamples(own) : undefined
+      const patches = shortlist(task, own, config.directLessonLimit ?? 0, disputed)
       const all = own.filter(row => !row.historicalPatch && !row.rejectedEdits).concat(imported)
       if (!all.length && !patches.length && !mayWrite) return decision
       const executions = all.filter(row => row.sourceKind === 'execution')
@@ -941,15 +969,25 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       timer.signal.throwIfAborted()
       const eligible = (item: MindMemEntry) => isPatch(item) || !matches || item.sourceKind !== 'execution' || matches.has(item.key)
       const selected = (await verifyAll(ctx, cwd, chosenItems.filter(eligible), timer.signal, tools, config.learnPatchFailures)).slice(0, config.maxEvidence)
+      // A retained rejection can affect a verified edit even when only the edit is shown.
+      const negatives = disputed?.size ? await verifyAll(ctx, cwd,
+        own.filter(row => row.rejectedEdits && selected.some(pass => pass.historicalPatch
+          && pass.key === positiveKey(row.key))),
+        timer.signal, tools, config.learnPatchFailures) : []
       const { current, related } = await liveEvidence(cwd, entries, !!imported.length, timer.signal)
       selected.push(...related.filter(item => eligible(item) && selectedKeys.has(item.key)
         && imported.some(prior => revision(prior) === revision(item))).slice(0, config.maxEvidence - selected.length))
       const budget = config.maxContextBytes - Buffer.byteLength(status) - Number(Boolean(status))
       const live = new Map([...current, ...related].map(row => [revision(row), row]))
+      const currentDisputes = disputed && counterexamples(negatives.filter(row => live.has(revision(row))))
       const verified = selected.flatMap(item => {
         const latest = live.get(revision(item))
         if (!latest || (item.rejectedEdits && item.staleFiles?.length) || (item.historicalPatch && latest.feedback?.needsReview)) return []
         const row = { ...item, feedback: latest.feedback }
+        if (currentDisputes && isPatch(row)) {
+          row.verifiedReplays = latest.verifiedReplays
+          return [calibrate(task, row, currentDisputes)]
+        }
         const match = matches?.get(row.key)
         return [match ? assess(row, match) : row]
       }).sort((a, b) => {
@@ -972,9 +1010,10 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const trace = traces.get(session)
       if (trace && text && !trace.suppressed) {
         trace.recalled ??= new Map()
-        for (const entry of verified) {
-          if (entry.reuseDigest && rendered.has(entry.key)
-            && !verified.some(other => other !== entry && rendered.has(other.key) && other.reuseDigest === entry.reuseDigest)
+        const eligible = verified.filter(entry => entry.reuseDigest && rendered.has(entry.key)
+          && (!entry.historicalPatch || (!entry.staleFiles?.length && matchesRequest(task, entry.key))))
+        for (const entry of eligible) {
+          if (!eligible.some(other => other !== entry && other.reuseDigest === entry.reuseDigest)
             && !trace.recalled.has(entry.key)) trace.recalled.set(entry.key, { entry, after: trace.tools.length })
         }
       }

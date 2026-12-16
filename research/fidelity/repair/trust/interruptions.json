@@ -1,0 +1,354 @@
+{
+  "results.json": {
+    "sha256": "defdf646314bb23c7ad18000742ce3be0f7ca748a237c07ec87a123f8d3b5c68",
+    "total": {
+      "requests": 2207,
+      "unmetered": 10,
+      "tokens": 7451507,
+      "cached": 4427901
+    },
+    "interruptions": [
+      {
+        "trajectory": "coding-markdown-it-py-0",
+        "cause": "embedding reset",
+        "priorJobs": 1,
+        "preserved": "669df68c91adbe9dfa1fbdbd670e4fb5f6aa605d35f8646505b2a8b84ed92f45",
+        "before": "751edca31d9d53740097ecd1ed1ef015d067cdb205750d622ad053644a662957",
+        "continuation": "6fc40ecb276506770cfe947e82bbd495e411fd65ba0fc8ce37c284767bb79a7e",
+        "charged": "6fc40ecb276506770cfe947e82bbd495e411fd65ba0fc8ce37c284767bb79a7e",
+        "prefix": 0,
+        "restoredExtractions": 1,
+        "overhead": {
+          "requests": 1,
+          "unmetered": 0,
+          "tokens": 8510,
+          "cached": 0
+        },
+        "task": "11460",
+        "stage": "backport",
+        "discardedCalls": 0,
+        "resumedFirst": true,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "coding-mistletoe-0",
+        "cause": "embedding reset",
+        "priorJobs": 1,
+        "preserved": "c75ee3d0fb56ea8fed8018c21bd1da72a541bab66306e68ed18295f215e3caa9",
+        "before": "e2107ba9f0af3d12af6d45cada5a3f49e712ebeb783e96b1bf85a0aaa2ae103b",
+        "continuation": "1ca8746f08c133b121ee6061da17bfe70470cad4c72ec4bf47c68a81f92d2fde",
+        "charged": "1ca8746f08c133b121ee6061da17bfe70470cad4c72ec4bf47c68a81f92d2fde",
+        "prefix": 0,
+        "restoredExtractions": 1,
+        "overhead": {
+          "requests": 1,
+          "unmetered": 0,
+          "tokens": 8465,
+          "cached": 7680
+        },
+        "task": "11705",
+        "stage": "backport",
+        "discardedCalls": 0,
+        "resumedFirst": true,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "coding-rfc3986-1",
+        "cause": "timeout",
+        "priorJobs": 4,
+        "preserved": "3a04e26dc87f58c19eb4b9d4bb9a22b61bce23855b8493d1e39996def1ec3619",
+        "before": "b6c3ca1fd079eff92854a2d6c2301e1a81a4afa8febf23ea8e8e491bf9dc988c",
+        "continuation": "07007f23eacb833f8ee8640a070fd7482b0fd97074b59a4a6b7aca977c41ae3f",
+        "charged": "42e1023fa2f1584ff885f97cc40063e7771ac6aab1221e06822c85a6f5dededf",
+        "prefix": 14,
+        "restoredExtractions": 4,
+        "overhead": {
+          "requests": 5,
+          "unmetered": 1,
+          "tokens": 35507,
+          "cached": 31104
+        },
+        "task": "3311",
+        "stage": "repeat",
+        "discardedCalls": 0,
+        "resumedFirst": false,
+        "resumedPassed": false
+      },
+      {
+        "trajectory": "default-attrs-strict-0",
+        "cause": "timeout",
+        "priorJobs": 0,
+        "preserved": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "before": "91d93edef24ddddad9f49143546b4ab1cd511a60919f610e9669227ddde297ab",
+        "continuation": "2d3663ed8f028d0257d2c3881428451db0dc4e049d7118fb6e6465b86e711819",
+        "charged": "cefaaf71c6a326b20f099d5fa41f93312f3f887f63afe3519b52e7f873aca498",
+        "prefix": 4,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 1,
+          "unmetered": 1,
+          "tokens": 0,
+          "cached": 0
+        },
+        "task": "10367",
+        "stage": "initial",
+        "discardedCalls": 0,
+        "resumedFirst": false,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "default-cron-descriptor-1",
+        "cause": "timeout",
+        "priorJobs": 3,
+        "preserved": "08384ca7826a0cbdbdf1ec5d63e2bde35b5535cffc925cf98602601f27524360",
+        "before": "4c007ff9a0b1a54463df210ebdc59fdb80bc08165f969ba1d9008d89cd6b809c",
+        "continuation": "3a90db4d38e7698e4070081b8a6d70560ebfbc6bdf9cc0508ade82d5a7247775",
+        "charged": "21ff3668940bc5045e41c7829cb584e87fc7248505a024b45d432cc3fd13d2b4",
+        "prefix": 7,
+        "restoredExtractions": 3,
+        "overhead": {
+          "requests": 5,
+          "unmetered": 1,
+          "tokens": 26721,
+          "cached": 24576
+        },
+        "task": "438",
+        "stage": "followup",
+        "discardedCalls": 1,
+        "resumedFirst": true,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "default-rfc3986-2",
+        "cause": "timeout",
+        "priorJobs": 3,
+        "preserved": "7962942766e386103b17dc9f05743e3775f8505bc987f996eb06d02f87159ed8",
+        "before": "19d87e07dea4c9add600eb799a375300381db49aa19f06e176f7326b0be56ceb",
+        "continuation": "3d32aedda57b220ad91b095bc6b2184d61cb797cb7e84d7aad8de9a99f5bcf10",
+        "charged": "8cb1138f7f6954d8566921213d83aa6da95fc6839aa9026b36bd417ec890bcae",
+        "prefix": 9,
+        "restoredExtractions": 3,
+        "overhead": {
+          "requests": 5,
+          "unmetered": 1,
+          "tokens": 27294,
+          "cached": 23680
+        },
+        "task": "3311",
+        "stage": "backport",
+        "discardedCalls": 1,
+        "resumedFirst": false,
+        "resumedPassed": false
+      },
+      {
+        "trajectory": "mindmem-cron-descriptor-2",
+        "cause": "timeout",
+        "priorJobs": 3,
+        "preserved": "3ea8d6063eb9880aa9cd82bf15cf3db0e9835eb5a076a7fac4bfac437633cd4f",
+        "before": "9967e668a2e6f308765de8c4d8001e6cb657b05dbe8aa3fdcc42c31ce5d8ace0",
+        "continuation": "eb25f6ce8ec19a318ac69663d42027eaad965b94eb0e28ea3303a71eedbe1a64",
+        "charged": "f5045de07d20ed9929dd8961e93de008a40de6df26170ae0db06bdd5498e9fc0",
+        "prefix": 4,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 1,
+          "unmetered": 1,
+          "tokens": 0,
+          "cached": 0
+        },
+        "task": "438",
+        "stage": "followup",
+        "discardedCalls": 0,
+        "resumedFirst": true,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "mindmem-toml-2",
+        "cause": "timeout",
+        "priorJobs": 1,
+        "preserved": "884e3955a62ff8addea00d26d03947409db78a78643c30b0a2ee7049f631ba53",
+        "before": "1844211d55f639028764dfecbfd97b05820ed6f0a501001ac575841de43edcc1",
+        "continuation": "86abdfa2a17cc6a52eacba3d9bc711f99ec6e3d74219dec90080a00ae5d25227",
+        "charged": "86abdfa2a17cc6a52eacba3d9bc711f99ec6e3d74219dec90080a00ae5d25227",
+        "prefix": 0,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 2,
+          "unmetered": 1,
+          "tokens": 2097,
+          "cached": 768
+        },
+        "task": "12355",
+        "stage": "repeat",
+        "discardedCalls": 1,
+        "resumedFirst": false,
+        "resumedPassed": false
+      },
+      {
+        "trajectory": "previous-cron-descriptor-1",
+        "cause": "timeout",
+        "priorJobs": 2,
+        "preserved": "aa69773eeb3f2d657b6be2939671b215f4533da6cf4995fbd8bb7d73c054bb23",
+        "before": "24ac3e6b283a05cfb622c911202f79fddf99ac3d4264905796f77b787f2f50ed",
+        "continuation": "ecffe225622289b50591f4739bfcef8f7d29ddc771d75f5a88d5c25b4892e94f",
+        "charged": "3da4912374fb43b69efa6567a84d7609ec50fcf323c8d05b985a71e60f4d2237",
+        "prefix": 4,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 2,
+          "unmetered": 1,
+          "tokens": 2586,
+          "cached": 896
+        },
+        "task": "438",
+        "stage": "repeat",
+        "discardedCalls": 1,
+        "resumedFirst": true,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "previous-pyrsistent-1",
+        "cause": "timeout",
+        "priorJobs": 2,
+        "preserved": "84ea79da6c0c28bad752a43cbe838c3d13cc86a5eb686496afe92039a8131cdd",
+        "before": "1461766d07642a061973734a9a30fbda791c1944dc4dd16d740b13f6dd878db0",
+        "continuation": "b17d0e1bf8dfa908ed381263b596604b287bb866eee5b80e31d88cd74e1c544d",
+        "charged": "868d9b7c286d4a2cc8114614ae4c81423189214b5e420aa2f47c779476fa57ca",
+        "prefix": 4,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 2,
+          "unmetered": 1,
+          "tokens": 2026,
+          "cached": 0
+        },
+        "task": "11909",
+        "stage": "followup",
+        "discardedCalls": 1,
+        "resumedFirst": true,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "previous-pyxlsb-0",
+        "cause": "timeout",
+        "priorJobs": 3,
+        "preserved": "030c500078600bab2977a53d94619d0d4a5d9fbe64826e38bd70ed0554b4eb57",
+        "before": "6fab3024c2bb435ee1158255bce1213423728120e08ca9cf69e67dd099d78c5b",
+        "continuation": "81174e5aa072c8d439da251cb63d93e8b898cd9642fb396af53dd54ad7d12a2e",
+        "charged": "f16ca3cbf5e861fed3a8a876dde2a39b640d6c92a49fa83f250bfc8e89daac6d",
+        "prefix": 6,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 2,
+          "unmetered": 1,
+          "tokens": 2467,
+          "cached": 0
+        },
+        "task": "12046",
+        "stage": "backport",
+        "discardedCalls": 1,
+        "resumedFirst": true,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "previous-rfc3986-2",
+        "cause": "timeout",
+        "priorJobs": 5,
+        "preserved": "55d62d4cf3747fff81d2fc437c94cf0738f23f60058ffd78caa7a6bbd3203dec",
+        "before": "04c150bf401ab87efcf07177f42a46f8c8a7acf094c119fb2dd3001501e32471",
+        "continuation": "ddd1b1a88a46728d1c7a4df72524a606b9513462f082772b7011ce8b782a0ba1",
+        "charged": "92af2073255ef0a30bc488310a3fc33194bb67ff1618132e17c57dadfb4ff3f3",
+        "prefix": 12,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 2,
+          "unmetered": 1,
+          "tokens": 3268,
+          "cached": 0
+        },
+        "task": "3311",
+        "stage": "repeat",
+        "discardedCalls": 1,
+        "resumedFirst": false,
+        "resumedPassed": false
+      }
+    ]
+  },
+  "corrected.json": {
+    "sha256": "580149644ab11f570e6770a74175db2bbf6fb0db9785eea73242238afb4e1520",
+    "total": {
+      "requests": 815,
+      "unmetered": 3,
+      "tokens": 1863171,
+      "cached": 447871
+    },
+    "interruptions": [
+      {
+        "trajectory": "mindmem-attrs-strict-1",
+        "cause": "timeout",
+        "priorJobs": 1,
+        "preserved": "a484ad12e3ad432afde136dc4c5792970f5dc550557371d486d378c69a239ea6",
+        "before": "439df7498798428cfe58a7ddbb7121a9acab90a067b519e50399818a39fd4b99",
+        "continuation": "e3f16083d8c5aa68d014e8de023f6962b72c72899352afacf5dc02ff70b8f278",
+        "charged": "e3f16083d8c5aa68d014e8de023f6962b72c72899352afacf5dc02ff70b8f278",
+        "prefix": 0,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 3,
+          "unmetered": 1,
+          "tokens": 3984,
+          "cached": 896
+        },
+        "task": "10367",
+        "stage": "backport",
+        "discardedCalls": 2,
+        "resumedFirst": true,
+        "resumedPassed": true
+      },
+      {
+        "trajectory": "mindmem-rfc3986-0",
+        "cause": "timeout",
+        "priorJobs": 5,
+        "preserved": "07e7d1f121a0eb2b26377827ad27c412e80f9eaf63ed8a23475818f0ed423eac",
+        "before": "54b07a2c51ce00a3a750aabbc81c7cc3d15c798bebfeb3d1054dfbf4d59407b6",
+        "continuation": "c35a06c73e9973f7bd379326265d305f9523ed9cd1cd84edafefcbdda693b9fc",
+        "charged": "9ea33af9d6a9f5a945f981e7b6ca0b9056aebbb4ad84747c8e348773cce90654",
+        "prefix": 10,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 4,
+          "unmetered": 1,
+          "tokens": 8549,
+          "cached": 1024
+        },
+        "task": "3311",
+        "stage": "repeat",
+        "discardedCalls": 3,
+        "resumedFirst": false,
+        "resumedPassed": false
+      },
+      {
+        "trajectory": "mindmem-toml-1",
+        "cause": "timeout",
+        "priorJobs": 1,
+        "preserved": "ee12787a7a41c7462596b015275670423f758acaf56726063a1a5304124e0ec8",
+        "before": "109b064e9e5d3176fa4eb26df2ca457613f651c8a442c73732138e1fbddf7397",
+        "continuation": "a4a2c986bafdea26093cd7133c2ff17fc797572d2ee67b9f00178be09839bafa",
+        "charged": "a4a2c986bafdea26093cd7133c2ff17fc797572d2ee67b9f00178be09839bafa",
+        "prefix": 0,
+        "restoredExtractions": 0,
+        "overhead": {
+          "requests": 2,
+          "unmetered": 1,
+          "tokens": 2101,
+          "cached": 0
+        },
+        "task": "12355",
+        "stage": "repeat",
+        "discardedCalls": 1,
+        "resumedFirst": false,
+        "resumedPassed": false
+      }
+    ]
+  }
+}

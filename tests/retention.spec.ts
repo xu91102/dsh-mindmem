@@ -98,7 +98,7 @@ it('protects pinned entries from 90-day TTL expiry and 96-entry capacity evictio
   }
 })
 
-it.each([1, 2])('reads version %i and only upgrades its SQLite version when a mutation commits', async oldVersion => {
+it.each([1, 2, 3])('reads version %i and only upgrades its SQLite version when a mutation commits', async oldVersion => {
   const { DatabaseSync } = await import('node:sqlite')
   const dir = mkdtempSync(join(tmpdir(), 'mindmem-upgrade-'))
   const file = join(dir, 'state.sqlite')
@@ -127,7 +127,7 @@ it.each([1, 2])('reads version %i and only upgrades its SQLite version when a mu
       })).toBe(false)
       expect(version()).toBe(oldVersion)
       expect(await store.setPinned('p', 'build', row!, true)).toBe(true)
-      expect(version()).toBe(3)
+      expect(version()).toBe(4)
     } finally { await store.close() }
     await expect(ctx.storageDomain.open({ ...spec, version: oldVersion, compatibleVersions: [] })).rejects.toThrow()
   } finally {
@@ -197,6 +197,40 @@ it('orders delayed reuse reports by event time and ignores replaced or deleted l
       expect(await store.change('project', key, replacement)).toBe(true)
       await store.feedback('project', replacement!, true, 50)
       expect(await store.read('project')).toEqual([])
+    } finally { await store.close() }
+  } finally { await ctx.fiber.dispose() }
+})
+
+it('does not convert legacy unclassified feedback into checked patch outcomes', async () => {
+  const { calibrate } = await import('../src/patch.ts')
+  const { fingerprint } = await import('../src/state.ts')
+  const ctx = new Context()
+  try {
+    await ctx.plugin(Storage)
+    await ctx.plugin(sqlite, { path: ':memory:' })
+    await ctx.plugin(domains, { backend: 'sqlite' })
+    const task = 'Trim parser.py'
+    const key = 'lesson:patch-' + fingerprint(task).slice(0, 24) + '-' + 'a'.repeat(32)
+    const legacy = await ctx.storageDomain.open({ ...spec, version: 3, compatibleVersions: [] })
+    const row: MindMemEntry = {
+      key, kind: 'lesson', cue: 'parser.py', sourceKind: 'execution', start: 0, length: 4,
+      manual: false, session: 's', seq: 4, time: Date.now(),
+      evidence: [{ seq: 3, type: 'tool/result', time: Date.now(), digest: 'a'.repeat(64) }],
+      feedback: { successCount: 1, failureCount: 1, lastAttemptAt: 15, lastVerifiedAt: 15, needsReview: false },
+    }
+    await legacy.table('projects').put('lesson:' + fingerprint('project'), [row])
+    await legacy.close()
+    const store = new Projects(await ctx.storageDomain.open(spec), 96, 86400000, undefined)
+    try {
+      const read = async () => calibrate(task, { ...(await store.read('project'))[0]!, quote: 'Done',
+        historicalPatch: { file: 'parser.py', patch: { first: 2, last: 2, replacement: '    return value.strip()' } } })
+      expect((await read()).patchSupport).toMatchObject({ passes: 1, failures: 0 })
+      expect((await read()).feedback).toBeUndefined()
+      await store.feedback('project', row, true, 20, true)
+      expect((await read()).patchSupport).toMatchObject({ passes: 2, failures: 0 })
+      await store.feedback('project', row, false, 30)
+      await store.feedback('project', row, true, 40, true)
+      expect((await read()).patchSupport).toMatchObject({ passes: 3, failures: 0 })
     } finally { await store.close() }
   } finally { await ctx.fiber.dispose() }
 })

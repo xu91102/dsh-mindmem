@@ -26,7 +26,7 @@ sys.path[:0]=['./src','.']
 print("ready",flush=True)
 """
 cohort = os.environ.get("MINDMEM_REPAIR_COHORT")
-CASES = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery", "context") else ".") / "cases.json").read_text())["cases"]
+CASES = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery", "context", "trust") else ".") / "cases.json").read_text())["cases"]
 
 
 def isolated(src, script):
@@ -39,10 +39,10 @@ def isolated(src, script):
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, timeout=6)
     except subprocess.TimeoutExpired as error:
-        if cohort in ("recovery", "context"):
+        if cohort in ("recovery", "context", "trust"):
             raise RuntimeError("Regression process timed out") from error
         return None
-    if cohort in ("recovery", "context") and proc.returncode not in (0, 1):
+    if cohort in ("recovery", "context", "trust") and proc.returncode not in (0, 1):
         raise RuntimeError(f"Abnormal regression process exit {proc.returncode}")
     if not proc.stdout.startswith(b'ready\n'):
         raise RuntimeError("Sandbox startup failed")
@@ -160,8 +160,8 @@ def verify(root):
         pkg = root / "upstream" / case["project"]
         fixed = pkg / case["fixed"]
         assert run(fixed, case["test"]), case["id"]
-        if cohort == "context":
-            assert observe(fixed, case["test"], case["path"]) is None, case["id"]
+        if cohort in ("context", "trust"):
+            assert observe(fixed, case["test"], case["path"], cohort == "trust") is None, case["id"]
         first, count = case["reference"]
         lines = (fixed / case["path"]).read_text().splitlines()[first-1:first-1+count]
         if "extra" in case:
@@ -170,9 +170,9 @@ def verify(root):
             assert not run(pkg / target["version"], case["test"]), case["id"]
             edit = dict(first=target["line"], last=target["line"]+target["count"]-1, replacement="\n".join(lines))
             assert check(root, case, i, edit) == "passed", case["id"]
-            if cohort == "context":
-                assert observe(pkg / target["version"], case["test"], case["path"]), case["id"]
-                assert check(root, case, i, edit, []) == "passed", case["id"]
+            if cohort in ("context", "trust"):
+                assert observe(pkg / target["version"], case["test"], case["path"], cohort == "trust"), case["id"]
+                assert check(root, case, i, edit, [], cohort == "trust") == "passed", case["id"]
             print(case["project"], case["id"], target["version"])
 
 
@@ -185,15 +185,15 @@ if __name__ == "__main__":
     else:
         item = next(c for c in CASES if c["id"] == sys.argv[1])
         index = int(sys.argv[2])
-        if cohort != "context":
+        if cohort not in ("context", "trust"):
             print(check(root, item, index, json.load(sys.stdin)))
         elif sys.argv[3] == "inspect":
             target = item["targets"][index]
             base = root / "upstream" / item["project"] / target["version"]
-            initial = observe(base, item["test"], item["path"])
+            initial = observe(base, item["test"], item["path"], cohort == "trust")
             assert initial
             print(json.dumps(dict(initial=initial, excerpts=snippets(base, item["path"], target["line"]))))
         else:
             faults = []
-            verdict = check(root, item, index, json.load(sys.stdin), faults, sys.argv[3] == "detail")
+            verdict = check(root, item, index, json.load(sys.stdin), faults, cohort == "trust" or sys.argv[3] == "detail")
             print(json.dumps(dict(verdict=verdict, **({"fault": faults[0]} if faults else {}))))

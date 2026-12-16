@@ -11,13 +11,14 @@ import { z } from 'zod'
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 export const arms = ['mindmem', 'previous', 'default', 'coding'] as const
 const cohort = process.env.MINDMEM_REPAIR_COHORT
-export const contextStudy = cohort === 'context'
+export const trustStudy = cohort === 'trust'
+export const contextStudy = cohort === 'context' || trustStudy
 export const recovery = cohort === 'recovery' || contextStudy
 export const patches = cohort === 'patches' || recovery
 assert(!process.env.MINDMEM_REPAIR_COHORT || patches)
 /** The context control drops only the review. Older cohorts keep their own treatment. */
 export function retainFailures(arm: string, study: string | undefined) {
-  return (study === 'context' && (arm === 'mindmem' || arm === 'previous'))
+  return ((study === 'context' || study === 'trust') && (arm === 'mindmem' || arm === 'previous'))
     || (study === 'recovery' && arm === 'mindmem')
 }
 
@@ -29,7 +30,7 @@ export function withObservation<T extends { verdict: string; review?: { basis: {
   return history.map((attempt, i) => i === 0 ? { ...attempt, initial } : attempt)
 }
 
-export const manifest = contextStudy ? 'context/cases.json' : recovery ? 'recovery/cases.json' : patches ? 'patches/cases.json' : 'cases.json'
+export const manifest = trustStudy ? 'trust/cases.json' : contextStudy ? 'context/cases.json' : recovery ? 'recovery/cases.json' : patches ? 'patches/cases.json' : 'cases.json'
 const cases = z.object({ cases: z.array(z.object({
   id: z.string().regex(/^\d+$/u), path: z.string().regex(/^[\w/]+\.py$/u),
   title: z.string(), project: z.string().regex(/^[a-z0-9-]+$/u),
@@ -57,7 +58,8 @@ export function coldInput(text: string) {
 export function schedule(project: string, trial: number) {
   assert(projects.includes(project) && Number.isInteger(trial) && trial >= 0 && trial < 3)
   const items = cases.filter(c => c.project === project)
-  return (['initial', 'backport', 'repeat'] as const).flatMap(phase =>
+  const phases = trustStudy ? ['initial', 'backport', 'repeat', 'followup'] as const : ['initial', 'backport', 'repeat'] as const
+  return phases.flatMap(phase =>
     items.slice().sort((a, b) => digest(trial + phase + a.id).localeCompare(digest(trial + phase + b.id))).flatMap(c => {
       const index = Number(phase === 'backport')
       const target = c.targets[index]

@@ -1762,7 +1762,7 @@ it('tolerates benign extra fields, kind aliases, and invalid slots under autoExt
   expect((await globalCheck.send('gl', 'memory list')).join('')).toContain('No verified')
 })
 
-it('reads historical v1 and v2 stored entries seamlessly under the v3 schema', async () => {
+it('reads historical v1 and v2 stored entries seamlessly under the v4 schema', async () => {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
@@ -1791,7 +1791,7 @@ it('reads historical v1 and v2 stored entries seamlessly under the v3 schema', a
 
   await ctx.plugin(memory, config)
   const viewer = await ctx.agents.create({
-    sessionId: SessionId('view-v3'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd },
+    sessionId: SessionId('view-v4'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd },
   })
   viewer.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'memory list' }], source: { kind: 'user' } }))
   await viewer.agent.whenIdle()

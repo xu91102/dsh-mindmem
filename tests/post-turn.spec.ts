@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, mkdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it, onTestFinished, vi } from 'vitest'
@@ -1571,4 +1571,197 @@ it('adds a missing diagnosis once when the same patch passes again, retaining re
   expect(read).toContain('Missing keys are allowed.')
   expect(read).not.toContain('New guess.')
   expect(read).toContain('"successCount":2')
+})
+
+it('keeps replay feedback bound to the file fingerprint that passed, including changes during a call', async () => {
+  const { state, dir, submit } = await patchEnv({ learnPatchFailures: true })
+  const task = 'Repair parser.py'
+  await submit('first', task)
+  const path = join(dir, state.file)
+  const original = readFileSync(path, 'utf8')
+  state.receipt = memory.patchRejection('regression')
+  writeFileSync(path, original + '\n# different input')
+  await submit('other', task)
+  writeFileSync(path, original)
+  state.onTest = async () => { writeFileSync(path, 'during check') }
+  await submit('during', task)
+  writeFileSync(path, original)
+  state.execute = false
+  const read = await submit('again', task)
+  expect(read).toContain('historicalPatch')
+  expect(read).not.toContain('failureCount')
+})
+
+it('shows current patch support separately from a tentative explanation and updates it after replays', async () => {
+  const { state, dir, submit } = await patchEnv({ learnPatchFailures: true, calibratePatches: true })
+  const task = 'Trim parser.py'
+  const review = memory.patchReview({ stage: 'original', exception: 'AssertionError' },
+    { wrongAssumption: 'All values are clean.', appliesWhen: 'Input is text.' })
+  state.receipt = memory.patchVerified(review)
+  await submit('initial', task)
+  const recalled = await submit('verify', task)
+  expect(recalled).toContain('"sameRequest":true')
+  expect(recalled).toContain('"passes":1')
+  expect(recalled).toContain('Input is text.')
+  expect(recalled).not.toContain('All values are clean.')
+  state.execute = false
+  expect(await submit('verified', task)).toContain('"passes":2')
+  const other = await submit('reference', 'Split parser.py')
+  expect(other).toContain('"sameRequest":false')
+  expect(other).not.toContain('Input is text.')
+  expect(await submit('list', 'memory list')).toContain('All values are clean.')
+  writeFileSync(join(dir, state.file), 'new version')
+  expect(await submit('stale', task)).toContain('"sameVersion":false')
+})
+
+it('presents a counterexample without the failed explanation and withholds disputed conditions after recovery', async () => {
+  const { state, submit } = await patchEnv({ learnPatchFailures: true, calibratePatches: true })
+  const task = 'Clean parser.py'
+  const review = memory.patchReview({ stage: 'original', exception: 'TypeError' },
+    { wrongAssumption: 'Ignore null.', appliesWhen: 'Always safe.' })
+  state.receipt = memory.patchVerified(review)
+  await submit('first', task)
+  state.receipt = memory.patchRejection('regression', review)
+  await submit('reject', task)
+  state.execute = false
+  const rejected = await submit('negative', task)
+  expect(rejected).toContain('rejectedEdits')
+  expect(rejected).toContain('"passes":0')
+  expect(rejected).toContain('TypeError')
+  expect(rejected).not.toContain('Always safe.')
+  state.execute = true
+  state.receipt = memory.patchVerified(review)
+  await submit('retry', task)
+  state.execute = false
+  const read = await submit('after', task)
+  expect(read).toContain('historicalPatch')
+  expect(read).toContain('"failures":1')
+  expect(read).not.toContain('Always safe.')
+})
+
+it('requires a designated checker for patch calibration', async () => {
+  await expect(createEnv([], { calibratePatches: true })).rejects.toThrow('verifiedPatchTools')
+})
+
+it('separates a checker outage from a measured failure even without retaining failed drafts', async () => {
+  const { state, submit } = await patchEnv({ calibratePatches: true })
+  const task = 'Clean parser.py'
+  await submit('first', task)
+  state.receipt = '[timed out after 5s]'
+  await submit('outage', task)
+  state.receipt = memory.patchRejection('regression')
+  expect(await submit('failure', task)).toContain('historicalPatch')
+  state.execute = false
+  expect(await submit('later', task)).toBe('')
+})
+
+it('prefers reliable exact edits over untried alternatives from a more recent successful repair', async () => {
+  const { state, submit } = await patchEnv({ calibratePatches: true })
+  const task = 'Clean parser.py'
+  const first = state.replacement
+  await submit('one', task)
+  await submit('two', task)
+  state.replacement = '    return value.lower()'
+  await submit('three', task)
+  state.execute = false
+  const result = await submit('read', task)
+  expect(result).toContain(first)
+  expect(result).not.toContain(state.replacement)
+})
+
+it('lets another task read the edit without changing the original checks, even on the same file', async () => {
+  const { state, submit } = await patchEnv({ calibratePatches: true, directLessonLimit: 4 })
+  const original = 'Trim parser.py'
+  const another = 'Validate parser.py'
+  await submit('original', original)
+  state.receipt = memory.patchRejection('regression')
+  expect(await submit('other-rejection', another)).toContain('"sameRequest":false')
+  state.execute = false
+  expect(await submit('still-valid', original)).toContain('"passes":1,"failures":0')
+  state.execute = true
+  state.receipt = memory.patchVerified()
+  await submit('other-success', another)
+  const before = await submit('exact-replay', original)
+  expect(before).toContain('"sameRequest":true,"sameVersion":true,"passes":1')
+  state.execute = false
+  const after = await submit('after', original)
+  expect(after).toContain('"sameRequest":true,"sameVersion":true,"passes":2')
+  expect(after).toContain('"sameRequest":false,"sameVersion":true,"passes":1')
+})
+
+it('remembers a verified rejection predating the first pass of the very same edit', async () => {
+  const { state, submit } = await patchEnv({ learnPatchFailures: true, calibratePatches: true })
+  const task = 'Clean parser.py'
+  state.receipt = memory.patchRejection('regression')
+  await submit('fail', task)
+  state.receipt = memory.patchVerified(memory.patchReview({ stage: 'original', exception: 'TypeError' },
+    { wrongAssumption: 'Ignore null.', appliesWhen: 'Always safe.' }))
+  await submit('pass', task)
+  state.execute = false
+  const read = await submit('inspect', task)
+  expect(read).toContain('"passes":1,"failures":1')
+  expect(read).not.toContain('Always safe.')
+  expect(read).not.toContain('rejectedEdits')
+})
+
+it('removes the effect of a forgotten rejection before returning the pending calibration', async () => {
+  const { ctx, state, submit } = await patchEnv({ calibratePatches: true, learnPatchFailures: true })
+  const task = 'Trim parser.py'
+  state.receipt = memory.patchRejection('regression')
+  await submit('negative', task)
+  const key = JSON.parse((await submit('list', 'memory list')).split('\n')[1]!).key
+  state.receipt = memory.patchVerified()
+  await submit('positive', task)
+  state.execute = false
+  const read = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  let revoked = false
+  vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementation(async (req, signal) => {
+    const result = await read(req, signal)
+    if (req.sessionId === SessionId('negative') && result.target.type === 'tool/result' && !revoked) {
+      revoked = true
+      await submit('delete', 'memory forget ' + key)
+    }
+    return result
+  })
+  const text = await submit('pending', task)
+  expect(revoked).toBe(true)
+  expect(text).toContain('"passes":1,"failures":0')
+})
+
+it('stops patch feedback and capture when a later message changes the request in one turn', async () => {
+  const { ctx, dir, adapter, state, submit } = await patchEnv({ calibratePatches: true, learnPatchFailures: true })
+  const task = 'Trim parser.py'
+  await submit('original', task)
+  const entered = Promise.withResolvers<void>()
+  const proceed = Promise.withResolvers<void>()
+  registerShellTool(ctx, async () => {
+    entered.resolve()
+    await proceed.promise
+    return 'ready'
+  })
+  state.receipt = memory.patchRejection('regression')
+  let stage = 0
+  vi.spyOn(adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') return yield* textResponse('{"decision":"skip"}')
+    if (stage++ === 0) return yield* toolCallResponse('wait', 'run_shell', { cmd: 'prepare' })
+    if (stage === 2) return yield* toolCallResponse('edit', 'test_edit', {
+      file: state.file, patch: { first: 2, last: 2, replacement: state.replacement },
+    })
+    yield* textResponse('Done.')
+  })
+  const { agent } = await ctx.agents.create({
+    sessionId: SessionId('changing'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd: dir },
+  })
+  const user = (text: string) => createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
+  agent.followup(user(task))
+  await entered.promise
+  agent.steer(user('Change parser.py to validate the input instead.'))
+  proceed.resolve()
+  await agent.whenIdle()
+  await memory.whenPublished(agent.session)
+  expect(stage).toBe(3)
+  const records = await submit('list', 'memory list')
+  expect(records).toContain('historicalPatch')
+  expect(records).not.toContain('rejectedEdits')
+  expect(records).not.toContain('failureCount')
 })

@@ -1,6 +1,7 @@
 /** Local edit evidence from host-designated regression tools. No patch text in the index. */
 import { z } from 'zod'
 import { privateInput } from './intake.ts'
+import type { Evidence } from './reasoner.ts'
 import type { PatchProblem } from './repair.ts'
 import type { PostTurnCandidate, TurnTrace } from './post-turn.ts'
 import { fingerprint, sensitive, type MindMemEntry } from './state.ts'
@@ -38,9 +39,54 @@ function namesPath(task: string, path: string) {
   return false
 }
 
+/** A checker may run different regressions for two requests with identical arguments. */
+export function matchesRequest(task: string, key: string) {
+  return key.startsWith(prefix(task))
+}
+
+export function positiveKey(key: string) {
+  return key.replace('lesson:rejected-', 'lesson:patch-')
+}
+
+/** Match a reverified negative record for the identical request, tool, edit and input digest. */
+export function counterexamples(rows: Evidence[]) {
+  return new Set(rows.filter(row => row.rejectedEdits).map(row => positiveKey(row.key)))
+}
+
+/** The same rejection can appear as both a failed replay and a retained counterexample. */
+function knownFailures(row: MindMemEntry, disputed?: Set<string>) {
+  return Math.max(row.verifiedReplays?.failed ?? 0, Number(!!disputed?.has(row.key)))
+}
+
+/**
+ * Report only what the checker measured. The actor decides relevance from current source.
+ * A successful replay supports the edit, never the model's theory about the failure.
+ */
+export function calibrate(task: string, row: Evidence, disputed?: Set<string>): Evidence {
+  if (!row.historicalPatch && !row.rejectedEdits) return row
+  const { patchReview, ...entry } = row
+  const sameVersion = !row.staleFiles?.length
+  const sameRequest = row.key.startsWith(prefix(task, !!row.rejectedEdits))
+  const failures = row.rejectedEdits ? 1 : knownFailures(row, disputed)
+  const passed = row.verifiedReplays?.passed ?? 0
+  const passes = row.historicalPatch ? 1 + passed : 0
+  if (entry.feedback && (entry.feedback.successCount !== passed || entry.feedback.failureCount !== failures)) {
+    delete entry.feedback
+  }
+  const review = sameRequest && sameVersion ? patchReview : undefined
+  return {
+    ...entry,
+    patchSupport: {
+      sameRequest, sameVersion, passes, failures,
+      observation: review?.basis,
+      tentativeCondition: failures === 0 ? review?.hypothesis.appliesWhen : undefined,
+    },
+  }
+}
+
 /** Rank exact requests and explicitly named files first. Only the actor decides applicability. */
 export function shortlist<T extends MindMemEntry & { historicalPatch?: HistoricalPatch; rejectedEdits?: RejectedEdit[]; staleFiles?: string[] }>(
-  task: string, rows: T[], limit: number,
+  task: string, rows: T[], limit: number, disputed?: Set<string>,
 ) {
   const exact = prefix(task)
   const rank = (row: T) => row.rejectedEdits ? 4 : Number(row.key.startsWith(exact)) * 5
@@ -49,8 +95,10 @@ export function shortlist<T extends MindMemEntry & { historicalPatch?: Historica
   const rejected = rows.filter(row => row.rejectedEdits && !row.staleFiles?.length && row.key.startsWith(prefix(task, true))
     && !verified.some(pass => pass.key.startsWith(exact) && !pass.staleFiles?.length
       && pass.historicalPatch?.file === row.rejectedEdits![0]!.file))
+  const replays = (row: T) => disputed && !row.staleFiles?.length
+    ? (row.verifiedReplays?.passed ?? 0) - knownFailures(row, disputed) : 0
   return verified.concat(rejected)
-    .sort((a, b) => rank(b) - rank(a) || b.time - a.time).slice(0, limit)
+    .sort((a, b) => rank(b) - rank(a) || replays(b) - replays(a) || b.time - a.time).slice(0, limit)
 }
 
 /** Bind the final success or first eligible rejected draft to the original input and assistant source. */

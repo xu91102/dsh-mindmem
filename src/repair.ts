@@ -40,7 +40,7 @@ export function readPatchReceipt(output: string, allowReview = false) {
   try { value = JSON.parse(rejected ? output.slice(0, -failedExit.length) : output) } catch { return }
   const parsed = receipt.safeParse(value).data
   if (!parsed || parsed.verified === rejected) return
-  if (parsed.review && !allowReview) return parsed.verified ? { verified: true as const, review: undefined } : undefined
+  if (parsed.review && !allowReview) return { ...parsed, review: undefined }
   return parsed
 }
 

@@ -123,3 +123,27 @@ it('isolates review retention and preserves the measured failure even for an inv
   expect(withObservation([valid], initial)).toEqual([valid])
   expect(withObservation([invalid], undefined)).toEqual([invalid])
 })
+
+it('isolates the trust study from earlier packages and enables the same failure capture in both controls', async () => {
+  const { retainFailures } = await import('../research/fidelity/repair/jobs.ts')
+  const load = (path: string) => JSON.parse(readFileSync(new URL('../research/fidelity/repair/' + path + 'cases.json', import.meta.url), 'utf8')).cases as
+    { id: string; project: string; targets: unknown[] }[]
+  const cases = load('trust/')
+  const names = new Set(cases.map(c => c.project))
+  const previous = JSON.parse(readFileSync(new URL('../research/fidelity/oss/sources.json', import.meta.url), 'utf8')) as { repo: string }[]
+  expect(names.size).toBe(18)
+  expect([...['', 'patches/', 'recovery/', 'context/'].flatMap(load).map(c => c.project),
+    ...previous.map(p => p.repo.split('/').at(-1)!)].filter(p => names.has(p))).toEqual([])
+  expect(new Set(cases.map(c => c.id)).size).toBe(21)
+  expect(cases.flatMap(c => c.targets)).toHaveLength(35)
+  for (const arm of ['mindmem', 'previous']) expect(retainFailures(arm, 'trust')).toBe(true)
+})
+
+it('preserves the lost first failure when a timeout occurs during the second draft', async () => {
+  const { observedAttempts } = await import('../research/fidelity/repair/attempts.ts')
+  expect(observedAttempts('p', 1)).toBe('p')
+  expect(observedAttempts('p', 2)).toBe('fp')
+  expect(observedAttempts('fp', 3)).toBe('ff')
+  expect(observedAttempts('ff', 3)).toBe('ff')
+  expect(() => observedAttempts('p', 4)).toThrow()
+})

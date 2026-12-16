@@ -11,7 +11,7 @@ root = Path(sys.argv[1]).resolve()
 if root.is_relative_to(Path(__file__).resolve().parents[3]):
     raise ValueError("Use a fresh directory outside the repository")
 cohort = os.environ.get("MINDMEM_REPAIR_COHORT")
-data = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery", "context") else ".") / "cases.json").read_text())
+data = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery", "context", "trust") else ".") / "cases.json").read_text())
 for name, package in data["archives"].items():
     project, version = name.split("@")
     dest = root / "upstream" / project / version

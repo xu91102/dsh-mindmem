@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { model } from '../../v38/live-gateway.ts'
-import { diagnostic, reviewSchema } from '../../../src/investigation.ts'
-import { arms, manifest, patches, recovery, contextStudy, digest, edit, inspect, evaluate, projects, schedule, source } from './jobs.ts'
+import { assessmentSchema, diagnostic, reviewSchema } from '../../../src/investigation.ts'
+import { arms, manifest, patches, recovery, contextStudy, trustStudy, digest, edit, inspect, evaluate, projects, schedule, source } from './jobs.ts'
 import { compare, containsReplacement, grade, checkInterruptedActor, recoveryStats, contextStats } from './stats.ts'
 
 const root = process.argv[2]
@@ -18,10 +18,10 @@ const hash = z.string().regex(/^[0-9a-f]{64}$/u)
 const row = z.strictObject({
   investigation: z.strictObject({
     initial: diagnostic,
-    expansions: z.array(z.strictObject({ ids: z.array(z.int().positive()).max(2), digest: hash })).min(1).max(2),
+    expansions: z.array(z.strictObject({ ids: z.array(z.int().positive()).max(2), digest: hash, assessment: assessmentSchema.optional() })).min(1).max(2),
   }).optional(),
   probe: z.strictObject({ memory: z.string().max(8000), stored: z.string() }).optional(),
-  id: z.string(), phase: z.enum(['initial', 'backport', 'repeat']), input: hash, chars: number.max(8000),
+  id: z.string(), phase: z.enum(['initial', 'backport', 'repeat', 'followup']), input: hash, chars: number.max(8000),
   checked: z.boolean(), adapt: z.boolean(), recall: hash,
   attempts: z.array(z.strictObject({ patch: edit.nullable(), verdict: z.string(), fault: diagnostic.optional(), review: reviewSchema.optional() })).min(1).max(2),
 })
@@ -39,6 +39,7 @@ const detail = z.strictObject({
     id: row.shape.id, phase: row.shape.phase, input: hash, chars: row.shape.chars, checked: z.boolean(), adapt: z.boolean(),
     attempts: z.array(z.strictObject({ edit: hash.nullable(),
       context: z.strictObject({
+        decision: assessmentSchema.shape.decision.optional(),
         reads: number.max(2), review: z.boolean(), observed: z.boolean(), evidence: hash, selection: hash,
       }).optional(), verdict: z.enum([
       'passed', 'invalid edit', 'regression failed', 'syntax error', 'unsupported import', 'unsupported call',
@@ -137,16 +138,21 @@ function audit(arm: Arm, trial: number, project: string) {
       if (!verified.has(key)) verified.set(key, evaluate(dirname(root!), job, patch))
       assert.deepEqual(verified.get(key), { verdict, ...(fault ? { fault } : {}) })
       if (!investigation) return { edit, verdict }
-      const { ids, digest: selection } = investigation.expansions[n]!
+      const { ids, digest: selection, assessment } = investigation.expansions[n]!
       const excerpts = sources.get(version)!.inquiry.expand({ read: ids })
       assert.equal(ids.length, excerpts.length)
       assert.equal(digest(JSON.stringify(excerpts)), selection)
+      if (assessment) {
+        assert(trustStudy && probe)
+        assert.deepEqual(sources.get(version)!.inquiry.assess({ read: ids, assessment }, probe.memory, context), assessment)
+      }
       const prior = attempts[n - 1]?.fault
       const basis = prior ? { stage: 'rejected', ...prior } : { stage: 'original', ...investigation.initial }
       if (review) assert.deepEqual(review.basis, basis)
       return { edit, verdict, context: {
+        ...(assessment ? { decision: assessment.decision } : {}),
         reads: ids.length, review: !!review, observed: !!fault, selection,
-        evidence: digest(JSON.stringify({ basis, fault, review })),
+        evidence: digest(JSON.stringify({ basis, fault, review, assessment })),
       } }
     }) }
   })
@@ -170,13 +176,14 @@ function validate(d: Detail, arm: Arm, trial: number, project: string) {
       const passed = code(initial).endsWith('p')
       assert.equal(item.saved !== undefined, job.phase === 'initial' && passed)
       assert.equal(item.visible !== undefined, job.phase !== 'initial' && passed)
-      assert.equal(item.failedText !== undefined, recovery && job.phase !== 'backport' && !passed && !!initial.attempts[0]!.edit)
+      assert.equal(item.failedText !== undefined, recovery && (job.phase === 'initial' || job.phase === 'repeat') && !passed && !!initial.attempts[0]!.edit)
       if (item.visible || (job.phase === 'repeat' && item.failedText)) assert(item.chars > 0)
     }
     if (item.checked) assert((arm === 'mindmem' || (patches && arm === 'previous')) && item.chars > 0)
     if (item.adapt) assert(item.checked)
     for (const a of item.attempts) {
       assert.equal(!!a.context, contextStudy)
+      if (a.context?.decision) assert(trustStudy && item.chars > 0)
       if (!a.edit) assert.equal(a.verdict, 'invalid edit')
     }
     const initial = d.rows.find(r => r.id === job.id && r.phase === 'initial')!
@@ -195,7 +202,9 @@ function validate(d: Detail, arm: Arm, trial: number, project: string) {
 }
 
 function summarize(group: Detail[]) {
-  const jobs = group.flatMap(d => d.rows)
+  const main = (r: Detail['rows'][number]) => r.phase !== 'followup'
+  const all = group.flatMap(d => d.rows)
+  const jobs = all.filter(main)
   const phase = (name: string) => grade(jobs.filter(x => x.phase === name).map(code))
   const repeats = jobs.filter(x => x.phase === 'repeat')
   const eligible = repeats.filter(x => jobs.some(y => y.id === x.id && y.phase === 'initial' && code(y).endsWith('p')))
@@ -203,8 +212,13 @@ function summarize(group: Detail[]) {
     y.id === x.id && y.phase === 'initial' && y.attempts.at(-1)!.edit === x.attempts[0]!.edit))
   const sum = (f: (d: Detail) => number) => group.reduce((a, b) => a + f(b), 0)
   return { ...grade(jobs.map(code)), initial: phase('initial'), backport: phase('backport'), repeat: phase('repeat').first,
-    repeated: phase('repeat'), projects: group.map(d => grade(d.rows.map(code)).first),
-    cold: grade(group.map(d => code(d.rows[0]!))), warm: grade(group.flatMap(d => d.rows.slice(1).map(code))),
+    repeated: phase('repeat'), projects: group.map(d => grade(d.rows.filter(main).map(code)).first),
+    cold: grade(group.map(d => code(d.rows[0]!))), warm: grade(group.flatMap(d => d.rows.slice(1).filter(main).map(code))),
+    ...(trustStudy ? {
+      followup: grade(all.filter(r => !main(r)).map(code)),
+      decisions: Object.fromEntries(assessmentSchema.shape.decision.options.map(decision =>
+        [decision, all.filter(r => r.attempts[0]!.context?.decision === decision).length])),
+    } : {}),
     ...(contextStudy ? {
       ...contextStats(jobs.map(r => r.attempts.map(a => a.context!))),
       conditions: repeats.filter(r => r.hypothesisVisible !== undefined).length,
@@ -245,21 +259,24 @@ if (reference !== undefined) {
 const records: Detail[] = []
 function collect(arm: Arm) {
   return [0, 1, 2].map(trial => summarize(projects.map(project => {
-    const d = prior ? detail.parse(prior.records[records.length]) : audit(arm, trial, project)
+    const frozen = trustStudy && original && (arm === 'default' || arm === 'coding')
+    const d = frozen ? detail.parse(original.records.find((r: Detail) =>
+      r.arm === arm && r.trial === trial && r.project === project))
+      : prior ? detail.parse(prior.records[records.length]) : audit(arm, trial, project)
     validate(d, arm, trial, project)
     if (original) {
       const paired = detail.parse(original.records.find((r: Detail) =>
         r.arm === 'mindmem' && r.trial === trial && r.project === project))
       assert.equal(d.rows[0]!.input, paired.rows[0]!.input)
       assert.deepEqual(d.rows[0]!.attempts, paired.rows[0]!.attempts)
-      assert.equal(d.shared, d.rows[0]!.attempts.length * 2)
+      if (!frozen) assert.equal(d.shared, d.rows[0]!.attempts.length * 2)
     }
-    records.push(d)
+    if (!frozen) records.push(d)
     return d
   })))
 }
 
-const results = Object.fromEntries((original ? ['previous'] as const : arms).map(arm => [arm, collect(arm)])) as Record<Arm, ReturnType<typeof summarize>[]>
+const results = Object.fromEntries((original && !trustStudy ? ['previous'] as const : arms).map(arm => [arm, collect(arm)])) as Record<Arm, ReturnType<typeof summarize>[]>
 if (patches && !original) {
   for (const project of projects) for (const trial of [0, 1, 2]) {
     const group = records.filter(d => d.project === project && d.trial === trial)
@@ -272,9 +289,13 @@ if (patches && !original) {
   }
 }
 function comparison() {
-  if (reference !== undefined) return { controlFor: digest(reference) }
+  if (reference !== undefined && !trustStudy) return { controlFor: digest(reference) }
   const contrasts = Object.fromEntries(arms.slice(1).map(arm => [arm, compare(results.mindmem, results[arm], projects.length)]))
-  return { contrasts, stable: contrasts.default!.stable && contrasts.coding!.stable }
+  if (original) {
+    assert.deepEqual(results.default, original.results.default)
+    assert.deepEqual(results.coding, original.results.coding)
+  }
+  return { ...(reference === undefined ? {} : { pairedWith: digest(reference) }), contrasts, stable: contrasts.default!.stable && contrasts.coding!.stable }
 }
 const summary = { model, versions, projects, results, ...comparison() }
 const report = { ...summary, records }

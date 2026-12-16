@@ -61,6 +61,8 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
 
+[18 个新开源项目的补丁复查评测](research/fidelity/repair/trust/README.md)中，开启[历史补丁校准](docs/dsh.zh-CN.md#让模型核实历史补丁)的 MindMem 首试通过 140/168，两次内通过 149/168。首试计入了一份在重试中断时丢失的失败草稿。Mem0 默认组分别为 144、152，编程组为 138、149。MindMem 的 54 次成功任务重做都能看到旧替换文本。**未稳定领先。** 校准默认关闭。
+
 [16 个新开源项目的按需读码和失败诊断评测](research/fidelity/repair/context/README.md)中，保留诊断的 MindMem 首试通过 126/171，两次内通过 147/171。Mem0 编程组分别为 124、142，默认组为 122、141。修正后的 MindMem 对照组保留失败补丁但不保留诊断，分别为 132、145。**未稳定领先。** [允许模型选读的代码由宿主指定](docs/dsh.zh-CN.md#模型选读源码和分析失败)。
 
 [16 个新开源项目的失败学习实测](research/fidelity/repair/recovery/README.md)中，MindMem 首试通过 149/180，与 Mem0 编程组持平，比默认组多 2 次。两次内分别为 159、158、154 次。初次未解决的 9 条失败记录在重做时全部可见，仅 2 次首试通过。没有稳定领先。[失败学习与纠错](docs/dsh.zh-CN.md#生成前检查与失败纠错)需宿主接入。

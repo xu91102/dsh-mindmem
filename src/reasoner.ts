@@ -160,7 +160,16 @@ const selection = z.strictObject({
 })
 
 /** Verified historical episode from the user-visible session log or execution trace. */
-export type Evidence = MindMemEntry & { patchReview?: PatchReview; historicalPatch?: HistoricalPatch; rejectedEdits?: RejectedEdit[]; applicability?: Applicability; quote: string; relatedProject?: true; staleFiles?: string[]; reuseDigest?: string; failedCommand?: string; verifiedCommand?: string }
+export type Evidence = MindMemEntry & {
+  patchSupport?: {
+    sameRequest: boolean
+    sameVersion: boolean
+    passes: number
+    failures: number
+    observation?: PatchReview['basis']
+    tentativeCondition?: string
+  }
+  patchReview?: PatchReview; historicalPatch?: HistoricalPatch; rejectedEdits?: RejectedEdit[]; applicability?: Applicability; quote: string; relatedProject?: true; staleFiles?: string[]; reuseDigest?: string; failedCommand?: string; verifiedCommand?: string }
 
 /** Validated selection and its verified, scoped references. */
 export interface Choice {

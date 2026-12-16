@@ -56,7 +56,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 参见[示例补丁](../src/mindmem.patch.yml)。将 `mindmem: sqlite` 加入现有 `storage-domain.config.routes`，保留原有后端和其他路由。若已配置 SQLite 提供方，只添加 `mindmem` 插件，复用现有提供方。
 
-**升级与回退**　先停止写入并用 SQLite 备份实际存储文件。示例路径为 `$DSH_HOME/storages/mindmem.sqlite`。插件可读取 v1 和 v2。首次成功写入即升级到 v3，即使关闭轮后学习也是如此。旧插件无法打开 v3。回退需停机恢复升级前的备份，备份后的修改不会出现在恢复的库中。
+**升级与回退**　先停止写入并用 SQLite 备份实际存储文件。示例路径为 `$DSH_HOME/storages/mindmem.sqlite`。插件可读取 v1、v2 和 v3。首次成功写入即升级到 v4，即使关闭轮后学习也是如此。旧插件无法打开 v4。回退需停机恢复升级前的备份，备份后的修改不会出现在恢复的库中。
 
 | 配置项 | 作用 |
 |---|---|
@@ -70,6 +70,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | `lessonLinks` | 默认空。启用轮后学习后，最多配置 32 条单向链接。每条链接包含来源目录 `from` 和目标目录 `to`。 |
 | `verifiedPatchTools` | 默认空。仅限可信的单补丁回归工具名，须同时配置 `postTurnLessons` 和 `directLessonLimit`。 |
 | `learnPatchFailures` | 默认关闭。依赖 `verifiedPatchTools`。可信工具明确拒绝补丁后，才允许记录本地反例。 |
+| `calibratePatches` | 默认关闭。依赖 `verifiedPatchTools`。向主模型区分已经检验的结果和推测的适用条件。 |
 | `preflightLessons` | 默认关闭。开启 `postTurnLessons` 后，可让当前模型在注入执行经验前核对适用条件。 |
 | `directLessonLimit` | 可选的正整数，不超过 `maxEvidence`，要求开启轮后学习。可用执行经验总数不超出该值时，由主模型直接判断适用性。 |
 | `autoExtract` | 默认关闭。开启后把普通陈述和时间限制一起交给模型判断。插件仍在本地过滤常见凭据、明确拒存、简单问句和寒暄。 |
@@ -163,6 +164,20 @@ return result.passed ? patchVerified(review) : patchRejection(result.reason, rev
 `basis` 由可信宿主提供，例如 `{"stage":"rejected","exception":"AttributeError","line":30,"member":"loose"}`。原版失败用 `original`，本次重试前实测的失败用 `rejected`。没有新观测时沿用原版证据和原标记。相等断言可给出类型、长度及少量布尔值或小整数，勿传原始异常文本、日志、测试源码或隐私值。字符串相等断言还可在 `comparison` 下附加 `firstDifference`，例如 `{"offset":0,"actual":"whitespace","expected":"text"}`。只允许前 256 个 Unicode 码点中的首个差异，位置从 0 开始，两侧类别为 `text`、`newline`、`whitespace`、`end`。两侧都要提供按码点计算的字符串长度，禁止附带原始字符。模型给出 `wrongAssumption` 和 `appliesWhen`，每项最多 200 个 UTF-16 码元。无法校验时 `patchReview` 返回 `undefined`，补丁仍可单独验收。通过回归只说明此次检查通过，模型解释仍需核实。
 
 只在允许模型和会话日志接触这些数据时提供诊断。过滤可能漏检。开启 `learnPatchFailures` 后，召回时从检查器原始回执复核 `patchReview`。连续两次失败时，紧接首个有效反例、文件和版本相同的重试可附加对上次失败的诊断，两次调用及结果都须可回读。相同任务、文件版本和编辑已有有效记录时，只补充缺失的诊断，保留复用计数。目标文件变化会隐藏诊断，调用方和依赖仍须重新检查。关闭后隐藏解释和失败记录，已验证的成功补丁仍可用。
+
+### 让模型核实历史补丁
+
+配置 `calibratePatches: true` 后，自动召回的 `patchSupport` 会标明请求文本指纹是否相同（`sameRequest`）、目标文件摘要是否相同（`sameVersion`）。即使二者都相同，依赖、配置和测试也可能变化。相同优先级的当前补丁按可核实的复用成功次数减失败次数排序，再比较时间。不同请求仍可参考原编辑，只有同项目、同请求、相同工具调用和输入文件的可归属复查才能给原编辑反馈。检查期间文件变化或无法确认时跳过。
+
+`passes` 包括原始验收及记录的可信复查。`failures` 是已知失败的下限，同一编辑同时有反例和失败反馈时取较大值。旧库未区分来源的统计不计入这两项。旧记录处于待复核状态时仍需重新验收。启用校准后，超时和没有明确拒绝回执的错误不计为失败。关闭校准时沿用普通工具报错会暂停推荐的行为。是否保存失败草稿仍由 `learnPatchFailures` 控制。
+
+启用诊断时，只有请求和目标文件都相同才附带检查器的 `observation`，有失败证据时省略 `tentativeCondition`。通过检查不证明模型对原因的解释。错误假设可用于当轮重试，并在启用诊断时用 `memory list` 复查。校准模式的自动召回不再直接注入 `wrongAssumption` 字段。
+
+有历史记忆时，宿主可在选读步骤使用 `inquiry.assessmentInstruction`，把记忆原文、当前带行号源码和可读菜单同时交给模型。用 `inquiry.assess(selection, memory, numberedLines)` 检查可选建议。模型给出 `reuse`、`adapt` 或 `discard`，并引用记忆原文和当前指定行各 3–160 个 UTF-16 码元。缺失或错误引用会丢弃建议，合法的选读仍能使用。引用匹配只说明文字存在。让起草模型结合选读结果和实测失败再做判断，任何建议都不能触发执行或代替回归检查。
+
+如果模型容易改写引文，可以调用 `const refs = inquiry.references(memory, numberedLines)`。选读时用 `refs.instruction`，把记忆字符串换成 `refs.memory`，同时提供当前源码和片段菜单。除 `read` 外，模型可返回 `{"assessment":{"decision":"adapt","evidence":2,"line":123}}`。`evidence` 引用记忆片段编号，`line` 引用当前源码行号。把完整响应交给 `refs.assess(response)` 取建议，再交给 `inquiry.expand(response)` 取选读源码。宿主可以将原始记忆、建议和补充源码一并给起草模型。只允许提供获准发送的内容。选读时从前 8000 个 UTF-16 码元中提供至多 96 段。建议引用选中片段和当前行去掉首尾空白后的前 160 个码元，仍需核对周边代码。
+
+同一轮中途改需求会停止本轮的补丁建档和反馈。校准模式注入前会再核实影响结果的反例是否可用。
 
 ### 在可信项目之间复用
 

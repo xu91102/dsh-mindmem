@@ -49,6 +49,7 @@ export interface TurnTrace {
   turn: number
   userPrompt: string
   patchRevisions?: Map<string, string>
+  patchTaskChanged?: boolean
   verifiedPatchTools?: string[]
   learnPatchFailures?: boolean
   suppressed: boolean
@@ -251,7 +252,7 @@ export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/cal
     && !call.sensitive && !isSensitive ? readPatchReceipt(rawContentBlocksText(event.data.message.content), trace.learnPatchFailures) : undefined
   const confirmed = receipt?.verified && call?.edit && !isError
   // A malformed retry may still have a reliable rejection, but cannot supply an edit.
-  const rejection = trace.learnPatchFailures && receipt && !receipt.verified && outcome === 'failed' ? receipt.reason : undefined
+  const rejection = receipt && !receipt.verified && outcome === 'failed' ? receipt.reason : undefined
   trace.tools.push({
     ...(rejection ? { rejection } : {}),
     ...(receipt?.review ? { reviewed: true } : {}),
@@ -290,7 +291,7 @@ export function shouldReflectTurn(trace: TurnTrace, reasonKind: TurnEndReason['k
   const assistant = trace.assistant
   if (!assistant || assistant.interrupted || !assistant.text.trim()) return false
   if (sensitive(assistant.text) || privateInput(assistant.text) || declinesMemory(assistant.text)) return false
-  return trace.tools.some(item => item.callSeq !== undefined && (!item.isError || item.rejection) && !item.sensitive)
+  return trace.tools.some(item => item.callSeq !== undefined && (!item.isError || (trace.learnPatchFailures && item.rejection)) && !item.sensitive)
 }
 
 const postTurnSystem = [
@@ -363,6 +364,20 @@ export function lastReplay(trace: TurnTrace, { entry, after }: Recalled) {
     call.type === 'tool/call' && call.digest === entry.reuseDigest).map(call => call.seq))
   return trace.tools.findLast(result => result.callSeq !== undefined && !result.sensitive
     && !result.incomplete && (!entry.historicalPatch || result.isError || result.confirmed) && matches.has(result.callSeq))
+}
+
+/** A matching edit on a different, unavailable or changing file cannot update this record. */
+export async function patchReplay(trace: TurnTrace, { entry, after }: Recalled, requireReceipt: boolean) {
+  const ref = entry.fileRefs?.[0]
+  if (!ref || entry.staleFiles?.length) return
+  const calls = new Map(trace.tools.slice(after).filter(call =>
+    call.type === 'tool/call' && call.digest === entry.reuseDigest && !call.sensitive).map(call => [call.seq, call]))
+  for (const result of trace.tools.toReversed()) {
+    if (result.callSeq === undefined || result.sensitive || result.incomplete) continue
+    if (!result.confirmed && !(requireReceipt ? result.rejection : result.isError)) continue
+    const call = calls.get(result.callSeq)
+    if ((await call?.files)?.some(file => file.path === ref.path && file.digest === ref.digest)) return result
+  }
 }
 
 /** Ask the model to reflect on a completed tool-backed turn and enforce strict local grounding checks. */
