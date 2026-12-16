@@ -177,12 +177,12 @@ export class Projects {
    * @param previous - Revision seen before selection, absent for new keys.
    * @param value - Replacement with transient quote and write origin, absent for deletion.
    * @param unavailable - Unverifiable revisions excluded from quote deduplication.
-   * @param failedAt - Terminal failure time for a proposed execution correction.
+   * @param check - Terminal check time for a correction, or a review added to an identical patch.
    * @returns False if a concurrent correction won.
    */
   change(
     cwd: string, key: string, previous: MindMemEntry | undefined, value?: MindMemEntry & { quote: string; manual: boolean },
-    unavailable?: ReadonlySet<string>, failedAt?: number,
+    unavailable?: ReadonlySet<string>, check?: number | { enrichAt: number },
   ): Promise<boolean> {
     const table = this.domain.table('projects')
     const id = bucket(cwd, key)
@@ -196,8 +196,10 @@ export class Projects {
       }
       if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
       // Feedback changes independently of revision. A later revalidation wins over slow reflection.
-      if (failedAt !== undefined && current?.feedback && (current.feedback.lastAttemptAt > failedAt
-        || (current.feedback.lastAttemptAt === failedAt && !current.feedback.needsReview))) return false
+      if (typeof check === 'number' && current?.feedback && (current.feedback.lastAttemptAt > check
+        || (current.feedback.lastAttemptAt === check && !current.feedback.needsReview))) return false
+      if (typeof check === 'object' && (!current || !isPatch(current) || current.feedback?.needsReview
+        || (current.feedback && current.feedback.lastAttemptAt > check.enrichAt))) return false
       const rest = entries.filter(item => item.key !== key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (value) {
         const { quote, manual, ...row } = value
@@ -206,6 +208,7 @@ export class Projects {
         const vector = await this.encoder?.encode(row.cue + '\n' + quote)
         const pinned = row.pinned ?? current?.pinned
         const next: MindMemEntry = { ...row, manual, digest, vector }
+        if (typeof check === 'object' && current?.feedback) next.feedback = current.feedback
         if (pinned) next.pinned = true
         else delete next.pinned
         rest.unshift(next)

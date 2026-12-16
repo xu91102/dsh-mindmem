@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { model } from '../../v38/live-gateway.ts'
-import { arms, manifest, patches, recovery, digest, edit, execute, projects, schedule, source } from './jobs.ts'
-import { compare, containsReplacement, grade, checkInterruptedActor, recoveryStats } from './stats.ts'
+import { diagnostic, reviewSchema } from '../../../src/investigation.ts'
+import { arms, manifest, patches, recovery, contextStudy, digest, edit, inspect, evaluate, projects, schedule, source } from './jobs.ts'
+import { compare, containsReplacement, grade, checkInterruptedActor, recoveryStats, contextStats } from './stats.ts'
 
 const root = process.argv[2]
 assert(root)
@@ -15,13 +16,17 @@ const get = (path: string) => readFileSync(path, 'utf8').trim()
 const number = z.int().nonnegative()
 const hash = z.string().regex(/^[0-9a-f]{64}$/u)
 const row = z.strictObject({
+  investigation: z.strictObject({
+    initial: diagnostic,
+    expansions: z.array(z.strictObject({ ids: z.array(z.int().positive()).max(2), digest: hash })).min(1).max(2),
+  }).optional(),
   probe: z.strictObject({ memory: z.string().max(8000), stored: z.string() }).optional(),
   id: z.string(), phase: z.enum(['initial', 'backport', 'repeat']), input: hash, chars: number.max(8000),
   checked: z.boolean(), adapt: z.boolean(), recall: hash,
-  attempts: z.array(z.strictObject({ patch: edit.nullable(), verdict: z.string() })).min(1).max(2),
+  attempts: z.array(z.strictObject({ patch: edit.nullable(), verdict: z.string(), fault: diagnostic.optional(), review: reviewSchema.optional() })).min(1).max(2),
 })
 const totals = z.strictObject({
-  nonStopCall: number.positive().optional(), shared: number.max(2).optional(), arm: z.enum(arms), project: z.string(), trial: number.max(2), tokens: number, cached: number,
+  nonStopCall: number.positive().optional(), shared: number.max(contextStudy ? 4 : 2).optional(), arm: z.enum(arms), project: z.string(), trial: number.max(2), tokens: number, cached: number,
   calls: number.max(300), counters: z.strictObject({
     actor: number, selector: number, preflight: number, reflection: number, consolidation: number,
   }),
@@ -29,15 +34,20 @@ const totals = z.strictObject({
 type Arm = typeof arms[number]
 const detail = z.strictObject({
   ...totals.shape, rows: z.array(z.strictObject({
+    hypothesisVisible: z.boolean().optional(),
     failedText: z.boolean().optional(), saved: z.boolean().optional(), visible: z.boolean().optional(),
     id: row.shape.id, phase: row.shape.phase, input: hash, chars: row.shape.chars, checked: z.boolean(), adapt: z.boolean(),
-    attempts: z.array(z.strictObject({ edit: hash.nullable(), verdict: z.enum([
+    attempts: z.array(z.strictObject({ edit: hash.nullable(),
+      context: z.strictObject({
+        reads: number.max(2), review: z.boolean(), observed: z.boolean(), evidence: hash, selection: hash,
+      }).optional(), verdict: z.enum([
       'passed', 'invalid edit', 'regression failed', 'syntax error', 'unsupported import', 'unsupported call',
     ]) })).min(1).max(2),
   })),
 })
 type Detail = z.infer<typeof detail>
-const verified = new Map<string, string>()
+const verified = new Map<string, ReturnType<typeof evaluate>>()
+const sources = new Map<string, ReturnType<typeof inspect>>()
 const inputs = new Map<string, string>()
 function readLedger(path: string) {
   const db = new DatabaseSync(path, { readOnly: true })
@@ -80,20 +90,34 @@ function audit(arm: Arm, trial: number, project: string) {
   const meta = totals.parse(JSON.parse(get(join(folder, 'done.json'))))
   ledger(folder, meta)
   const jobs = schedule(project, trial)
+  const priorConditions = new Map<string, string>()
   const priorFailures = new Map<string, string>()
   const priorEdits = new Map<string, string>()
   const rows = get(join(folder, 'rows.jsonl')).split('\n').map((line, i) => {
-    const { recall, attempts, probe, ...rest } = row.parse(JSON.parse(line))
+    const { recall, attempts, investigation, probe, ...rest } = row.parse(JSON.parse(line))
     const job = jobs[i]!
     const context = source(dirname(root!), job).context
     assert.equal(rest.input, digest(JSON.stringify([job.text, context])))
     assert.equal(rest.chars === 0, recall === digest(''))
     assert.equal(!!probe, patches)
-    const coverage: { failedText?: boolean; saved?: boolean; visible?: boolean } = {}
+    assert.equal(!!investigation, contextStudy)
+    const version = job.id + '/' + job.version
+    if (investigation) {
+      if (!sources.has(version)) sources.set(version, inspect(dirname(root!), job))
+      assert.deepEqual(investigation.initial, sources.get(version)!.initial)
+      assert.equal(investigation.expansions.length, attempts.length)
+    }
+    const coverage: { hypothesisVisible?: boolean; failedText?: boolean; saved?: boolean; visible?: boolean } = {}
     if (probe) {
       assert.equal(digest(probe.memory), recall)
       assert.equal(probe.memory.length, rest.chars)
       const last = attempts.at(-1)!
+      if (investigation && job.phase === 'initial' && last.review) {
+        priorConditions.set(job.id, last.review.hypothesis.appliesWhen)
+      }
+      if (investigation && job.phase === 'repeat' && priorConditions.has(job.id)) {
+        coverage.hypothesisVisible = containsReplacement(probe.memory, priorConditions.get(job.id)!)
+      }
       if (job.phase === 'initial' && last.verdict === 'passed') {
         priorEdits.set(job.id, last.patch!.replacement)
         coverage.saved = containsReplacement(probe.stored, last.patch!.replacement)
@@ -107,12 +131,23 @@ function audit(arm: Arm, trial: number, project: string) {
         coverage.visible = containsReplacement(probe.memory, priorEdits.get(job.id)!)
       }
     }
-    return { ...rest, ...coverage, attempts: attempts.map(({ patch, verdict }) => {
+    return { ...rest, ...coverage, attempts: attempts.map(({ patch, verdict, fault, review }, n) => {
       const edit = patch && digest(JSON.stringify(patch))
       const key = [job.id, job.version, edit].join('/')
-      if (!verified.has(key)) verified.set(key, execute(dirname(root!), job, patch))
-      assert.equal(verified.get(key), verdict)
-      return { edit, verdict }
+      if (!verified.has(key)) verified.set(key, evaluate(dirname(root!), job, patch))
+      assert.deepEqual(verified.get(key), { verdict, ...(fault ? { fault } : {}) })
+      if (!investigation) return { edit, verdict }
+      const { ids, digest: selection } = investigation.expansions[n]!
+      const excerpts = sources.get(version)!.inquiry.expand({ read: ids })
+      assert.equal(ids.length, excerpts.length)
+      assert.equal(digest(JSON.stringify(excerpts)), selection)
+      const prior = attempts[n - 1]?.fault
+      const basis = prior ? { stage: 'rejected', ...prior } : { stage: 'original', ...investigation.initial }
+      if (review) assert.deepEqual(review.basis, basis)
+      return { edit, verdict, context: {
+        reads: ids.length, review: !!review, observed: !!fault, selection,
+        evidence: digest(JSON.stringify({ basis, fault, review })),
+      } }
     }) }
   })
   return detail.parse({ ...meta, rows })
@@ -140,18 +175,23 @@ function validate(d: Detail, arm: Arm, trial: number, project: string) {
     }
     if (item.checked) assert((arm === 'mindmem' || (patches && arm === 'previous')) && item.chars > 0)
     if (item.adapt) assert(item.checked)
-    for (const a of item.attempts) if (!a.edit) assert.equal(a.verdict, 'invalid edit')
+    for (const a of item.attempts) {
+      assert.equal(!!a.context, contextStudy)
+      if (!a.edit) assert.equal(a.verdict, 'invalid edit')
+    }
+    const initial = d.rows.find(r => r.id === job.id && r.phase === 'initial')!
+    assert.equal(item.hypothesisVisible !== undefined, contextStudy && job.phase === 'repeat' && !!initial.attempts.at(-1)?.context?.review)
   }
   const { actor, preflight } = d.counters
   if (d.nonStopCall !== undefined) {
-    assert(recovery && !['default', 'coding'].includes(arm) && d.shared !== undefined && actor === d.calls + d.shared)
+    assert(recovery && !contextStudy && !['default', 'coding'].includes(arm) && d.shared !== undefined && actor === d.calls + d.shared)
     checkInterruptedActor(d.rows.flatMap(r => r.attempts), d.shared, d.nonStopCall)
   }
   assert.equal(grade(d.rows.map(code)).attempts, actor)
   if (arm !== 'mindmem' && (!patches || arm !== 'previous')) assert.equal(preflight, 0)
   assert.equal(d.shared !== undefined, patches)
   const sdk = arm === 'default' || arm === 'coding'
-  assert.equal(d.calls + (d.shared ?? 0), Object.values(d.counters).reduce((a, b) => a + b, 0) + (sdk ? jobs.length : 0))
+  assert.equal(d.calls + (d.shared ?? 0), Object.values(d.counters).reduce((a, b) => a + b, 0) + (sdk ? jobs.length : 0) + (contextStudy ? actor : 0))
 }
 
 function summarize(group: Detail[]) {
@@ -165,6 +205,11 @@ function summarize(group: Detail[]) {
   return { ...grade(jobs.map(code)), initial: phase('initial'), backport: phase('backport'), repeat: phase('repeat').first,
     repeated: phase('repeat'), projects: group.map(d => grade(d.rows.map(code)).first),
     cold: grade(group.map(d => code(d.rows[0]!))), warm: grade(group.flatMap(d => d.rows.slice(1).map(code))),
+    ...(contextStudy ? {
+      ...contextStats(jobs.map(r => r.attempts.map(a => a.context!))),
+      conditions: repeats.filter(r => r.hypothesisVisible !== undefined).length,
+      conditionVisible: repeats.filter(r => r.hypothesisVisible).length,
+    } : {}),
     ...(recovery ? {
       ...recoveryStats(jobs),
       failedProbes: repeats.filter(r => r.failedText !== undefined).length,
@@ -189,32 +234,56 @@ const prior = isPublic ? JSON.parse(get(process.argv[3]!)) : undefined
 const versions = prior ? z.record(z.string(), hash).parse(prior.versions) :
   Object.fromEntries(get(join(root, 'versions')).split('\n').map(l => l.split('  ')).map(([v, name]) => [name, hash.parse(v)]))
 assert.equal(versions['research/fidelity/repair/' + manifest], digest(readFileSync(new URL(manifest, import.meta.url), 'utf8')))
+// A replacement control must reuse every paired cold response from the original run.
+const referencePath = process.argv[isPublic ? 4 : 3]
+const reference = referencePath ? get(referencePath) : undefined
+const original = reference && JSON.parse(reference)
+if (reference !== undefined) {
+  assert(contextStudy && original.model === model)
+  assert.equal(original.versions['research/fidelity/repair/' + manifest], versions['research/fidelity/repair/' + manifest])
+}
 const records: Detail[] = []
-const results = Object.fromEntries(arms.map(arm => [arm, [0, 1, 2].map(trial => summarize(projects.map(project => {
-  const d = prior ? detail.parse(prior.records[records.length]) : audit(arm, trial, project)
-  validate(d, arm, trial, project)
-  records.push(d)
-  return d
-})))])) as Record<Arm, ReturnType<typeof summarize>[]>
-if (patches) {
+function collect(arm: Arm) {
+  return [0, 1, 2].map(trial => summarize(projects.map(project => {
+    const d = prior ? detail.parse(prior.records[records.length]) : audit(arm, trial, project)
+    validate(d, arm, trial, project)
+    if (original) {
+      const paired = detail.parse(original.records.find((r: Detail) =>
+        r.arm === 'mindmem' && r.trial === trial && r.project === project))
+      assert.equal(d.rows[0]!.input, paired.rows[0]!.input)
+      assert.deepEqual(d.rows[0]!.attempts, paired.rows[0]!.attempts)
+      assert.equal(d.shared, d.rows[0]!.attempts.length * 2)
+    }
+    records.push(d)
+    return d
+  })))
+}
+
+const results = Object.fromEntries((original ? ['previous'] as const : arms).map(arm => [arm, collect(arm)])) as Record<Arm, ReturnType<typeof summarize>[]>
+if (patches && !original) {
   for (const project of projects) for (const trial of [0, 1, 2]) {
     const group = records.filter(d => d.project === project && d.trial === trial)
     assert.equal(group.filter(d => d.shared === 0).length, 1)
     for (const d of group) {
       const attempts = d.rows[0]!.attempts
       assert.deepEqual(attempts, group[0]!.rows[0]!.attempts)
-      assert(d.shared === 0 || d.shared === attempts.length)
+      assert(d.shared === 0 || d.shared === attempts.length * (contextStudy ? 2 : 1))
     }
   }
 }
-const contrasts = Object.fromEntries(arms.slice(1).map(arm => [arm, compare(results.mindmem, results[arm], projects.length)]))
-const report = { model, versions, projects, results, contrasts, stable: contrasts.default!.stable && contrasts.coding!.stable, records }
+function comparison() {
+  if (reference !== undefined) return { controlFor: digest(reference) }
+  const contrasts = Object.fromEntries(arms.slice(1).map(arm => [arm, compare(results.mindmem, results[arm], projects.length)]))
+  return { contrasts, stable: contrasts.default!.stable && contrasts.coding!.stable }
+}
+const summary = { model, versions, projects, results, ...comparison() }
+const report = { ...summary, records }
 if (prior) {
   assert.deepEqual(prior, report)
   console.log(records.length, 'trajectories verified')
 } else {
   console.error(verified.size, 'distinct verdicts checked')
   // Keep one trajectory per line for inspection and deterministic diffs.
-  const header = JSON.stringify({ model, versions, projects, results, contrasts, stable: report.stable }, null, 2)
+  const header = JSON.stringify(summary, null, 2)
   console.log(header.slice(0, -2) + ',\n  "records": [\n    ' + records.map(r => JSON.stringify(r)).join(',\n    ') + '\n  ]\n}')
 }

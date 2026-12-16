@@ -25,13 +25,6 @@ export function parsePatch(raw: string): HistoricalPatch | undefined {
   return result.data
 }
 
-/** Only a complete successful verification receipt attests to a passing regression. */
-export function confirmsPatch(output: string): boolean {
-  let value: unknown
-  try { value = JSON.parse(output) } catch { return false }
-  return z.strictObject({ verified: z.literal(true) }).safeParse(value).success
-}
-
 export type RejectedEdit = HistoricalPatch & { reason: PatchProblem }
 
 const prefix = (task: string, rejected = false) => (rejected ? 'lesson:rejected-' : 'lesson:patch-') + fingerprint(task).slice(0, 24) + '-'
@@ -61,7 +54,7 @@ export function shortlist<T extends MindMemEntry & { historicalPatch?: Historica
 }
 
 /** Bind the final success or first eligible rejected draft to the original input and assistant source. */
-export async function patchCandidate(trace: TurnTrace): Promise<PostTurnCandidate | undefined> {
+export async function patchCandidate(trace: TurnTrace): Promise<(PostTurnCandidate & { reviewed: boolean }) | undefined> {
   const final = trace.tools.findLast(t => t.name && trace.verifiedPatchTools?.includes(t.name))
   const assistant = trace.assistant
   if (!assistant || !final || final.sensitive || final.seq >= assistant.seq) return
@@ -76,14 +69,24 @@ export async function patchCandidate(trace: TurnTrace): Promise<PostTurnCandidat
   if (!call?.edit || call.sensitive) return
   const file = (await call.files)?.find(ref => ref.path === call.edit!.file)
   if (!file) return
+  const anchors = [call, result]
+  // Keep the first counterexample. A later interpretation must refer to the very next check on the same input.
+  if (rejected && final.diagnosedRetry && final.callSeq !== undefined) {
+    const retry = calls.get(final.callSeq)
+    const next = trace.tools.find(t => t.seq > result.seq && t.name && trace.verifiedPatchTools?.includes(t.name))
+    if (retry && retry === next && retry.edit?.file === file.path
+      && (await retry.files)?.some(ref => ref.path === file.path && ref.digest === file.digest)) {
+      anchors.push(retry, final)
+    }
+  }
   const quote = assistant.text.trim().slice(0, 500).trimEnd()
   const key = prefix(trace.userPrompt, rejected) + fingerprint(call.digest + file.digest).slice(0, 32)
   return {
-    decision: 'store',
+    decision: 'store', reviewed: !!anchors.at(-1)?.reviewed,
     fact: {
       key, kind: 'lesson', slot: 'project.pitfalls', sourceKind: 'execution',
       cue: file.path, quote, fileRefs: [file],
-      evidence: [call, result].map(({ seq, time, type, digest }) => ({ seq, time, type, digest })),
+      evidence: anchors.map(({ seq, time, type, digest }) => ({ seq, time, type, digest })),
     },
     seq: assistant.seq, time: assistant.time, start: assistant.text.indexOf(quote), length: quote.length,
   }

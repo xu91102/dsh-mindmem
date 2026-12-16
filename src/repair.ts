@@ -1,4 +1,5 @@
 /** Host-side structural checks for localized edits. The model owns diagnosis and rewriting. */
+import { reviewSchema, type PatchReview } from './investigation.ts'
 import { z } from 'zod'
 
 const rules = z.strictObject({
@@ -16,20 +17,31 @@ const advice = {
   regression: 'The edit ran but failed the regression. Reconsider the failing input and normal cases. Change the logic, not just formatting.',
 } as const
 export type PatchProblem = keyof typeof advice
-const failure = z.strictObject({ verified: z.literal(false), reason: z.enum(Object.keys(advice) as PatchProblem[]) })
+const receipt = z.discriminatedUnion('verified', [
+  z.strictObject({ verified: z.literal(true), review: reviewSchema.optional() }),
+  z.strictObject({ verified: z.literal(false), reason: z.enum(Object.keys(advice) as PatchProblem[]), review: reviewSchema.optional() }),
+])
 const failedExit = '\n[exit code: 1]'
 
-/** Emit this only from the trusted checker after rejecting a draft or observing a regression failure. */
-export function patchRejection(reason: PatchProblem) {
-  return JSON.stringify(failure.parse({ verified: false, reason })) + failedExit
+/** Only the trusted host may issue this after an isolated regression passes. */
+export function patchVerified(review?: PatchReview) {
+  return JSON.stringify(receipt.parse({ verified: true, review }))
 }
 
-/** Require a complete, explicitly failed checker receipt. Arbitrary error text is never a lesson. */
-export function rejectionReason(output: string): PatchProblem | undefined {
-  if (!output.endsWith(failedExit)) return
+/** Emit this only from the trusted checker after rejecting a draft or observing a regression failure. */
+export function patchRejection(reason: PatchProblem, review?: PatchReview) {
+  return JSON.stringify(receipt.parse({ verified: false, reason, review })) + failedExit
+}
+
+/** Validate both the complete receipt and its terminal status. Older checkers emit no review. */
+export function readPatchReceipt(output: string, allowReview = false) {
+  const rejected = output.endsWith(failedExit)
   let value: unknown
-  try { value = JSON.parse(output.slice(0, -failedExit.length)) } catch { return }
-  return failure.safeParse(value).data?.reason
+  try { value = JSON.parse(rejected ? output.slice(0, -failedExit.length) : output) } catch { return }
+  const parsed = receipt.safeParse(value).data
+  if (!parsed || parsed.verified === rejected) return
+  if (parsed.review && !allowReview) return parsed.verified ? { verified: true as const, review: undefined } : undefined
+  return parsed
 }
 
 const lineBreak = /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/u

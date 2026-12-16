@@ -141,7 +141,28 @@ verifiedPatchTools: [test_edit]
 
 登记的检查工具先运行 `plan.inspect(draft)`。返回 `format`、`range`、`window`、`size` 或 `unchanged` 时拒绝草稿。返回 `undefined` 时继续检查语法、权限，并在隔离环境里执行回归测试。明确失败时用 `patchRejection(reason)` 生成带非零退出标记的单个文本结果。只有相应检查确实失败时才使用 `syntax`、`policy` 或 `regression`。超时和基础设施故障不能记成坏补丁。重试时把原始源码、失败草稿和 `plan.retry(draft, reason)` 交回同一模型重新生成，再完整校验新稿。[评测脚本](../research/fidelity/repair/run.ts)提供了一次重试的接入示例。
 
-单独打开 `learnPatchFailures: true` 后，只有最后一次检查明确拒绝，才会保留首个证据完整的失败补丁。重试成功只记录通过的修改。重试格式错误但有可信拒绝回执，仍能保留之前的有效反例。末次回执缺失或含敏感内容时跳过。自动召回 `rejectedEdits` 须满足同项目、相同请求、文件内容未变。该请求和文件已有当前有效的成功补丁时，停止推荐反例。容量不足时优先淘汰未固定的反例。配置开启时仍可通过管理命令查看和删除索引。关闭后停止召回，会话原文依旧保留。
+单独打开 `learnPatchFailures: true` 后，只有最后一次检查明确拒绝，才会保留首个证据完整的失败补丁。重试成功保留通过的修改及符合条件的诊断。重试格式错误但有可信拒绝回执，仍能保留之前的有效反例。末次回执缺失或含敏感内容时跳过。自动召回 `rejectedEdits` 须满足同项目、相同请求、文件内容未变。该请求和文件已有当前有效的成功补丁时，停止推荐反例。容量不足时优先淘汰未固定的反例。配置开启时仍可通过管理命令查看和删除索引。关闭后停止召回，会话原文依旧保留。
+
+### 模型选读源码和分析失败
+
+宿主可以在生成补丁前让模型选读调用方或定义。先从当前版本截取获准发给模型的源码，按 `{ file: 'lib/tree.py', symbol: 'Node', first: 8, lines: ['class Node:'] }` 提供相对路径、名称、起始行号和逐行文本。`preparePatchInquiry` 只检查前 24 个候选，排除无效片段。每段最多 32 行、2200 个 UTF-16 码元。模型只能用 `{"read":[1,2]}` 选择至多两个不同编号。未知、重复、越界或格式错误的请求返回空列表。这个接口不读取磁盘，也不扩大可编辑范围。
+
+以下为宿主接入示意。`ask` 负责调用模型并校验响应，`window` 包含原始代码和范围，`editPrompt` 说明编辑格式。`checkInIsolation` 必须执行上节的结构检查、权限检查和实际回归，遇到基础设施故障时抛错。检查器只接收编辑参数，解释由宿主单独绑定到本次尝试。
+
+```ts
+const inquiry = preparePatchInquiry(allowedExcerpts)
+const selection = await ask(inquiry.instruction, { task, window, basis, menu: inquiry.menu })
+const expanded = inquiry.expand(selection)
+const { hypothesis, ...draft } = await ask(editPrompt + ' ' + inquiry.analysisInstruction,
+  { task, window, basis, expanded })
+const review = patchReview(basis, hypothesis)
+const result = await checkInIsolation(draft)
+return result.passed ? patchVerified(review) : patchRejection(result.reason, review)
+```
+
+`basis` 由可信宿主提供，例如 `{"stage":"rejected","exception":"AttributeError","line":30,"member":"loose"}`。原版失败用 `original`，本次重试前实测的失败用 `rejected`。没有新观测时沿用原版证据和原标记。相等断言可给出类型、长度及少量布尔值或小整数，勿传原始异常文本、日志、测试源码或隐私值。字符串相等断言还可在 `comparison` 下附加 `firstDifference`，例如 `{"offset":0,"actual":"whitespace","expected":"text"}`。只允许前 256 个 Unicode 码点中的首个差异，位置从 0 开始，两侧类别为 `text`、`newline`、`whitespace`、`end`。两侧都要提供按码点计算的字符串长度，禁止附带原始字符。模型给出 `wrongAssumption` 和 `appliesWhen`，每项最多 200 个 UTF-16 码元。无法校验时 `patchReview` 返回 `undefined`，补丁仍可单独验收。通过回归只说明此次检查通过，模型解释仍需核实。
+
+只在允许模型和会话日志接触这些数据时提供诊断。过滤可能漏检。开启 `learnPatchFailures` 后，召回时从检查器原始回执复核 `patchReview`。连续两次失败时，紧接首个有效反例、文件和版本相同的重试可附加对上次失败的诊断，两次调用及结果都须可回读。相同任务、文件版本和编辑已有有效记录时，只补充缺失的诊断，保留复用计数。目标文件变化会隐藏诊断，调用方和依赖仍须重新检查。关闭后隐藏解释和失败记录，已验证的成功补丁仍可用。
 
 ### 在可信项目之间复用
 

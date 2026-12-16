@@ -1488,3 +1488,87 @@ it('suppresses rejected edits when the same request succeeds and evicts them fir
   expect(listing).not.toContain('rejectedEdits')
   expect(listing.match(/"historicalPatch"/gu)).toHaveLength(2)
 })
+
+it.each([true, false])('binds a tentative explanation to the checker event (pass=%s)', async pass => {
+  const { state, submit, ctx, dir } = await patchEnv({ learnPatchFailures: true })
+  const task = 'Clean parser.py'
+  const basis = { stage: 'original', exception: 'AttributeError', member: 'loose', line: 2 }
+  const hypothesis = { wrongAssumption: 'The node has a loose flag.', appliesWhen: 'The node carries a tight flag.' }
+  const review = { basis, hypothesis }
+  state.receipt = pass ? JSON.stringify({ verified: true, review })
+    : JSON.stringify({ verified: false, reason: 'regression', review }) + '\n[exit code: 1]'
+  await submit('first', task)
+  state.execute = false
+  const read = await submit('again', task)
+  expect(read).toContain('"wrongAssumption"')
+  expect(read).toContain('"member":"loose"')
+  expect(read).toContain(pass ? '"historicalPatch"' : '"rejectedEdits"')
+  expect(read).not.toContain(pass ? '"rejectedEdits"' : '"historicalPatch"')
+  const query = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  const mock = vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementation(async (req, signal) => {
+    const res = await query(req, signal)
+    if (res.target.type === 'tool/result') throw new Error('missing checker receipt')
+    return res
+  })
+  expect(await submit('missing', task)).toBe('')
+  mock.mockRestore()
+  writeFileSync(join(dir, state.file), 'different version')
+  expect(await submit('changed', task)).not.toContain('wrongAssumption')
+})
+
+it('pairs the original rejected edit with the newer diagnosis of that failure and rechecks both receipts', async () => {
+  const { adapter, ctx, submit, state } = await patchEnv({ learnPatchFailures: true })
+  let count = 0
+  vi.spyOn(adapter, 'stream').mockImplementation(async function* () {
+    if (count >= 2) return yield* textResponse('Still failing.')
+    count++
+    const review = memory.patchReview({
+      stage: count === 1 ? 'original' : 'rejected', exception: 'AttributeError', member: count === 1 ? 'size' : 'loose',
+    }, { wrongAssumption: count === 1 ? 'Size is a field.' : 'Loose is a field.', appliesWhen: 'Check Node.' })
+    state.receipt = memory.patchRejection('regression', review)
+    yield* toolCallResponse('draft' + count, 'test_edit', {
+      file: state.file, patch: { first: 2, last: 2, replacement: '    return v.' + (count === 1 ? 'loose' : 'tight') },
+    })
+  })
+  const task = 'Repair parser.py'
+  await submit('first', task)
+  const read = await submit('next', task)
+  expect(read).toContain('return v.loose')
+  expect(read).not.toContain('return v.tight')
+  expect(read).toContain('Loose is a field.')
+  const anchors = JSON.parse(read.split('\n')[1]!).evidenceSeqs
+  expect(anchors).toHaveLength(4)
+  const query = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+  vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementation(async (req, signal) => {
+    if (req.seq === anchors[3]) throw new Error('missing follow-up result')
+    return query(req, signal)
+  })
+  expect(await submit('after', task)).toBe('')
+})
+
+it('can recall a verified edit without its diagnosis when failure learning is off', async () => {
+  const { state, submit } = await patchEnv({ learnPatchFailures: false })
+  state.receipt = memory.patchVerified(memory.patchReview({ stage: 'original', exception: 'ValueError' },
+    { wrongAssumption: 'Every field exists.', appliesWhen: 'Missing keys are allowed.' }))
+  await submit('first', 'Clean parser.py')
+  state.execute = false
+  const read = await submit('again', 'Clean parser.py')
+  expect(read).toContain('historicalPatch')
+  expect(read).not.toContain('Missing keys')
+})
+
+it('adds a missing diagnosis once when the same patch passes again, retaining replay feedback', async () => {
+  const { state, submit } = await patchEnv({ learnPatchFailures: true })
+  const task = 'Clean parser.py'
+  await submit('first', task)
+  for (const condition of ['Missing keys are allowed.', 'New guess.']) {
+    state.receipt = memory.patchVerified(memory.patchReview({ stage: 'original', exception: 'ValueError' },
+      { wrongAssumption: 'Every field exists.', appliesWhen: condition }))
+    await submit('checked-' + condition.length, task)
+  }
+  state.execute = false
+  const read = await submit('again', task)
+  expect(read).toContain('Missing keys are allowed.')
+  expect(read).not.toContain('New guess.')
+  expect(read).toContain('"successCount":2')
+})

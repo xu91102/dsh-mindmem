@@ -32,9 +32,10 @@ import {
   toolOutcome,
   type TurnTrace,
 } from './post-turn.ts'
-import { rejectionReason } from './repair.ts'
-export { preparePatch, patchRejection, type PatchProblem } from './repair.ts'
-import { confirmsPatch, parsePatch, patchCandidate, shortlist } from './patch.ts'
+import { readPatchReceipt } from './repair.ts'
+export { preparePatchInquiry, patchReview, type PatchReview } from './investigation.ts'
+export { preparePatch, patchVerified, patchRejection, type PatchProblem } from './repair.ts'
+import { parsePatch, patchCandidate, shortlist } from './patch.ts'
 import { assess, checkConditions, reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
 import { directRead, loadEncoder, prepareRecall } from './retrieval.ts'
 import { createVectorCache, localEvidencePool, semanticPool } from './semantic.ts'
@@ -188,6 +189,9 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
       ...(entries.some(e => e.sourceKind === 'execution') ? [
         'A recheckCommand is historical. Prefer the latest successful method for the same task. Remap its requirements to the current configuration before use. A failedCommand or invalidatedCommand failed under past conditions. filesUnverified means file versions were unavailable.',
       ] : []),
+      ...(entries.some(e => e.patchReview) ? [
+        'patchReview.basis is an observed failure. Its hypothesis is an unverified model explanation. Check appliesWhen and wrongAssumption against current definitions and callers. Discard unsupported claims even if the patch once passed.',
+      ] : []),
       ...(entries.some(e => e.rejectedEdits) ? [
         'A rejectedEdits record contains failed attempts only. Never copy them. Diagnose the failure from the current code and create a different, minimal edit. Check its bounds and re-test.',
       ] : []),
@@ -205,7 +209,7 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
   const included = rendered ?? new Set<string>()
   const rows: { quote: string; line: string }[] = []
   let bytes = Buffer.byteLength(header)
-  for (const { key, kind, quote, session, seq, time, pinned, sourceKind, evidence, applicability, relatedProject, staleFiles, filesUnverified, feedback, verifiedCommand, failedCommand, historicalPatch, rejectedEdits } of entries) {
+  for (const { key, kind, quote, session, seq, time, pinned, sourceKind, evidence, applicability, relatedProject, staleFiles, filesUnverified, feedback, verifiedCommand, failedCommand, historicalPatch, rejectedEdits, patchReview } of entries) {
     const line = JSON.stringify({
       key,
       kind,
@@ -214,7 +218,7 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
       time,
       ...(pinned ? { pinned: true } : {}),
       ...(feedback ? { feedback } : {}),
-      applicability, filesUnverified, failedCommand, historicalPatch, rejectedEdits,
+      applicability, filesUnverified, failedCommand, historicalPatch, rejectedEdits, patchReview,
       ...(feedback?.needsReview ? { invalidatedCommand: verifiedCommand }
         : applicability?.mode === 'adapt' || relatedProject || staleFiles?.length ? { recheckCommand: verifiedCommand } : { verifiedCommand }),
       ...(sourceKind === 'execution' ? { source: rejectedEdits ? 'rejected' : 'execution', evidenceSeqs: relatedProject ? undefined : (evidence ?? []).map(anchor => anchor.seq) } : {}),
@@ -271,6 +275,7 @@ async function verify(ctx: Context, cwd: string, item: MindMemEntry, signal: Abo
         if (isSensitiveToolEvent(ev.target) || fingerprint(payload) !== anchor.digest) return false
         return ev.target
       }))
+      let patchReview: Evidence['patchReview']
       let historicalPatch: Evidence['historicalPatch']
       let rejectedEdits: Evidence['rejectedEdits']
       const successfulCalls = new Set<string>()
@@ -284,16 +289,19 @@ async function verify(ctx: Context, cwd: string, item: MindMemEntry, signal: Abo
         const outcome = toolOutcome(result)
         if (outcome === 'incomplete') return
         if (isPatch(item)) {
-          if (checked.length !== 2 || !tools?.includes(call.data.name)) return
+          if (!tools?.includes(call.data.name) || (checked.length !== 2 && checked.length !== 4)) return
           const edit = parsePatch(call.data.arguments)
           if (!edit || item.fileRefs?.length !== 1 || item.fileRefs[0]!.path !== edit.file) return
           const output = rawContentBlocksText(result.data.message.content)
+          const receipt = readPatchReceipt(output, failures)
+          if (!receipt) return
+          patchReview = receipt.review
           if (item.key.startsWith('lesson:rejected-')) {
-            const reason = rejectionReason(output)
-            if (!failures || !reason || outcome !== 'failed') return
-            rejectedEdits = [{ ...edit, reason }]
+            if (!failures || receipt.verified || outcome !== 'failed') return
+            if (i === 0) rejectedEdits = [{ ...edit, reason: receipt.reason }]
+            else if (patchReview?.basis.stage !== 'rejected' || call.seq <= item.evidence[i - 1]!.seq) return
           } else {
-            if (outcome !== 'passed' || !confirmsPatch(output)) return
+            if (checked.length !== 2 || outcome !== 'passed' || !receipt.verified) return
             historicalPatch = edit
           }
         }
@@ -313,7 +321,7 @@ async function verify(ctx: Context, cwd: string, item: MindMemEntry, signal: Abo
       const reuseDigest = successfulCalls.size === 1 ? successfulCalls.values().next().value : undefined
       if (!reuseDigest) delete commands.verifiedCommand
       const staleFiles = item.fileRefs?.length ? await detectStaleFiles(cwd, item.fileRefs) : []
-      return { ...item, quote, reuseDigest, historicalPatch, rejectedEdits, ...commands, ...(staleFiles.length ? { staleFiles } : {}) }
+      return { ...item, quote, reuseDigest, historicalPatch, rejectedEdits, patchReview: staleFiles.length ? undefined : patchReview, ...commands, ...(staleFiles.length ? { staleFiles } : {}) }
     }
     if ((!global && session.cwd !== cwd) || session.parentSession || session.origin || target.time !== item.time) return
     let text: string | undefined
@@ -703,6 +711,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
                 await projects.change(trace.cwd, payload.key, prior, payload, undefined, verifiedAt)
               } else if (valid.feedback?.needsReview) {
                 await projects.feedback(trace.cwd, valid, true, verifiedAt)
+              } else if (patch.reviewed && !valid.patchReview && !valid.staleFiles?.length) {
+                // The same task, edit and file digest can gain a review without resetting successful replays.
+                await projects.change(trace.cwd, payload.key, prior, payload, undefined, { enrichAt: verifiedAt })
               }
             }
             return

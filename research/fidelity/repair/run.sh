@@ -10,8 +10,11 @@ case "$RUN/" in "$(pwd -P)"/*) exit 1;; esac
 test -x "$parent/py/bin/python" && test -d "$parent/upstream" || exit 1
 mkdir -m 700 "$RUN"
 shasum -a 256 src/*.ts plugins/mindmem/*.ts research/fidelity/repair/{jobs.ts,run.ts,cases.json,worker.py,protocol.md,requirements.txt,prepare.py} tests/fixtures/mock-adapter.ts research/fidelity/compare.ts research/v38/mem0/*.ts research/v38/live-gateway.ts >"$RUN/versions"
-if [[ "${MINDMEM_REPAIR_COHORT:-}" = patches || "${MINDMEM_REPAIR_COHORT:-}" = recovery ]]; then
+if [[ "${MINDMEM_REPAIR_COHORT:-}" = patches || "${MINDMEM_REPAIR_COHORT:-}" = recovery || "${MINDMEM_REPAIR_COHORT:-}" = context ]]; then
   shasum -a 256 research/fidelity/oss/stats.ts research/fidelity/repair/{run.sh,score.ts,stats.ts,"$MINDMEM_REPAIR_COHORT"/{cases.json,protocol.md,requirements.txt}} >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_REPAIR_COHORT:-}" = context ]]; then
+  shasum -a 256 research/fidelity/repair/context/observe.py >>"$RUN/versions"
 fi
 export RUN
 node --input-type=module -e '

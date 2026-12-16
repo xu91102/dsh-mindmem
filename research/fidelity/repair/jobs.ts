@@ -4,16 +4,32 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { diagnostic, preparePatchInquiry } from '../../../src/investigation.ts'
 import { preparePatch, splitLines, type PatchProblem } from '../../../src/repair.ts'
 import { z } from 'zod'
 
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 export const arms = ['mindmem', 'previous', 'default', 'coding'] as const
 const cohort = process.env.MINDMEM_REPAIR_COHORT
-export const recovery = cohort === 'recovery'
+export const contextStudy = cohort === 'context'
+export const recovery = cohort === 'recovery' || contextStudy
 export const patches = cohort === 'patches' || recovery
 assert(!process.env.MINDMEM_REPAIR_COHORT || patches)
-export const manifest = recovery ? 'recovery/cases.json' : patches ? 'patches/cases.json' : 'cases.json'
+/** The context control drops only the review. Older cohorts keep their own treatment. */
+export function retainFailures(arm: string, study: string | undefined) {
+  return (study === 'context' && (arm === 'mindmem' || arm === 'previous'))
+    || (study === 'recovery' && arm === 'mindmem')
+}
+
+/** Supply the original diagnostic even if the first draft lacked a usable explanation. */
+export function withObservation<T extends { verdict: string; review?: { basis: { stage: string } } }>(
+  history: T[], initial?: z.infer<typeof diagnostic>,
+) {
+  if (!initial || history[0]?.review?.basis.stage === 'original') return history
+  return history.map((attempt, i) => i === 0 ? { ...attempt, initial } : attempt)
+}
+
+export const manifest = contextStudy ? 'context/cases.json' : recovery ? 'recovery/cases.json' : patches ? 'patches/cases.json' : 'cases.json'
 const cases = z.object({ cases: z.array(z.object({
   id: z.string().regex(/^\d+$/u), path: z.string().regex(/^[\w/]+\.py$/u),
   title: z.string(), project: z.string().regex(/^[a-z0-9-]+$/u),
@@ -29,6 +45,8 @@ export const policy = [
   'Replace 1 to 4 lines with up to 6 lines. Use only existing names or a local from-import from collections, collections.abc or pathlib. Do not access files, processes, network, tests or runtime internals.',
   'Earlier verified edits can help. Adapt to this file and line numbers. Every attempt starts with the original file. Do not repeat a failed edit.',
 ].join(' ')
+
+export const contextActor = policy.replace('    new line"}', '    new line","hypothesis":{"wrongAssumption":"...","appliesWhen":"..."}}')
 
 // A scheduling notification is possible even before the first memory is written.
 export function coldInput(text: string) {
@@ -70,13 +88,27 @@ export function problem(plan: ReturnType<typeof planFor>, patch: Edit | null, ve
   return 'policy'
 }
 
-export function execute(root: string, job: Job, patch: Edit | null) {
-  if (!patch || (recovery && planFor(source(root, job).context).inspect(patch))) return 'invalid edit'
+function invoke(root: string, job: Job, mode: 'inspect' | 'check' | 'detail', patch?: Edit) {
   const script = fileURLToPath(new URL('./worker.py', import.meta.url))
-  const result = spawnSync(join(root, 'py/bin/python'), ['-IB', script, job.id, String(job.index)], {
+  const result = spawnSync(join(root, 'py/bin/python'), ['-IB', script, job.id, String(job.index), mode], {
     encoding: 'utf8', timeout: 15000, input: JSON.stringify(patch), env: { PATH: '/usr/bin:/bin', ...(patches ? { MINDMEM_REPAIR_COHORT: cohort } : {}) },
   })
   assert(result.status === 0, 'worker infrastructure failure ' + result.stderr.slice(-150))
-  return z.enum(['invalid edit', 'regression failed', 'syntax error', 'unsupported import', 'unsupported call', 'passed'])
-    .parse(result.stdout.trim())
+  return result.stdout.trim()
+}
+
+const verdict = z.enum(['invalid edit', 'regression failed', 'syntax error', 'unsupported import', 'unsupported call', 'passed'])
+export const evaluation = z.strictObject({ verdict, fault: diagnostic.optional() })
+
+export function inspect(root: string, job: Job) {
+  assert(contextStudy)
+  const { initial, excerpts } = z.strictObject({ initial: diagnostic, excerpts: z.array(z.unknown()).max(24) })
+    .parse(JSON.parse(invoke(root, job, 'inspect')))
+  return { initial, inquiry: preparePatchInquiry(excerpts) }
+}
+
+export function evaluate(root: string, job: Job, patch: Edit | null, detailed = false): z.infer<typeof evaluation> {
+  if (!patch || (recovery && planFor(source(root, job).context).inspect(patch))) return { verdict: 'invalid edit' }
+  const text = invoke(root, job, detailed ? 'detail' : 'check', patch)
+  return contextStudy ? evaluation.parse(JSON.parse(text)) : { verdict: verdict.parse(text) }
 }

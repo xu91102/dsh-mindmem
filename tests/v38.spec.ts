@@ -199,3 +199,23 @@ it('parses optional cached_tokens and null prompt_tokens_details in openGateway'
     vi.unstubAllEnvs()
   }
 })
+
+it('charges a truncated repair response without accepting its content or changing normal gateway calls', async () => {
+  vi.stubEnv('MAGPIE_GATEWAY_KEY', randomUUID())
+  vi.stubEnv('MINDMEM_SYNTHETIC_LIVE', 'yes')
+  const gateway = openGateway(':memory:')
+  vi.stubGlobal('fetch', async () => Response.json({
+    model, choices: [{ finish_reason: 'length', message: { content: '{"first":1}' } }],
+    usage: { prompt_tokens: 16, completion_tokens: 20 },
+  }))
+  try {
+    const result = await gateway.send('1', 'select', [], 20, undefined, true)
+    expect(result.content).toBe('')
+    expect(result.cost.output).toBe(20)
+    await expect(gateway.send('2', 'select', [], 20)).rejects.toThrow()
+  } finally {
+    gateway.close()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})

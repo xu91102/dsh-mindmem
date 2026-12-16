@@ -152,7 +152,28 @@ The host supplies the actual source, tools, model and retry budget. The exported
 
 Run `plan.inspect(draft)` inside the registered checker before applying anything. A reason of `format`, `range`, `window`, `size` or `unchanged` rejects the draft. If it returns `undefined`, check syntax, enforce local permissions and run the regression in isolation. For a confirmed failure, return `patchRejection(reason)` as a single text result, including its nonzero exit marker. Use `syntax`, `policy` or `regression` only when the corresponding check fails. Do not classify a timeout or infrastructure error as a rejected patch. For a retry, send the original source, rejected draft and `plan.retry(draft, reason)` to the same model. Check its new output afresh. The [repair runner](../research/fidelity/repair/run.ts) demonstrates one retry.
 
-Enable `learnPatchFailures: true` separately to retain the first eligible rejected edit when the final checker result is a trusted rejection. A successful retry stores only the verified edit. A malformed retry with a typed rejection can still preserve an earlier valid counterexample. A missing or sensitive final receipt cannot. Automatic recall of `rejectedEdits` requires the identical request and unchanged file in the same project. A current verified fix for that request and file suppresses it. An unpinned rejected record is evicted before ordinary lessons. Explicit management commands can still list the record while enabled. Removing the option stops recall and leaves the original log intact.
+Enable `learnPatchFailures: true` separately to retain the first eligible rejected edit when the final checker result is a trusted rejection. A successful retry keeps the verified edit and any eligible review. A malformed retry with a typed rejection can still preserve an earlier valid counterexample. A missing or sensitive final receipt cannot. Automatic recall of `rejectedEdits` requires the identical request and unchanged file in the same project. A current verified fix for that request and file suppresses it. An unpinned rejected record is evicted before ordinary lessons. Explicit management commands can still list the record while enabled. Removing the option stops recall and leaves the original log intact.
+
+### Model-directed inspection and diagnosis
+
+Before drafting a patch, the model can ask to read callers and definitions. Supply only current excerpts authorized for this model, for example `{ file: 'lib/tree.py', symbol: 'Node', first: 8, lines: ['class Node:'] }`. Use relative paths and one-based line numbers. `preparePatchInquiry` checks the first 24 candidates and drops invalid entries. Each excerpt is limited to 32 lines and 2200 UTF-16 code units. The model can choose up to two distinct IDs with `{"read":[1,2]}`. Unknown or duplicate IDs and malformed requests produce an empty list. The helper has no filesystem access and never extends the editable window.
+
+In this integration sketch the host provides `ask` for validated model calls, the numbered original source and bounds in `window`, and an `editPrompt` describing the edit format. The host checker `checkInIsolation` must perform the structural, permission and regression checks above and throw on infrastructure failure. Pass only the edit as tool arguments. Keep its explanation with the specific attempt in host state.
+
+```ts
+const inquiry = preparePatchInquiry(allowedExcerpts)
+const selection = await ask(inquiry.instruction, { task, window, basis, menu: inquiry.menu })
+const expanded = inquiry.expand(selection)
+const { hypothesis, ...draft } = await ask(editPrompt + ' ' + inquiry.analysisInstruction,
+  { task, window, basis, expanded })
+const review = patchReview(basis, hypothesis)
+const result = await checkInIsolation(draft)
+return result.passed ? patchVerified(review) : patchRejection(result.reason, review)
+```
+
+The trusted host supplies `basis`, for example `{"stage":"rejected","exception":"AttributeError","line":30,"member":"loose"}`. Use `original` for the unmodified source and `rejected` for an observation from the immediately preceding failed edit. Without a fresh observation keep the original measurement and stage. Equality errors can include types, lengths, booleans and small integers. Omit exception text, logs, test code and private values. For a string equality check, `comparison` may include `firstDifference`, for example `{"offset":0,"actual":"whitespace","expected":"text"}`. Report only the first difference in the first 256 Unicode code points. Use zero-based offsets, both string lengths in code points and the categories `text`, `newline`, `whitespace` or `end`. Omit the characters themselves. The model proposes `wrongAssumption` and `appliesWhen`, up to 200 UTF-16 code units each. Invalid input to `patchReview` yields `undefined`. The checker can still verify the edit. A regression pass leaves the model explanation tentative.
+
+Only supply diagnostics where the model and session logs may receive them. Filters can miss sensitive details. With `learnPatchFailures` enabled, recall verifies `patchReview` from the original checker receipt. After two failures, an immediate retry on the same file version can add its diagnosis to the first eligible counterexample. Both calls and results must be readable. An identical task, file digest and edit can gain a missing diagnosis while preserving reuse counts. A change to the target file hides the diagnosis. Recheck callers and dependencies separately. Disabling failure learning hides hypotheses and rejected edits while keeping verified patches available.
 
 ### Reusing methods across trusted projects
 

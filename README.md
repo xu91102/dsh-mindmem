@@ -61,6 +61,8 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
 
+[Model-directed inspection on 16 new projects](research/fidelity/repair/context/README.md) · MindMem with diagnostic history passed 126/171 jobs on the first attempt and 147/171 within two attempts. Mem0 coding passed 124 and 142, Mem0 default 122 and 141. A corrected MindMem control retaining failed edits alone passed 132 and 145. **No stable lead.** The [host decides which excerpts may be sent](docs/dsh.md#model-directed-inspection-and-diagnosis).
+
 [Failure learning on 16 new projects](research/fidelity/repair/recovery/README.md) · MindMem passed 149/180 on the first attempt, tying Mem0 coding and finishing two ahead of Mem0 default. It passed 159/180 within two attempts, versus 158 and 154. All nine unresolved edits resurfaced on repeat, but only two repeats passed immediately. No stable lead. [Host integration](docs/dsh.md#structural-checks-and-retry-feedback) is opt-in.
 
 [Verified patch reuse on 16 new projects](research/fidelity/repair/patches/README.md) · MindMem surfaced the prior replacement in all 51 repeats with a successful initial edit. It passed 141/180 jobs on the first attempt, tied with Mem0 coding and two ahead of Mem0 default. Two-attempt passes were 146, 149 and 148 respectively. No stable lead. This opt-in feature requires a [trusted host checker](docs/dsh.md#letting-the-main-model-assess-historical-patches).

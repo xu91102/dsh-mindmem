@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { type Cost, type Message, openGateway } from '../v38/live-gateway.ts'
 
-export type Send = (messages: Message[], maxTokens?: number, signal?: AbortSignal) => Promise<{ content: string; cost: Cost }>
+export type Send = (messages: Message[], maxTokens?: number, signal?: AbortSignal, chargeTruncation?: boolean) => Promise<{ content: string; cost: Cost }>
 
 /** All adapters share request settings, response validation, a hard cap and a private ledger. */
 export function metered(path: string) {
@@ -9,10 +9,10 @@ export function metered(path: string) {
   const costs: Cost[] = []
   let count = 0
   let failure: unknown
-  const send: Send = async (messages, maxTokens = 1024, signal) => {
+  const send: Send = async (messages, maxTokens = 1024, signal, chargeTruncation) => {
     if (failure) throw failure
     try {
-      const result = await gateway.send(String(++count), 'select', messages, maxTokens, signal)
+      const result = await gateway.send(String(++count), 'select', messages, maxTokens, signal, chargeTruncation)
       costs.push(result.cost)
       return result
     } catch (error) {

@@ -90,3 +90,36 @@ it('charges a non-stop actor response to exactly its own failed attempt', async 
   }
   expect(() => checkInterruptedActor([pass, { edit: 'a', verdict: 'invalid edit' }], 1, 1)).toThrow()
 })
+
+it('holds out all context projects and enforces the information budget', async () => {
+  const { contextStats } = await import('../research/fidelity/repair/stats.ts')
+  const load = (path: string) => JSON.parse(readFileSync(new URL('../research/fidelity/repair/' + path + '/cases.json', import.meta.url), 'utf8')).cases as
+    { id: string; project: string; targets: unknown[] }[]
+  const cohort = load('context')
+  const names = new Set(cohort.map(c => c.project))
+  const previous = JSON.parse(readFileSync(new URL('../research/fidelity/oss/sources.json', import.meta.url), 'utf8')) as { repo: string }[]
+  expect(names.size).toBe(16)
+  expect([...projects, ...[...load('patches'), ...load('recovery')].map(c => c.project),
+    ...previous.map(p => p.repo.split('/').at(-1)!)].filter(p => names.has(p))).toEqual([])
+  expect(new Set(cohort.map(c => c.id)).size).toBe(21)
+  expect(cohort.flatMap(c => c.targets)).toHaveLength(36)
+  const first = { reads: 1, review: true, observed: true }
+  const next = { reads: 0, review: false, observed: false }
+  expect(contextStats([[first, next], [first]])).toEqual({ expanded: 2, readings: 2, analyzed: 2, observedRetries: 1 })
+  expect(() => contextStats([[{ ...first, reads: 3 }]])).toThrow()
+})
+
+it('isolates review retention and preserves the measured failure even for an invalid draft', async () => {
+  const { retainFailures, withObservation } = await import('../research/fidelity/repair/jobs.ts')
+  expect(retainFailures('previous', 'context')).toBe(true)
+  expect(retainFailures('mindmem', 'context')).toBe(true)
+  expect(retainFailures('previous', 'recovery')).toBe(false)
+  expect(retainFailures('mindmem', 'recovery')).toBe(true)
+  expect(retainFailures('mindmem', 'patches')).toBe(false)
+  const initial = { exception: 'ValueError' as const }
+  const invalid = { verdict: 'invalid edit', patch: null }
+  const valid = { ...invalid, review: { basis: { stage: 'original', ...initial } } }
+  expect(withObservation([invalid, valid], initial)).toEqual([{ ...invalid, initial }, valid])
+  expect(withObservation([valid], initial)).toEqual([valid])
+  expect(withObservation([invalid], undefined)).toEqual([invalid])
+})

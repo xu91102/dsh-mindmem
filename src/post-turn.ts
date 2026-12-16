@@ -10,8 +10,8 @@ import type { Session, SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-sess
 import { z } from 'zod'
 import type { Config } from './index.ts'
 import { declinesMemory, privateInput } from './intake.ts'
-import { rejectionReason, type PatchProblem } from './repair.ts'
-import { confirmsPatch, parsePatch, type HistoricalPatch } from './patch.ts'
+import { readPatchReceipt, type PatchProblem } from './repair.ts'
+import { parsePatch, type HistoricalPatch } from './patch.ts'
 import { request, type Evidence } from './reasoner.ts'
 import { revision, dimension, type DevDimension } from './slots.ts'
 import { fingerprint, keySchema, sensitive, type EvidenceAnchor, type FileRef } from './state.ts'
@@ -38,6 +38,8 @@ export interface ObservedToolEvent {
   incomplete?: boolean
   edit?: HistoricalPatch
   confirmed?: boolean
+  reviewed?: true
+  diagnosedRetry?: true
   rejection?: PatchProblem
 }
 
@@ -245,14 +247,15 @@ export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/cal
     : rawContentBlocksText(event.data.message.content) + (event.data.error?.code ? ' [' + event.data.error.code + ']' : '')
   const edit = event.type === 'tool/call' && !isSensitive && trace.verifiedPatchTools?.includes(event.data.name)
     ? parsePatch(event.data.arguments) : undefined
-  const confirmed = event.type === 'tool/result' && call?.edit && !isError && !isSensitive
-    && confirmsPatch(rawContentBlocksText(event.data.message.content))
-  // A malformed retry can still have a trustworthy rejection. Only parseable calls can supply edit evidence.
-  const rejection = trace.learnPatchFailures && event.type === 'tool/result' && call?.name
-    && trace.verifiedPatchTools?.includes(call.name) && !call.sensitive
-    && outcome === 'failed' && !isSensitive ? rejectionReason(rawContentBlocksText(event.data.message.content)) : undefined
+  const receipt = event.type === 'tool/result' && call?.name && trace.verifiedPatchTools?.includes(call.name)
+    && !call.sensitive && !isSensitive ? readPatchReceipt(rawContentBlocksText(event.data.message.content), trace.learnPatchFailures) : undefined
+  const confirmed = receipt?.verified && call?.edit && !isError
+  // A malformed retry may still have a reliable rejection, but cannot supply an edit.
+  const rejection = trace.learnPatchFailures && receipt && !receipt.verified && outcome === 'failed' ? receipt.reason : undefined
   trace.tools.push({
     ...(rejection ? { rejection } : {}),
+    ...(receipt?.review ? { reviewed: true } : {}),
+    ...(receipt?.review?.basis.stage === 'rejected' ? { diagnosedRetry: true } : {}),
     ...(edit ? { edit } : {}),
     ...(confirmed ? { confirmed: true } : {}),
     seq: event.seq,

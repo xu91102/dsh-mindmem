@@ -55,3 +55,15 @@ export function checkInterruptedActor(attempts: RepairRow['attempts'], shared: n
   const item = attempts[shared + call - 1]
   assert(item?.edit === null && item.verdict === 'invalid edit')
 }
+
+/** Count accepted reads and typed observations, independently of whether a subsequent edit passed. */
+export function contextStats(rows: { reads: number; review: boolean; observed: boolean }[][]) {
+  const attempts = rows.flat()
+  for (const a of attempts) assert(Number.isInteger(a.reads) && a.reads >= 0 && a.reads <= 2)
+  return {
+    expanded: rows.filter(r => r.some(a => a.reads > 0)).length,
+    readings: attempts.reduce((total, a) => total + a.reads, 0),
+    analyzed: attempts.filter(a => a.review).length,
+    observedRetries: rows.filter(r => r.length === 2 && r[0]!.observed).length,
+  }
+}

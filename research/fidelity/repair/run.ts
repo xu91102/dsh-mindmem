@@ -18,12 +18,15 @@ import { model } from '../../v38/live-gateway.ts'
 import { comparator, codingPolicy, metered, type Comparator } from '../compare.ts'
 
 import { dirname } from 'node:path'
-import { arms, patches, recovery, coldInput, planFor, problem, digest, edit, execute, policy, schedule, source, type Edit, type Job } from './jobs.ts'
+import { arms, patches, recovery, contextStudy, retainFailures, withObservation, coldInput, planFor, problem, digest, edit, inspect, evaluate, policy, contextActor, schedule, source, type Edit, type Job } from './jobs.ts'
 
 const patchPolicy = codingPolicy + ' For each successful bug fix keep the precise task, file version, verified line range and literal replacement code in JSON for reuse on repeat or backport. Preserve indentation and distinguish different fixes in one file.'
 
 const recoveryPolicy = patchPolicy.replace(' and failed attempts', '')
   + ' Keep the first failed edit and rejection reason for unresolved tasks as counterexamples only. Prefer later verified corrections.'
+
+const contextPolicy = recoveryPolicy
+  + ' Preserve the tested condition, observed failure and the model explanation for each repair. Treat hypotheses as tentative.'
 
 const [arm, project, trialText, directory] = process.argv.slice(2)
 assert(arm && arms.some(name => name === arm) && project && directory && process.env.MINDMEM_REPAIR_LIVE === 'yes')
@@ -47,7 +50,27 @@ let recall = ''
 let reply = ''
 let patch: Edit | null = null
 let failure: unknown
-let attempts: { patch: Edit | null; verdict: string }[] = []
+type Attempt = ReturnType<typeof evaluate> & { patch: Edit | null; review?: memory.PatchReview }
+let attempts: Attempt[] = []
+let inspection: ReturnType<typeof inspect> | undefined
+let review: memory.PatchReview | undefined
+let expansions: { ids: number[]; digest: string }[] = []
+
+async function ask(system: string, data: object, signal?: AbortSignal): Promise<unknown> {
+  const messages = [{ role: 'system' as const, content: system }, { role: 'user' as const, content: JSON.stringify(data) }]
+  // All arms run sequentially within this project/trial. Share only the empty-store job.
+  const cold = patches && task === jobs[0]
+  const cache = join(out, 'cold-' + project + '-' + trial + '-' + digest(JSON.stringify(messages)))
+  let answer: string
+  if (cold && existsSync(cache)) {
+    shared++
+    answer = readFileSync(cache, 'utf8')
+  } else {
+    answer = (await meter.send(messages, 1024, signal, contextStudy)).content
+    if (cold) writeFileSync(cache, answer, { flag: 'wx', mode: 0o600 })
+  }
+  try { return JSON.parse(answer) } catch { return null }
+}
 
 async function choose(signal?: AbortSignal) {
   counters.actor++
@@ -59,20 +82,19 @@ async function choose(signal?: AbortSignal) {
     window: plan.window, instruction: plan.instruction,
     correction: last && plan.retry(last.patch, problem(plan, last.patch, last.verdict)),
   }
-  const content = JSON.stringify({ task: task.text, context, constraints, memory: recall.slice(0, 8000), attempts })
-  const messages = [{ role: 'system' as const, content: policy }, { role: 'user' as const, content }]
-  // All arms run sequentially within this project/trial. Share only the empty-store job.
-  const cold = patches && task === jobs[0]
-  const cache = join(out, 'cold-' + project + '-' + trial + '-' + digest(JSON.stringify(messages)))
-  let answer: string
-  if (cold && existsSync(cache)) {
-    shared++
-    answer = readFileSync(cache, 'utf8')
-  } else {
-    answer = (await meter.send(messages, 1024, signal)).content
-    if (cold) writeFileSync(cache, answer, { flag: 'wx', mode: 0o600 })
-  }
-  try { return edit.safeParse(JSON.parse(answer)).data ?? null } catch { return null }
+  const input = { task: task.text, context, constraints, memory: recall.slice(0, 8000), attempts }
+  if (!inspection) return edit.safeParse(await ask(policy, input, signal)).data ?? null
+  const { inquiry, initial } = inspection
+  const basis = last?.fault ? { stage: 'rejected', ...last.fault } : { stage: 'original', ...initial }
+  const selection = await ask(inquiry.instruction, { ...input, basis, menu: inquiry.menu }, signal)
+  const expanded = inquiry.expand(selection)
+  expansions.push({ ids: expanded.map(e => e.id), digest: digest(JSON.stringify(expanded)) })
+  const draft = await ask(contextActor + ' ' + inquiry.analysisInstruction, { ...input, basis, expanded }, signal)
+  review = undefined
+  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return null
+  const { hypothesis, ...proposal } = draft as Record<string, unknown>
+  review = memory.patchReview(basis, hypothesis)
+  return edit.safeParse(proposal).data ?? null
 }
 
 class Runner extends MockAdapter {
@@ -111,7 +133,7 @@ class Runner extends MockAdapter {
 async function init() {
   if (!dsh) {
     const make = await comparator(48626, meter.send)
-    db = make('team-' + project, arm === 'coding' ? (recovery ? recoveryPolicy : patches ? patchPolicy : codingPolicy) : undefined)
+    db = make('team-' + project, arm === 'coding' ? (contextStudy ? contextPolicy : recovery ? recoveryPolicy : patches ? patchPolicy : codingPolicy) : undefined)
   }
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true, tools: { mode: 'native' } })
   await ctx.plugin(AgentLoop, {})
@@ -128,11 +150,14 @@ async function init() {
     execute: async args => {
       try {
         assert.deepEqual(args, { file: task.path, patch })
-        const verdict = execute(inputs, task, patch)
-        attempts.push({ patch, verdict })
+        const result = evaluate(inputs, task, patch)
+        attempts.push({ patch, ...result, ...(review ? { review } : {}) })
+        const { verdict } = result
+        const retain = arm === 'mindmem' ? review : undefined
+        if (contextStudy && verdict === 'passed') return memory.patchVerified(retain)
         if (recovery && verdict !== 'passed') {
           const plan = planFor(source(inputs, task).context)
-          return memory.patchRejection(problem(plan, patch, verdict))
+          return memory.patchRejection(problem(plan, patch, verdict), retain)
         }
         return verdict === 'passed' ? (patches ? '{"verified":true}' : 'regression passed') : verdict + '\n[exit code: 1]'
       } catch (error) { failure = error; throw error }
@@ -142,7 +167,7 @@ async function init() {
   if (dsh) await ctx.plugin(memory, {
     postTurnLessons: true, preflightLessons: patches || arm === 'mindmem', directLessonLimit: 12,
     ...(recovery || (patches && arm === 'mindmem') ? { verifiedPatchTools: ['check_patch'] } : {}),
-    learnPatchFailures: recovery && arm === 'mindmem',
+    learnPatchFailures: retainFailures(arm, process.env.MINDMEM_REPAIR_COHORT),
     modelDirectory: '', consolidateEvery: 6, consolidationWindow: 20, maxEvidence: 16,
     recentTurns: 10, role: 'DSH coding assistant', maxCandidates: 20, simpleCandidates: 8,
     simpleMaxTokens: 1024, maxAgeMs: 7776000000, maxEntries: 96, maxInputBytes: 262144,
@@ -175,6 +200,9 @@ async function run(job: Job, i: number) {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, file)
   attempts = []
+  inspection = contextStudy ? inspect(inputs, job) : undefined
+  expansions = []
+  review = undefined
   reply = ''
   recall = db ? await db.search(job.text) : ''
   const { agent } = await ctx.agents.create({
@@ -190,13 +218,14 @@ async function run(job: Job, i: number) {
   const history = recovery ? attempts.map(a => a.verdict === 'passed' ? a :
     { ...a, reason: problem(planFor(context), a.patch, a.verdict) }) : attempts
   const transcript = [{ role: 'user' as const, content: job.text },
-    { role: 'assistant' as const, content: JSON.stringify(history) + '\n' + reply }]
+    { role: 'assistant' as const, content: JSON.stringify(withObservation(history, inspection?.initial)) + '\n' + reply }]
   if (db) await db.add(transcript)
   meter.check()
 
   const probe = patches ? { memory: recall.slice(0, 8000),
     stored: job.phase === 'initial' && (recovery || attempts.at(-1)?.verdict === 'passed') ? await inspectStore(i) : '' } : undefined
-  const row = { probe, id: job.id, phase: job.phase, input: digest(JSON.stringify([job.text, context])),
+  const investigation = inspection ? { initial: inspection.initial, expansions } : undefined
+  const row = { probe, investigation, id: job.id, phase: job.phase, input: digest(JSON.stringify([job.text, context])),
     attempts, recall: digest(recall.slice(0, 8000)), chars: recall.slice(0, 8000).length,
     checked: dsh && recall.includes('"applicability":'), adapt: dsh && recall.includes('"mode":"adapt"') }
   appendFileSync(join(prefix, 'rows.jsonl'), JSON.stringify(row) + '\n', { mode: 0o600 })
