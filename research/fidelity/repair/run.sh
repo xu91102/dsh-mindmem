@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+test "${MINDMEM_REPAIR_LIVE:-}" = yes
+: "${MAGPIE_GATEWAY_KEY:?Configure gateway}" "${RUN:?Use a new external directory inside the prepared folder}"
+export MINDMEM_SYNTHETIC_LIVE=yes
+parent=$(cd "$(dirname "$RUN")" && pwd -P)
+RUN="$parent/$(basename "$RUN")"
+case "$RUN/" in "$(pwd -P)"/*) exit 1;; esac
+test -x "$parent/py/bin/python" && test -d "$parent/upstream" || exit 1
+mkdir -m 700 "$RUN"
+shasum -a 256 src/*.ts plugins/mindmem/*.ts research/fidelity/repair/{jobs.ts,run.ts,cases.json,worker.py,protocol.md,requirements.txt,prepare.py} tests/fixtures/mock-adapter.ts research/fidelity/compare.ts research/v38/mem0/*.ts research/v38/live-gateway.ts >"$RUN/versions"
+if [[ "${MINDMEM_REPAIR_COHORT:-}" = patches || "${MINDMEM_REPAIR_COHORT:-}" = recovery || "${MINDMEM_REPAIR_COHORT:-}" = context || "${MINDMEM_REPAIR_COHORT:-}" = trust ]]; then
+  shasum -a 256 research/fidelity/oss/stats.ts research/fidelity/repair/{run.sh,score.ts,stats.ts,"$MINDMEM_REPAIR_COHORT"/{cases.json,protocol.md,requirements.txt}} >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_REPAIR_COHORT:-}" = context || "${MINDMEM_REPAIR_COHORT:-}" = trust ]]; then
+  shasum -a 256 research/fidelity/repair/context/observe.py >>"$RUN/versions"
+fi
+export RUN
+node --input-type=module -e '
+  import { arms, projects } from "./research/fidelity/repair/jobs.ts"
+  for (let trial = 0; trial < 3; trial++) {
+    for (const [i, project] of projects.entries()) {
+      console.log(project, trial, ...arms.map((_, k) => arms[(k+i+trial)%arms.length]))
+    }
+  }
+' | xargs -n 6 -P 6 bash -ec '
+  project=$1 trial=$2
+  shift 2
+  for arm in "$@"; do
+    node --experimental-transform-types research/fidelity/repair/run.ts "$arm" "$project" "$trial" "$RUN" > "$RUN/$arm-$project-$trial.log" 2>&1
+  done
+' _

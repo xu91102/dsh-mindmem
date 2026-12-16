@@ -16,6 +16,10 @@ const result = z.object({
   }),
 })
 
+const repairOutput = result.extend({
+  choices: z.tuple([z.object({ finish_reason: z.enum(['stop', 'length']), message: z.object({ content: z.string() }) })]),
+})
+
 /** Reserve each attempt before sending, including a timeout or malformed response. Never retry silently. */
 export function openGateway(path: string, limit: 115 | 300 = 300) {
   const apiKey = process.env.MAGPIE_GATEWAY_KEY
@@ -26,7 +30,7 @@ export function openGateway(path: string, limit: 115 | 300 = 300) {
   const record = db.prepare('UPDATE attempts SET cost=? WHERE id=?')
   return {
     close() { db.close() },
-    async send(experiment: string, stage: Cost['stage'], messages: Message[], maxTokens: number, signal?: AbortSignal) {
+    async send(experiment: string, stage: Cost['stage'], messages: Message[], maxTokens: number, signal?: AbortSignal, chargeTruncation = false) {
       const { changes, lastInsertRowid } = reserve.run(experiment, stage, limit)
       assert.equal(changes, 1, 'Request limit exhausted')
       const started = performance.now()
@@ -40,7 +44,7 @@ export function openGateway(path: string, limit: 115 | 300 = 300) {
         }),
       })
       assert(response.ok, 'Local gateway returned HTTP ' + response.status)
-      const reply = result.parse(await response.json())
+      const reply = (chargeTruncation ? repairOutput : result).parse(await response.json())
       const cached = reply.usage.prompt_tokens_details?.cached_tokens
       const cost: Cost = {
         stage, input: reply.usage.prompt_tokens, output: reply.usage.completion_tokens,
@@ -48,7 +52,7 @@ export function openGateway(path: string, limit: 115 | 300 = 300) {
         ms: Math.round(performance.now() - started), model: reply.model,
       }
       record.run(JSON.stringify(cost), lastInsertRowid)
-      return { content: reply.choices[0].message.content, cost }
+      return { content: reply.choices[0].finish_reason === 'stop' ? reply.choices[0].message.content : '', cost }
     },
   }
 }

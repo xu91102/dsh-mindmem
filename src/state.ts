@@ -22,24 +22,76 @@ export const factSchema = z.strictObject({
   quote: z.string().trim().min(1),
 })
 
+export const evidenceAnchor = z.strictObject({
+  seq: z.int().nonnegative(),
+  time: z.int().nonnegative(),
+  type: z.enum(['tool/call', 'tool/result']),
+  digest: z.string().regex(/^[a-f0-9]{64}$/u),
+})
+
+/** Verified execution event anchor referenced by a post-turn lesson. */
+export type EvidenceAnchor = z.infer<typeof evidenceAnchor>
+
+export const fileRef = z.strictObject({
+  path: z.string().trim().min(1),
+  digest: z.string().regex(/^[a-f0-9]{64}$/u),
+})
+
+/** Repo-relative file digest snapshot used to detect stale lessons on recall. */
+export type FileRef = z.infer<typeof fileRef>
+
+export const sourceKindSchema = z.enum(['user', 'command', 'execution'])
+
+/** Origin track for a persisted memory record. */
+export type SourceKind = z.infer<typeof sourceKindSchema>
+
 const entry = factSchema.omit({ quote: true }).extend({
   synthesis: z.strictObject({
     dimension, cue: z.string().trim().min(1), links: z.array(z.string().min(1)).min(1),
   }).nullable().optional(),
   pinned: z.boolean().optional(),
   manual: z.boolean().optional(),
+  sourceKind: sourceKindSchema.optional(),
+  // Earlier feedback includes tool outages and checks on other requests.
+  verifiedReplays: z.strictObject({
+    passed: z.int().nonnegative(), failed: z.int().nonnegative(),
+  }).optional(),
+  feedback: z.strictObject({
+    successCount: z.int().nonnegative(), failureCount: z.int().nonnegative(),
+    lastAttemptAt: z.int().nonnegative(), lastVerifiedAt: z.int().nonnegative().optional(),
+    needsReview: z.boolean(),
+  }).optional(),
+  evidence: z.array(evidenceAnchor).min(1).max(4).optional(),
+  fileRefs: z.array(fileRef).max(6).optional(),
+  filesUnverified: z.literal(true).optional(),
   vector: z.array(z.number().min(-1).max(1)).length(512).optional(),
   digest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
   start: z.int().nonnegative(), length: z.int().positive(),
   session: z.string().min(1), seq: z.int().nonnegative(), time: z.int().nonnegative(),
+}).superRefine((val, ctx) => {
+  if (val.sourceKind !== 'execution') return
+  if (!val.key.startsWith('lesson:')) {
+    ctx.addIssue({ code: 'custom', path: ['key'], message: 'Execution entries require a lesson: key' })
+  }
+  if (val.kind !== 'lesson') {
+    ctx.addIssue({ code: 'custom', path: ['kind'], message: 'Execution entries require lesson kind' })
+  }
+  if (!val.evidence?.length) {
+    ctx.addIssue({ code: 'custom', path: ['evidence'], message: 'Execution entries require >= 1 evidence anchor' })
+  }
 })
 
 /** A quote is usable only with its exact source event. */
 export type MindMemEntry = z.infer<typeof entry>
 
+/** Only automatic execution sources can belong to the reserved patch namespace. */
+export function isPatch(row: Pick<MindMemEntry, 'sourceKind' | 'key'>) {
+  return row.sourceKind === 'execution' && /^lesson:(?:patch|rejected)-[a-f0-9]{24}-[a-f0-9]{32}$/u.test(row.key)
+}
+
 /** Memory revisions are independent of the Session format. */
 export const spec = defineDomain({
-  name: 'mindmem', version: 2, compatibleVersions: [1], layout: 'per-record',
+  name: 'mindmem', version: 4, compatibleVersions: [1, 2, 3], layout: 'per-record',
   tables: { projects: domainTable<string, MindMemEntry[]>(z.array(entry)) },
 })
 
@@ -81,7 +133,17 @@ export class Projects {
    */
   async read(cwd: string): Promise<MindMemEntry[]> {
     await this.tail
+    return this.snapshot(cwd, Date.now())
+  }
+
+  /** Read linked and local eligibility at the same point after pending mutations. */
+  async readTogether(directories: string[]) {
+    await this.tail
     const now = Date.now()
+    return new Map(directories.map(cwd => [cwd, this.snapshot(cwd, now)]))
+  }
+
+  private snapshot(cwd: string, now: number) {
     const table = this.domain.table('projects')
     return [fingerprint(cwd), 'lesson:' + fingerprint(cwd), 'global'].flatMap(id =>
       trimEntries((table.get(id) ?? []).filter(item => bucket(cwd, item.key) === id
@@ -118,11 +180,13 @@ export class Projects {
    * @param key - User-addressable memory key.
    * @param previous - Revision seen before selection, absent for new keys.
    * @param value - Replacement with transient quote and write origin, absent for deletion.
+   * @param unavailable - Unverifiable revisions excluded from quote deduplication.
+   * @param check - Terminal check time for a correction, or a review added to an identical patch.
    * @returns False if a concurrent correction won.
    */
   change(
     cwd: string, key: string, previous: MindMemEntry | undefined, value?: MindMemEntry & { quote: string; manual: boolean },
-    unavailable?: ReadonlySet<string>,
+    unavailable?: ReadonlySet<string>, check?: number | { enrichAt: number },
   ): Promise<boolean> {
     const table = this.domain.table('projects')
     const id = bucket(cwd, key)
@@ -130,16 +194,28 @@ export class Projects {
       const now = Date.now()
       const entries = table.get(id) ?? []
       const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
-      if (value && !value.manual && current && (current.pinned || current.manual !== false)) return false
+      if (value && !value.manual && current
+        && (current.pinned || current.manual !== false || ((value.sourceKind === 'execution') !== (current.sourceKind === 'execution')))) {
+        return false
+      }
       if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
+      // Feedback changes independently of revision. A later revalidation wins over slow reflection.
+      if (typeof check === 'number' && current?.feedback && (current.feedback.lastAttemptAt > check
+        || (current.feedback.lastAttemptAt === check && !current.feedback.needsReview))) return false
+      if (typeof check === 'object' && (!current || !isPatch(current) || current.feedback?.needsReview
+        || (current.feedback && current.feedback.lastAttemptAt > check.enrichAt))) return false
       const rest = entries.filter(item => item.key !== key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (value) {
         const { quote, manual, ...row } = value
         const digest = fingerprint(quote)
-        if (!manual && !current && rest.some(item => item.digest === digest && !unavailable?.has(revision(item)))) return true
+        if (!manual && !current && !isPatch(row) && rest.some(item => !isPatch(item) && item.digest === digest && !unavailable?.has(revision(item)))) return true
         const vector = await this.encoder?.encode(row.cue + '\n' + quote)
         const pinned = row.pinned ?? current?.pinned
         const next: MindMemEntry = { ...row, manual, digest, vector }
+        if (typeof check === 'object' && current?.feedback) {
+          next.feedback = current.feedback
+          if (current.verifiedReplays) next.verifiedReplays = current.verifiedReplays
+        }
         if (pinned) next.pinned = true
         else delete next.pinned
         rest.unshift(next)
@@ -154,6 +230,35 @@ export class Projects {
       return true
     })
     this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })
+    return pending
+  }
+
+  /** Serialize a single reuse outcome against the exact version shown to the agent. */
+  feedback(cwd: string, seen: MindMemEntry, passed: boolean, time: number, checkedPatch = false): Promise<void> {
+    const pending = this.tail.then(async () => {
+      const table = this.domain.table('projects')
+      const id = bucket(cwd, seen.key)
+      const entries = table.get(id) ?? []
+      const current = entries.find(row => revision(row) === revision(seen))
+      if (!current || current.sourceKind !== 'execution' || current.manual !== false) return
+      const old = current.feedback
+      const feedback = {
+        successCount: (old?.successCount ?? 0) + Number(passed),
+        failureCount: (old?.failureCount ?? 0) + Number(!passed),
+        lastAttemptAt: Math.max(time, old?.lastAttemptAt ?? 0),
+        lastVerifiedAt: passed ? Math.max(time, old?.lastVerifiedAt ?? 0) : old?.lastVerifiedAt,
+        needsReview: old && old.lastAttemptAt > time ? old.needsReview : !passed,
+      }
+      const next = { ...current, feedback }
+      if (checkedPatch && isPatch(current)) {
+        next.verifiedReplays = {
+          passed: (current.verifiedReplays?.passed ?? 0) + Number(passed),
+          failed: (current.verifiedReplays?.failed ?? 0) + Number(!passed),
+        }
+      }
+      await table.put(id, entries.map(row => row === current ? next : row))
+    })
+    this.tail = pending.catch(() => { /* Caller logs failed feedback. */ })
     return pending
   }
 
@@ -235,6 +340,7 @@ function tier(item: MindMemEntry): number {
   if (item.pinned) return 2
   // Version 1 did not track manual edits. Preserve entries of unknown origin.
   if (item.manual !== false) return 1
+  if (isPatch(item) && item.key.startsWith('lesson:rejected-')) return -1
   return 0
 }
 

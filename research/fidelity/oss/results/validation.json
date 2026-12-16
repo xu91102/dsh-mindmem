@@ -1,0 +1,896 @@
+{
+  "cohort": "validation",
+  "recheck": false,
+  "model": "workbuddy/deepseek-v4.1-flash",
+  "versions": {
+    "src/adaptive.ts": "6d13fbd81b992f65138dc94fab80c23e87d9e59281f86fc6ca203a2517cb8f4c",
+    "src/assets.ts": "f4ce1b1d4f5da9f6a10445bdd72b7bec8051ffe8adaba9b536915f0e23883097",
+    "src/calendar.ts": "26268baf87e72434486adb713152cfe9749893c50589290037d54791e1eb9f1c",
+    "src/declaration.ts": "2ac4922838ae100df110a74ed554d3b73ba888a3aedd994bacc1b6fff4e5f1ae",
+    "src/evidence.ts": "e1a720dffe3f6500fb997e2b7717e7fd27d97260391e42144bd8952ddb343ec0",
+    "src/index.ts": "9b75350013e919882ef3d7719255699bbdd4b32d2c8e567d951c0b482705a8b7",
+    "src/intake.ts": "f5098222bcc80e3781819647e7452e9bd75f5137ef1b4bb6c37da5506c1a5e49",
+    "src/links.ts": "6b009dc48c34f8b100f33fb5fd02ab59cf7b4a474969667eeba6a8efac52257a",
+    "src/post-turn.ts": "7b71a0aa6647b4a495cd6685322d02a6b20c7f8e2c1b1ba9c8b6a067b658db66",
+    "src/reasoner.ts": "c4a4cea44dc6b3c15bbeed7be4aea47294b7729e3a9cb0e450019dd61e723eed",
+    "src/retrieval.ts": "c5c42fce3dcccead81467fbea185e897dee9dfd69e69d415e234594865858cc3",
+    "src/semantic.ts": "c43012980e0576477fb93391855890a2a91f3407956ce5aba3c97a7553cb5176",
+    "src/slots.ts": "46245f8a495c8f83493fcb2cdd2b4c262126d699111ee954cbece1879c9b49ae",
+    "src/state.ts": "023d54459d6a2e8ed9ff4e3ebb71fee87b0d867f3e12c7bf3afe28fb2eeb5aca",
+    "src/structured.ts": "561adf0f964930c796fc5fd8930ed7ca087220ebc1dcecb27db05863af6ea7dc",
+    "plugins/mindmem/hook.ts": "f34d069a53791a4bc8ab7ff3aa488dccbf265d578001abc0277ebf49d31e37d1",
+    "plugins/mindmem/intent.ts": "9dfa083fc624512b75238767718282fe7b474568557b74ba746efb75ff7d2336",
+    "plugins/mindmem/ranking.ts": "1fa81aa612204e3d56bde68388713c155a2e5f3f6da9396403acd4d9dfd88e5e",
+    "plugins/mindmem/sensitive.ts": "ccdfa0df0ff7f1295d26a1f85039e6e3e893e402dd8a918540d3ad3c29b7bcc4",
+    "plugins/mindmem/store.ts": "1d651c2df76d49ec31ac69c105ce54f6f7881ae978eda2562d939c8d6ca7db8b",
+    "research/fidelity/oss/cases.ts": "c85e24372c77176900eee8cfd4838d6a3fa247b48bde4d3769b671ae5809cf5d",
+    "research/fidelity/oss/run.ts": "e1f0c66ce3eef03760ec1cd03ea2c401d0ebac7623443d5a4fe1e0e57dc72701",
+    "research/fidelity/oss/sources.json": "724108eb9a22db61ac5fca9462ed0b2072cb776bd1b8525fcfaf520fbf78e36a",
+    "research/fidelity/compare.ts": "279a31c6b88299e7e96ced8ea70d766406554361802d28d8f08c65ad4f5789e8",
+    "research/v38/mem0/automatic.ts": "7ff2c7f0792eb093923f5da17a44b1e2a8705618335d34f5e302b6c2ff4faba8",
+    "research/v38/mem0/client.ts": "8bcc8a33e324017fdd996862b5bdbb71158bba5be70f5c5724242291c2521923",
+    "research/v38/mem0/compare.ts": "6d3ce47882a37936a82dcade4dbadf90c39ff170c552f364bc8d63fbd9041165",
+    "research/v38/live-gateway.ts": "96ea10938f8fce9f95278fccba6d5632ae8406f0376f00f91671c45ca516d6c2"
+  },
+  "expected": [
+    "63d63d2f92f9a71a71",
+    "a7da7d639639eb1eb1",
+    "78e78e34a34abc2bc2",
+    "7d27d239e39eb16b16",
+    "29f29fe5be5b6d36d3",
+    "35c35cf18f18790790",
+    "f61f61b2db2d3a53a5",
+    "24d24de09e09681681",
+    "4a34a306f06f8e78e7",
+    "c36c368f28f207a07a",
+    "79079035c35cbd4bd4",
+    "e35e35af1af1279279"
+  ],
+  "histories": [
+    "1f3eaf557f4ec3844eab6212ac8ca147d6378a44863d356869a6138fbc626f7d",
+    "12f91c6a503dc08fdc28defdd528916374fb94cb79402a3dbc8d19cd184edf7c",
+    "3fbd5a754e0a8a8ee5869c109ff751332b52d64abff32288274489db7dfc4684",
+    "ff913f41dff0375f3c05dfef54cfce52fcb536ffb49e9ae1537ad3c82379d721",
+    "446aa6803903c17e1d0e791b2ca6e11a1f0c1c833a0e2543aa73cd9b123b5aa4",
+    "57a4ed2c345b93448128f64dfbbb603be32ea76b35d7398ddc395c6997ad9024",
+    "c25f41fdf21396e385ec2d48f3f62d6d3d339bb9fffca633213aa0e9531149eb",
+    "07dfb2fac6ab1c689e590ad88b6cc6876d83a4d3528d59cb600c20c670052129",
+    "dbe361c9d3fdf9768ecf3fe5e1831d1eb098f012221460e8a5b3313876c6a337",
+    "e9a1804a625194ea70886cb0354571eda2284015fc33d3de8ba52c47d41f8b65",
+    "a8ceb16a155b3ad8721f268eea4629f6eac346693bb85423112d0c7b65f74693",
+    "8acc67e88946b6d8fc10a4bf65e22761b5d533461d847a183742d73db2410645"
+  ],
+  "results": {
+    "pr10": {
+      "tasks": 216,
+      "first": 59,
+      "passed": 68,
+      "invalid": 0,
+      "attempts": 373,
+      "phases": {
+        "transfer": {
+          "tasks": 36,
+          "first": 8,
+          "passed": 8,
+          "invalid": 0,
+          "attempts": 64
+        },
+        "migration": {
+          "tasks": 72,
+          "first": 20,
+          "passed": 23,
+          "invalid": 0,
+          "attempts": 124
+        },
+        "repeat": {
+          "tasks": 108,
+          "first": 31,
+          "passed": 37,
+          "invalid": 0,
+          "attempts": 185
+        }
+      },
+      "byProject": [
+        4,
+        7,
+        3,
+        8,
+        13,
+        8,
+        2,
+        8,
+        0,
+        4,
+        8,
+        3
+      ],
+      "tokens": 669158,
+      "cached": 228096,
+      "requests": 731,
+      "related": 142,
+      "feedback": 78,
+      "tests": 9023,
+      "details": [
+        {
+          "actions": "9d dd d dd dd d 99 9d 9 9c 99 ff d1 1f 1 1d 1d 99",
+          "tokens": 58356,
+          "cached": 26368,
+          "requests": 60,
+          "related": 16,
+          "feedback": 10,
+          "tests": 996
+        },
+        {
+          "actions": "9d d4 17 31 7 d 9b 3 9 93 3 15 d9 15 1 1b 30 1",
+          "tokens": 59742,
+          "cached": 12032,
+          "requests": 60,
+          "related": 12,
+          "feedback": 4,
+          "tests": 772
+        },
+        {
+          "actions": "ee eb 17 eb e5 e ae ee a 14 aa 55 14 ea a6 2e 14 2",
+          "tokens": 54875,
+          "cached": 20224,
+          "requests": 60,
+          "related": 13,
+          "feedback": 2,
+          "tests": 741
+        },
+        {
+          "actions": "22 23 2 26 11 2 e6 ee e 17 e2 e 66 1 6 6e 1 6",
+          "tokens": 59718,
+          "cached": 20608,
+          "requests": 60,
+          "related": 15,
+          "feedback": 10,
+          "tests": 400
+        },
+        {
+          "actions": "f4 ff f f2 9 f e 5 b bb 5 b 22 9d 3 3f d 3",
+          "tokens": 72611,
+          "cached": 20224,
+          "requests": 63,
+          "related": 18,
+          "feedback": 12,
+          "tests": 1148
+        },
+        {
+          "actions": "c4 ac c 13 11 c 15 c3 15 3b 8a c8 7 04 80 7 c7 0",
+          "tokens": 64305,
+          "cached": 20352,
+          "requests": 63,
+          "related": 14,
+          "feedback": 10,
+          "tests": 2194
+        },
+        {
+          "actions": "35 34 34 16 34 35 14 35 17 1b bb 15 15 33 3d 3 11 73",
+          "tokens": 33465,
+          "cached": 10624,
+          "requests": 61,
+          "related": 0,
+          "feedback": 0,
+          "tests": 1350
+        },
+        {
+          "actions": "d7 dd d d3 34 14 99 ba 9 9d 13 9 1d 8 1 35 8 1",
+          "tokens": 61997,
+          "cached": 17664,
+          "requests": 62,
+          "related": 13,
+          "feedback": 5,
+          "tests": 312
+        },
+        {
+          "actions": "11 14 17 10 11 11 14 99 11 17 14 17 94 17 14 92 1a 99",
+          "tokens": 36077,
+          "cached": 13952,
+          "requests": 60,
+          "related": 0,
+          "feedback": 0,
+          "tests": 288
+        },
+        {
+          "actions": "60 61 6 66 60 6 66 07 15 66 33 2 aa 6a 1e aa 2a ea",
+          "tokens": 57342,
+          "cached": 23424,
+          "requests": 61,
+          "related": 14,
+          "feedback": 8,
+          "tests": 285
+        },
+        {
+          "actions": "00 05 0 34 11 0 c0 c8 c 3 1e c b 4c 34 b 44 cc",
+          "tokens": 62520,
+          "cached": 22400,
+          "requests": 61,
+          "related": 13,
+          "feedback": 9,
+          "tests": 198
+        },
+        {
+          "actions": "55 50 5 55 55 5 55 55 59 55 17 99 35 35 9 99 99 33",
+          "tokens": 48150,
+          "cached": 20224,
+          "requests": 60,
+          "related": 14,
+          "feedback": 8,
+          "tests": 339
+        }
+      ]
+    },
+    "noFeedback": {
+      "tasks": 216,
+      "first": 59,
+      "passed": 67,
+      "invalid": 0,
+      "attempts": 373,
+      "phases": {
+        "transfer": {
+          "tasks": 36,
+          "first": 8,
+          "passed": 11,
+          "invalid": 0,
+          "attempts": 64
+        },
+        "migration": {
+          "tasks": 72,
+          "first": 20,
+          "passed": 20,
+          "invalid": 0,
+          "attempts": 124
+        },
+        "repeat": {
+          "tasks": 108,
+          "first": 31,
+          "passed": 36,
+          "invalid": 0,
+          "attempts": 185
+        }
+      },
+      "byProject": [
+        4,
+        8,
+        7,
+        6,
+        8,
+        9,
+        4,
+        6,
+        5,
+        2,
+        2,
+        6
+      ],
+      "tokens": 692065,
+      "cached": 244095,
+      "requests": 729,
+      "related": 173,
+      "feedback": 0,
+      "tests": 9273,
+      "details": [
+        {
+          "actions": "d9 05 34 16 04 15 2 dd 14 2 17 2d 14 a8 aa ea af a4",
+          "tokens": 56378,
+          "cached": 19200,
+          "requests": 62,
+          "related": 9,
+          "feedback": 0,
+          "tests": 1222
+        },
+        {
+          "actions": "dd dd d dd da d 99 99 9 97 93 9 1d b 99 1d b 1",
+          "tokens": 60060,
+          "cached": 16000,
+          "requests": 61,
+          "related": 18,
+          "feedback": 0,
+          "tests": 762
+        },
+        {
+          "actions": "e7 77 25 05 73 15 11 aa a 3 17 27 b 14 2 b 22 2",
+          "tokens": 57672,
+          "cached": 20479,
+          "requests": 61,
+          "related": 11,
+          "feedback": 0,
+          "tests": 717
+        },
+        {
+          "actions": "26 29 13 2b 16 2 ee ee e eb e9 e 10 66 6 6a 66 6",
+          "tokens": 63064,
+          "cached": 24448,
+          "requests": 61,
+          "related": 15,
+          "feedback": 0,
+          "tests": 451
+        },
+        {
+          "actions": "f4 f0 f ff f9 f f3 5 ff bf 5 b bb 34 3 33 d ff",
+          "tokens": 71626,
+          "cached": 21760,
+          "requests": 62,
+          "related": 17,
+          "feedback": 0,
+          "tests": 1446
+        },
+        {
+          "actions": "c5 c5 5c c1 5 c 15 1 cc 15 1 cc ca 9 cc 04 9 0",
+          "tokens": 71913,
+          "cached": 23936,
+          "requests": 62,
+          "related": 16,
+          "feedback": 0,
+          "tests": 1856
+        },
+        {
+          "actions": "15 15 1 13 11 1 d1 dd d 17 3d 14 14 d9 5 55 5d 14",
+          "tokens": 47571,
+          "cached": 16256,
+          "requests": 60,
+          "related": 13,
+          "feedback": 0,
+          "tests": 1416
+        },
+        {
+          "actions": "d5 d9 d dd dd d 99 d1 9 9d 96 9 1d 91 1 15 15 1",
+          "tokens": 48041,
+          "cached": 17920,
+          "requests": 60,
+          "related": 18,
+          "feedback": 0,
+          "tests": 312
+        },
+        {
+          "actions": "39 37 3 3a 61 3 37 3b 05 f4 15 f 77 b3 7 7a 14 7",
+          "tokens": 58765,
+          "cached": 24704,
+          "requests": 60,
+          "related": 14,
+          "feedback": 0,
+          "tests": 253
+        },
+        {
+          "actions": "66 60 6 62 64 15 29 33 a6 62 6e 30 ae 66 a af 05 11",
+          "tokens": 54338,
+          "cached": 23552,
+          "requests": 60,
+          "related": 13,
+          "feedback": 0,
+          "tests": 286
+        },
+        {
+          "actions": "00 0b 0 00 00 0 0c c0 11 cc 11 16 c0 40 01 12 14 36",
+          "tokens": 54449,
+          "cached": 19840,
+          "requests": 60,
+          "related": 11,
+          "feedback": 0,
+          "tests": 222
+        },
+        {
+          "actions": "55 95 5 55 55 5 15 15 1 11 11 1 59 99 9 99 95 9",
+          "tokens": 48188,
+          "cached": 16000,
+          "requests": 60,
+          "related": 18,
+          "feedback": 0,
+          "tests": 330
+        }
+      ]
+    },
+    "noLinks": {
+      "tasks": 216,
+      "first": 28,
+      "passed": 35,
+      "invalid": 0,
+      "attempts": 404,
+      "phases": {
+        "transfer": {
+          "tasks": 36,
+          "first": 2,
+          "passed": 5,
+          "invalid": 0,
+          "attempts": 70
+        },
+        "migration": {
+          "tasks": 72,
+          "first": 10,
+          "passed": 11,
+          "invalid": 0,
+          "attempts": 134
+        },
+        "repeat": {
+          "tasks": 108,
+          "first": 16,
+          "passed": 19,
+          "invalid": 0,
+          "attempts": 200
+        }
+      },
+      "byProject": [
+        4,
+        1,
+        3,
+        2,
+        2,
+        5,
+        9,
+        1,
+        3,
+        0,
+        0,
+        5
+      ],
+      "tokens": 515297,
+      "cached": 218878,
+      "requests": 727,
+      "related": 0,
+      "feedback": 36,
+      "tests": 10523,
+      "details": [
+        {
+          "actions": "16 16 1c 6 66 17 6a 11 11 aa 26 66 a af aa 15 a2 1",
+          "tokens": 48510,
+          "cached": 16768,
+          "requests": 61,
+          "related": 0,
+          "feedback": 9,
+          "tests": 1162
+        },
+        {
+          "actions": "17 35 00 11 05 14 fa 10 57 13 17 16 98 30 35 34 fc 1",
+          "tokens": 39062,
+          "cached": 17408,
+          "requests": 60,
+          "related": 0,
+          "feedback": 0,
+          "tests": 826
+        },
+        {
+          "actions": "11 17 15 11 14 10 17 11 45 3 33 dd b 14 bb b b5 b7",
+          "tokens": 42739,
+          "cached": 15742,
+          "requests": 60,
+          "related": 0,
+          "feedback": 2,
+          "tests": 768
+        },
+        {
+          "actions": "17 77 77 54 17 77 14 3d 7b 3 16 36 05 7b 73 7f 55 99",
+          "tokens": 46623,
+          "cached": 18048,
+          "requests": 61,
+          "related": 0,
+          "feedback": 0,
+          "tests": 444
+        },
+        {
+          "actions": "dd 06 33 35 35 37 3f 5 d2 17 5 55 13 11 5d 30 55 0a",
+          "tokens": 39290,
+          "cached": 16128,
+          "requests": 60,
+          "related": 0,
+          "feedback": 4,
+          "tests": 1980
+        },
+        {
+          "actions": "13 39 35 16 33 14 f fa ff f ff fb 7 ff 77 7 f7 14",
+          "tokens": 58060,
+          "cached": 23552,
+          "requests": 61,
+          "related": 0,
+          "feedback": 7,
+          "tests": 2552
+        },
+        {
+          "actions": "33 17 1 11 11 1 dd d9 d db 99 d 3 14 d5 3 51 35",
+          "tokens": 48825,
+          "cached": 16896,
+          "requests": 63,
+          "related": 0,
+          "feedback": 8,
+          "tests": 1260
+        },
+        {
+          "actions": "11 11 14 3a 15 14 14 35 14 16 3d 14 15 34 33 14 35 1",
+          "tokens": 35625,
+          "cached": 16256,
+          "requests": 60,
+          "related": 0,
+          "feedback": 0,
+          "tests": 422
+        },
+        {
+          "actions": "18 33 11 05 11 14 91 33 33 35 17 35 8 8c 88 8 05 37",
+          "tokens": 39733,
+          "cached": 19072,
+          "requests": 61,
+          "related": 0,
+          "feedback": 0,
+          "tests": 260
+        },
+        {
+          "actions": "17 11 05 11 14 05 df 33 15 33 00 01 3b 14 01 14 35 11",
+          "tokens": 33500,
+          "cached": 17792,
+          "requests": 60,
+          "related": 0,
+          "feedback": 0,
+          "tests": 288
+        },
+        {
+          "actions": "34 37 33 33 35 14 15 ff 35 10 d2 33 12 17 18 35 34 16",
+          "tokens": 36622,
+          "cached": 17792,
+          "requests": 60,
+          "related": 0,
+          "feedback": 0,
+          "tests": 228
+        },
+        {
+          "actions": "dc 55 5 14 17 5 15 15 1 15 35 39 15 35 9 35 99 9",
+          "tokens": 46708,
+          "cached": 23424,
+          "requests": 60,
+          "related": 0,
+          "feedback": 6,
+          "tests": 333
+        }
+      ]
+    },
+    "default": {
+      "tasks": 216,
+      "first": 84,
+      "passed": 109,
+      "invalid": 0,
+      "attempts": 348,
+      "phases": {
+        "transfer": {
+          "tasks": 36,
+          "first": 17,
+          "passed": 23,
+          "invalid": 0,
+          "attempts": 55
+        },
+        "migration": {
+          "tasks": 72,
+          "first": 11,
+          "passed": 20,
+          "invalid": 0,
+          "attempts": 133
+        },
+        "repeat": {
+          "tasks": 108,
+          "first": 56,
+          "passed": 66,
+          "invalid": 0,
+          "attempts": 160
+        }
+      },
+      "byProject": [
+        15,
+        8,
+        17,
+        11,
+        13,
+        5,
+        7,
+        5,
+        6,
+        9,
+        3,
+        10
+      ],
+      "tokens": 2646548,
+      "cached": 1941760,
+      "requests": 600,
+      "related": 0,
+      "feedback": 0,
+      "tests": 8290,
+      "details": [
+        {
+          "actions": "6 3 d 6 3 d 66 f 9 2 f 9 62 7 1 a 7 99",
+          "tokens": 209982,
+          "cached": 161536,
+          "requests": 42,
+          "related": 0,
+          "feedback": 0,
+          "tests": 692
+        },
+        {
+          "actions": "a a7 ad a 7 d a7 7a ad aa 77 82 ad db 5d 4f 73 1",
+          "tokens": 225248,
+          "cached": 154112,
+          "requests": 52,
+          "related": 0,
+          "feedback": 0,
+          "tests": 704
+        },
+        {
+          "actions": "7 8 e 7 8 e 77 84 a 3 4 a b 8c a2 b c 2",
+          "tokens": 211227,
+          "cached": 157568,
+          "requests": 43,
+          "related": 0,
+          "feedback": 0,
+          "tests": 503
+        },
+        {
+          "actions": "7 87 2 7 d 2 73 dd 2a 7b d9 25 75 91 6 77 1 6",
+          "tokens": 214892,
+          "cached": 164736,
+          "requests": 49,
+          "related": 0,
+          "feedback": 0,
+          "tests": 378
+        },
+        {
+          "actions": "2 62 f 2 9 f 26 95 b e 95 b ee 19 fb 6 5d b3",
+          "tokens": 214900,
+          "cached": 162432,
+          "requests": 48,
+          "related": 0,
+          "feedback": 0,
+          "tests": 1346
+        },
+        {
+          "actions": "c5 5 dd 98 5 c c1 d5 cc 1a 55 8 81 51 88 e9 d1 0",
+          "tokens": 221292,
+          "cached": 166016,
+          "requests": 52,
+          "related": 0,
+          "feedback": 0,
+          "tests": 2012
+        },
+        {
+          "actions": "15 85 f1 f 6 1 ff 66 15 fb 2 91 bb 22 11 bf 2a 11",
+          "tokens": 227828,
+          "cached": 155392,
+          "requests": 53,
+          "related": 0,
+          "feedback": 0,
+          "tests": 1271
+        },
+        {
+          "actions": "b3 4 44 e8 4 4b 34 44 0a ad 4f d4 d6 44 6b 6 08 da",
+          "tokens": 220054,
+          "cached": 162816,
+          "requests": 54,
+          "related": 0,
+          "feedback": 0,
+          "tests": 418
+        },
+        {
+          "actions": "4 4a ad 4 a a4 4a aa 00 4f 42 a9 49 ca 0f 08 f0 e7",
+          "tokens": 232268,
+          "cached": 170880,
+          "requests": 54,
+          "related": 0,
+          "feedback": 0,
+          "tests": 257
+        },
+        {
+          "actions": "c b0 86 c f7 6 ca 0f 6e 7b f 2 c2 4f a 35 0b a",
+          "tokens": 220746,
+          "cached": 156544,
+          "requests": 50,
+          "related": 0,
+          "feedback": 0,
+          "tests": 241
+        },
+        {
+          "actions": "7 7a 7e 7 10 18 7b 77 31 77 8d da 77 7e bc b 9f 71",
+          "tokens": 227734,
+          "cached": 166656,
+          "requests": 54,
+          "related": 0,
+          "feedback": 0,
+          "tests": 210
+        },
+        {
+          "actions": "e 7b e5 e d3 5 ee 35 1 a 3d 1 a3 3f 9 4e d9 9",
+          "tokens": 220377,
+          "cached": 163072,
+          "requests": 49,
+          "related": 0,
+          "feedback": 0,
+          "tests": 258
+        }
+      ]
+    },
+    "coding": {
+      "tasks": 216,
+      "first": 112,
+      "passed": 139,
+      "invalid": 0,
+      "attempts": 320,
+      "phases": {
+        "transfer": {
+          "tasks": 36,
+          "first": 23,
+          "passed": 26,
+          "invalid": 0,
+          "attempts": 49
+        },
+        "migration": {
+          "tasks": 72,
+          "first": 19,
+          "passed": 34,
+          "invalid": 0,
+          "attempts": 125
+        },
+        "repeat": {
+          "tasks": 108,
+          "first": 70,
+          "passed": 79,
+          "invalid": 0,
+          "attempts": 146
+        }
+      },
+      "byProject": [
+        10,
+        12,
+        12,
+        5,
+        12,
+        14,
+        17,
+        17,
+        13,
+        5,
+        11,
+        11
+      ],
+      "tokens": 2579252,
+      "cached": 1934592,
+      "requests": 572,
+      "related": 0,
+      "feedback": 0,
+      "tests": 7809,
+      "details": [
+        {
+          "actions": "6 3 88 6 3 96 6a f 20 2 f 22 26 f7 2b a 7 25",
+          "tokens": 205070,
+          "cached": 164224,
+          "requests": 48,
+          "related": 0,
+          "feedback": 0,
+          "tests": 1028
+        },
+        {
+          "actions": "a 7 d a 7 d ae 77 9 ab 73 3d 9a 3b 91 2f b 1",
+          "tokens": 222481,
+          "cached": 140160,
+          "requests": 48,
+          "related": 0,
+          "feedback": 0,
+          "tests": 668
+        },
+        {
+          "actions": "7 8 e 7 8 e 77 4 a 73 4 e2 73 84 ae b 88 2",
+          "tokens": 225520,
+          "cached": 158592,
+          "requests": 46,
+          "related": 0,
+          "feedback": 0,
+          "tests": 536
+        },
+        {
+          "actions": "7 77 7d 7 77 77 77 7b 73 73 3e b3 b bb be b bb bb",
+          "tokens": 208669,
+          "cached": 160384,
+          "requests": 53,
+          "related": 0,
+          "feedback": 0,
+          "tests": 408
+        },
+        {
+          "actions": "54 9 f f2 9 f 25 5 fb 22 5 b a2 d bf 22 d f3",
+          "tokens": 209521,
+          "cached": 163840,
+          "requests": 48,
+          "related": 0,
+          "feedback": 0,
+          "tests": 1560
+        },
+        {
+          "actions": "c5 5 c 3 5 c f d1 c8 f 1 8 ff 9 8c f3 9 0",
+          "tokens": 215978,
+          "cached": 165504,
+          "requests": 45,
+          "related": 0,
+          "feedback": 0,
+          "tests": 1613
+        },
+        {
+          "actions": "f 6 f1 f 6 1 fb 2 d b 2 d b3 2a 9d 3 a 95",
+          "tokens": 224887,
+          "cached": 157056,
+          "requests": 45,
+          "related": 0,
+          "feedback": 0,
+          "tests": 917
+        },
+        {
+          "actions": "2 4 d 2 4 d 2e 0 9 e 0 9 ee 8 91 e6 8 1",
+          "tokens": 210816,
+          "cached": 163328,
+          "requests": 43,
+          "related": 0,
+          "feedback": 0,
+          "tests": 256
+        },
+        {
+          "actions": "4 4a 4a 4 a 3 44 a6 f 4f 6 f 4c e f3 8 6e 7",
+          "tokens": 212678,
+          "cached": 163456,
+          "requests": 47,
+          "related": 0,
+          "feedback": 0,
+          "tests": 209
+        },
+        {
+          "actions": "c 0c cc c ca c9 8 88 8e 8 83 8e 8c c8 c0 0 c0 8e",
+          "tokens": 211666,
+          "cached": 164096,
+          "requests": 52,
+          "related": 0,
+          "feedback": 0,
+          "tests": 188
+        },
+        {
+          "actions": "7 7c 70 7 79 0 90 95 0c 7f 5 c 77 95 c8 b d 8c",
+          "tokens": 222433,
+          "cached": 167808,
+          "requests": 50,
+          "related": 0,
+          "feedback": 0,
+          "tests": 184
+        },
+        {
+          "actions": "e 3 e9 e 3 e9 e2 f af a f ae a2 7 ea 2 7 2a",
+          "tokens": 209533,
+          "cached": 166144,
+          "requests": 47,
+          "related": 0,
+          "feedback": 0,
+          "tests": 242
+        }
+      ]
+    }
+  },
+  "paired": {
+    "noFeedback": {
+      "wins": 5,
+      "losses": 6,
+      "ties": 1,
+      "p": 1,
+      "qualifies": false
+    },
+    "noLinks": {
+      "wins": 7,
+      "losses": 3,
+      "ties": 2,
+      "p": 0.34375,
+      "qualifies": false
+    },
+    "default": {
+      "wins": 3,
+      "losses": 8,
+      "ties": 1,
+      "p": 0.2265625,
+      "qualifies": false
+    },
+    "coding": {
+      "wins": 2,
+      "losses": 10,
+      "ties": 0,
+      "p": 0.03857421875,
+      "qualifies": false
+    }
+  },
+  "meetsCriterion": false
+}

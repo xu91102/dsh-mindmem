@@ -21,7 +21,7 @@ Atlas 通过 Cobalt 发布，团队把验证命令写在 Cobalt 的说明里。�
 | 想核实出处 | 输入 `/memory show check`，查看原话和来源。 |
 | 约定变了或需常驻 | 用 `/memory set check` 加上新内容覆盖旧值，用 `/memory pin check` 常驻防淘汰，或用 `/memory forget check` 删除。 |
 
-记忆只提供参考，不能授权助手执行命令。DSH 默认按目录隔离项目，只有手动设置的 `global:` 偏好可以跨目录使用。
+记忆不能授权助手执行命令。DSH 默认按目录隔离项目，手动设置的 `global:` 偏好可跨目录使用。可选的 [`lessonLinks`](docs/dsh.zh-CN.md#在可信项目之间复用) 允许指定项目单向借用执行经验。
 
 <a id="clients"></a>
 ## 选择你的客户端
@@ -60,6 +60,20 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="comparison"></a>
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
+
+[18 个新开源项目的补丁复查评测](research/fidelity/repair/trust/README.md)中，开启[历史补丁校准](docs/dsh.zh-CN.md#让模型核实历史补丁)的 MindMem 首试通过 140/168，两次内通过 149/168。首试计入了一份在重试中断时丢失的失败草稿。Mem0 默认组分别为 144、152，编程组为 138、149。MindMem 的 54 次成功任务重做都能看到旧替换文本。**未稳定领先。** 校准默认关闭。
+
+[16 个新开源项目的按需读码和失败诊断评测](research/fidelity/repair/context/README.md)中，保留诊断的 MindMem 首试通过 126/171，两次内通过 147/171。Mem0 编程组分别为 124、142，默认组为 122、141。修正后的 MindMem 对照组保留失败补丁但不保留诊断，分别为 132、145。**未稳定领先。** [允许模型选读的代码由宿主指定](docs/dsh.zh-CN.md#模型选读源码和分析失败)。
+
+[16 个新开源项目的失败学习实测](research/fidelity/repair/recovery/README.md)中，MindMem 首试通过 149/180，与 Mem0 编程组持平，比默认组多 2 次。两次内分别为 159、158、154 次。初次未解决的 9 条失败记录在重做时全部可见，仅 2 次首试通过。没有稳定领先。[失败学习与纠错](docs/dsh.zh-CN.md#生成前检查与失败纠错)需宿主接入。
+
+[16 个新开源项目的补丁复用评测](research/fidelity/repair/patches/README.md)中，MindMem 在有初次成功记录的 51 次重复任务中均找回历史替换文本。总体首试通过 141/180，与 Mem0 编程组持平，比默认组多 2 次。两次内分别通过 146、149 和 148 次，尚未稳定领先。此功能默认关闭，需要[宿主提供回归检查工具](docs/dsh.zh-CN.md#让主模型判断历史补丁)。
+
+[14 个新开源项目的 Python 修复实测](research/fidelity/repair/README.md)覆盖 21 个历史缺陷。三轮首试通过数为 MindMem 开启预检 122/168、关闭预检 126/168、Mem0 默认 133/168、编程指令 139/168。重复任务首试分别通过 50、51、55、58 题，共 63 题。预检保持默认关闭。
+
+[12 个开源项目的 pytest 评测](research/fidelity/oss/README.md)中，MindMem 在受控 JUnit 发布任务上通过 68/216，修复文件跟踪后同题复测通过 142/216。Mem0 OSS 默认组通过 109/216，编程组通过 139/216。复测与编程组按项目各赢 6 个，尚未稳定领先。
+
+[PR #10 任务实测](research/fidelity/README.md)在合成项目上运行真实命令，每题最多两次尝试。审查修复前的 C 轮 #10 开启 `postTurnLessons` 后通过 30/36，#9 通过 17/36，Mem0 OSS 默认和编程指令组分别通过 34/36 和 32/36。这项测试只覆盖限定命令选择。另一个项目中，同一批 12 个任务执行三遍，#10 通过 33/36，两组 Mem0 各通过 32/36。一题之差来自第一遍。
 
 [PR #9 实测](research/v38/pr9.md)用 WorkBuddy DeepSeek V4.1 Flash 在 600 条中英文合成消息上对比三种配置。MindMem 开启 `autoExtract`。Mem0 OSS 3.3.1 分别使用默认配置和只保留长期信息的自定义指令。
 

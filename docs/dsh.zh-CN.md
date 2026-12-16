@@ -47,7 +47,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 在 DSH 交互界面输入 `/memory` 查看已核验的记忆，用 `/memory search build` 按相关性检索，使用 `/memory show lesson:build` 查看原文和出处，用 `/memory pin package` / `/memory unpin package` 固定或取消固定记忆（防止 90 天过期或 96 条上限淘汰，淘汰优先级为 `pinned` > `manual` > 自动提取），用 `/memory forget lesson:build` 遗忘记录。这些命令在本地执行，不调用模型。命令日志会记录输入与输出，请勿输入秘密。
 
-用 `/memory set global:language 优先使用中文` 设置跨本地项目的偏好，用 `/memory set lesson:build 打包前先生成类型` 保存本目录经验，用 `/memory set package 使用 pnpm` 记录本目录约定。同名覆盖即可编辑。只有手动写入的全局记录可以跨目录使用。三层记忆共用 DSH 主目录和保留期限。
+用 `/memory set global:language 优先使用中文` 设置跨本地项目的偏好，用 `/memory set lesson:build 打包前先生成类型` 保存本目录经验，用 `/memory set package 使用 pnpm` 记录本目录约定。同名覆盖即可编辑。默认只有手动写入的全局记录可以跨目录使用。三层记忆共用 DSH 主目录和保留期限。
 
 在无界面模式下省略斜杠。每条管理指令单独作为用户消息发送，主模型会收到操作状态。设置同名键会在本轮成功结束后替换旧记录。列表在上下文预算内返回通过核对的原话。遗忘指令在处理时立即删除对应的键，历史会话日志、之前注入的文本和备份仍保留。停用插件也会保留数据库。
 
@@ -56,7 +56,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 参见[示例补丁](../src/mindmem.patch.yml)。将 `mindmem: sqlite` 加入现有 `storage-domain.config.routes`，保留原有后端和其他路由。若已配置 SQLite 提供方，只添加 `mindmem` 插件，复用现有提供方。
 
-**升级与回退**　先停止写入并用 SQLite 备份实际存储文件。示例路径为 `$DSH_HOME/storages/mindmem.sqlite`。插件可读取 v1，首次成功修改后升级到 v2。旧插件无法打开 v2。回退需停机恢复升级前的备份，备份后的修改不会出现在恢复的库中。
+**升级与回退**　先停止写入并用 SQLite 备份实际存储文件。示例路径为 `$DSH_HOME/storages/mindmem.sqlite`。插件可读取 v1、v2 和 v3。首次成功写入即升级到 v4，即使关闭轮后学习也是如此。旧插件无法打开 v4。回退需停机恢复升级前的备份，备份后的修改不会出现在恢复的库中。
 
 | 配置项 | 作用 |
 |---|---|
@@ -66,6 +66,13 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | `localEvidence` | 可选。须设置 `semanticPort`，不能同时开启 `compactSemantic`、`evidenceCandidates` 或 `rerankPort`。在无写入意图且仅含项目/决策记录时，为独立只读问题（含多轮中的独立提问、省略问号的问题以及自动提取的 `project`/`decision` 记录；若库中存在 `global:`、`lesson:` 或整理摘要则仍交由模型选择器）本地选取原话。可按稀有字母数字编号关联最多三层记录，最多占候选名额的一半。嵌入失败或超出输入上限时回到常规选择流程。 |
 | `adaptiveEvidence` | 可选，默认关闭。须开启 `localEvidence`。根据“名称：原文”关联记录，按问题选取最多 6 条普通记录、10 条时间相关记录或 18 条带名称或变更线索的记录。名称也可从排名靠前的原文推断。仍受候选和上下文上限约束。相同名称可能误关联，缩小候选可能漏掉证据。 |
 | `structuredEvidence` | 可选，默认关闭。须开启 `adaptiveEvidence`。在不超过 256 条的已核验原文中，先按标题间的双向引用或重复的英文专名筛选，未命中时沿用向量检索。标题模式降低重复匹配和较长原文的权重，最多取 19 条。时间问题可按原文日期补充相对天数。每条原文均有唯一明确日期且预算足够时，按日期先后展示。重名或词义相近可能误选、漏选。 |
+| `postTurnLessons` | 默认关闭。在 MindMem 插件的 `config` 中设为 `true`，独立开启任务经验学习和复用反馈。 |
+| `lessonLinks` | 默认空。启用轮后学习后，最多配置 32 条单向链接。每条链接包含来源目录 `from` 和目标目录 `to`。 |
+| `verifiedPatchTools` | 默认空。仅限可信的单补丁回归工具名，须同时配置 `postTurnLessons` 和 `directLessonLimit`。 |
+| `learnPatchFailures` | 默认关闭。依赖 `verifiedPatchTools`。可信工具明确拒绝补丁后，才允许记录本地反例。 |
+| `calibratePatches` | 默认关闭。依赖 `verifiedPatchTools`。向主模型区分已经检验的结果和推测的适用条件。 |
+| `preflightLessons` | 默认关闭。开启 `postTurnLessons` 后，可让当前模型在注入执行经验前核对适用条件。 |
+| `directLessonLimit` | 可选的正整数，不超过 `maxEvidence`，要求开启轮后学习。可用执行经验总数不超出该值时，由主模型直接判断适用性。 |
 | `autoExtract` | 默认关闭。开启后把普通陈述和时间限制一起交给模型判断。本地过滤识别出的隐私值、凭据、明确拒存、简单问句和寒暄。无论是否开启，明确要求记住的内容只要识别出撤回或有效期，即使模型只摘录规则也不会写入。 |
 | `projectStatements` / `teamStatements` / `workflowStatements` | 旧版兼容开关，开启后同样启用 LLM-first 自动提取链路（`teamStatements` 依赖 `projectStatements`，`workflowStatements` 依赖 `teamStatements`）。 |
 | `evidenceCandidates` | 可选。只读轮次多调用一次当前模型，在同一时间预算内对已核验原话排序。需开启 `compactSemantic`，数值须大于 `maxCandidates`，与 `rerankPort` 互斥。V6 研究用 112 选 20。实际数量受可见记录和字节上限约束。更多原话会发给模型并写入会话日志。 |
@@ -95,7 +102,98 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 模型选择器分别读取 10 个工程状态维度（`project.architecture`、`project.build_test`、`project.release`、`project.conventions`、`project.dependencies`、`project.pitfalls`、`project.decisions`、`project.goals`、`user.preferences`、`team.workflows`）和排序后的候选原文，读取旧版数据库时会自动把[附录 A](https://arxiv.org/pdf/2611.16223v4#page=12) 槽位映射升级到工程维度。常规写入选择器接收全部 10 个维度，并兼容 Markdown 代码块或文本包裹的 JSON 响应。手动写入的内容兼作提示。插件在提供提示和排序前逐条核验来源。选择器提出本轮回复建议，分别选择状态和候选原文。选中的状态可以关联首轮候选以外的事件。插件先校验全部引用，再按选择顺序保留每个维度的前 8 条不同记录。超限时舍弃建议和模型提议的写入。未知引用会使整次选择失效。注入前，插件对选中的来源再次核对会话、序号、时间、原文范围和摘要，并复查版本。共享条目还须匹配手动全局设置。主模型按时间顺序收到证据，只有选中的来源全部可用且预算允许时才附带建议和关联状态。本轮建议不会成为历史事实。
 
-只有成功结束的轮次才能提交已进入会话的用户原话。自动学习要求模型提出有效写入建议。模型跳过、不可用或引文与输入不符时都不会自动保存。更正需明确返回 `update` 并指向可核验的自动记录。手动、固定或来源类型未知的旧记录只能由用户更改。可用 `memory set` 手动保存。即使没有开启工作流提取，插件也会从当前及近期的筛选输入中排除识别出含有私人信息的声明。声明后单独要求“仅回复收到”时，选择器仍可识别更正所用的旧键，插件会从主回答请求中省略召回原话和建议。注入内容和助手回复均不能作为证据。示例配置下，同层累计 10 条新记录后，自动写入可以触发异步整理，使用最近至多 20 条经核对的记录。整理结果可关联多条原文。若来源版本发生变化，插件会放弃过期的整理结果。删除或替换来源后，关联摘要在下一次读取时失效。全局偏好不参加整理。
+只有成功结束的轮次才能提交已进入会话的用户原话。自动学习要求模型提出有效写入建议。模型跳过、不可用或引文与输入不符时都不会自动保存。更正需明确返回 `update` 并指向可核验的自动记录。手动、固定或来源类型未知的旧记录只能由用户更改。可用 `memory set` 手动保存。即使没有开启工作流提取，插件也会从当前及近期的筛选输入中排除识别出含有私人信息的声明。声明后单独要求“仅回复收到”时，选择器仍可识别更正所用的旧键，插件会从主回答请求中省略召回原话和建议。常规用户记忆只接受用户原话。示例配置下，同层累计 10 条新记录后，自动写入可以触发异步整理，使用最近至多 20 条经核对的记录。整理结果可关联多条原文。若来源版本发生变化，插件会放弃过期的整理结果。删除或替换来源后，关联摘要在下一次读取时失效。全局偏好不参加整理。
+
+## 轮后学习与复用反馈
+
+只在可信项目中开启 `postTurnLessons`。当前模型可能收到任务、助手回答、各最多 500 字符的工具调用和结果摘要，以及至多 12 条已有经验提示。敏感信息过滤可能漏检。识别到撤回或明确限时的记忆请求时，也会跳过轮后学习。模型判断经验是否值得保留，插件异步校验助手原话和配对的调用、结果，至少一组须成功。工具成功不能证明整段回答正确。如果选择器同时返回无适用记忆和非空引用，且候选里有执行经验，开启本功能时会在原超时内额外请求模型判断一次，只允许读取。会话结束后立即关闭宿主可能打断写入。
+
+`memory list` 或交互式 `/memory show lesson:主题` 可查看经验。插件从调用参数中尝试提取最多 6 个项目内文件的摘要，每个文件限 256 KiB。召回时重新打开工具引用的路径，保留项目内符号链接的原路径。内容变化、路径缺失或链接指向项目外时标记为 `staleFiles`。模型提及但没有快照的文件标记为 `filesUnverified`。未标记也无法保证依赖完整。历史命令只供参考，执行前仍须验证。
+
+文件改变时，历史命令标记为待重新验证。仅有一个不同的成功调用时才自动计分。经验已注入，后续工具名和参数原文与历史成功调用一致，才在该轮正常结束后按最后一次已结束的匹配结果计一次。失败标记 `needsReview`，后续成功清除。替换或删除后旧版本的反馈失效。计数用于辅助模型选择，不能证明经验促成了成功。
+
+文件快照会排除在工具运行期间新建或改写的文件，避免输出报告变化时误判输入已过期。读写同一个文件的工具也会触发这项排除。下次反思时，模型可以看到相关历史命令、复用反馈和变化的文件名。自动替换已有执行经验需要模型明确提出更正，原命令复用失败，随后有成功结果。插件同时保留失败和成功的证据。缺少失败证据时，新的独立方法可以另存。普通自动摘录不能覆盖执行经验。旧命令在反思期间通过复验时，先前失败触发的纠错不会再覆盖它。若输入在工具结束后、计算摘要期间改变，则放弃本次经验。
+
+### 执行前核对条件
+
+在可信宿主配置中同时设置 `postTurnLessons: true` 和 `preflightLessons: true`。选中执行经验后，插件额外请求一次模型，核对当前任务、历史原话、命令、反馈和文件变化标记。这一步也适用于 `directLessonLimit`，沿用选择阶段剩余的超时和输出上限。请求记入会话日志，不额外发送文件正文，不调用工具。
+
+模型分别引用经验原文中的适用条件和当前任务中的约束。没有匹配、引文无依据或格式错误时，插件不注入相应的执行建议。文件过期、模型提及的文件缺少快照、复用失败待查或跨项目借用时，即使模型建议直接复用，插件也会标记为 `adapt`，要求主模型先核对当前输入再生成修改或命令。已跟踪文件未变化也不能证明整个环境未变。`reuse` 和 `adapt` 均不授权执行。关闭该选项即可恢复原召回流程。
+
+### 让主模型判断历史补丁
+
+可信宿主可以登记一个已实现的回归检查工具。插件本身不提供这个工具。普通文件编辑、Shell 和只报告“写入成功”的工具都不符合要求。
+
+```yaml
+postTurnLessons: true
+directLessonLimit: 4
+verifiedPatchTools: [test_edit]
+```
+
+工具参数须严格为 `{"file":"src/parser.py","patch":{"first":4,"last":4,"replacement":"    return value.strip()"}}`，使用项目相对路径、从 1 开始的闭区间，替换文本最多 4096 个字符。工具应在副本上应用修改并运行回归检查，只有通过时才返回单个文本结果 `{"verified":true}`。失败须通过 DSH 工具错误或非零退出状态报告。禁止回显模型提交的成功标志。源文件须在调用期间保持不变且不超过 256 KiB。
+
+对含登记工具的完整合规轮次，最后一次检查取代普通轮后反思。默认只为通过的补丁建立本地索引。相同答复下的不同修改可以并存。索引保留任务和调用摘要值、路径、文件摘要及原始事件位置，补丁正文从会话记录核验后读取。助手引文最多取开头 500 个字符。索引仍受有效期、容量和固定记录约束。取消配置会停止自动使用，删除索引须在关闭前用 `memory list` 找到键后执行 `memory forget 键`。删除索引不删除日志。
+
+补丁不经额外预检，也不经项目链接分享。先按相同任务、任务中明确出现的文件、未变更的输入和时间排序，在直接召回与上下文预算内提供完整的 `historicalPatch`。其他任务也可能收到同项目补丁，仅在允许模型读取这些代码时开启。主模型结合当前要求和源码决定沿用、调整或丢弃，插件不会执行补丁。文件变化时标记 `staleFiles`。能归因到唯一记录的复用失败后暂停推荐，直到相同任务、文件版本和修改重新通过检查。
+
+### 生成前检查与失败纠错
+
+宿主负责提供当前源码、工具、模型和重试预算。导出的函数只校验数据和组织反馈，由可访问会话存储的 DSH 宿主调用。生成前用 `preparePatch(numberedLines, { maxRemoved: 4, maxInserted: 6, maxChars: 800 })` 校验连续行号和编辑上限。行号从 1 开始，如 `[[8, "    return x"]]`。每行不含换行符，文件末尾的换行不额外算一行。将返回的 `window`、`instruction` 和当前源码一起交给模型。示例上限可调整，长度按 UTF-16 码元计，最多 4096。
+
+登记的检查工具先运行 `plan.inspect(draft)`。返回 `format`、`range`、`window`、`size` 或 `unchanged` 时拒绝草稿。返回 `undefined` 时继续检查语法、权限，并在隔离环境里执行回归测试。明确失败时用 `patchRejection(reason)` 生成带非零退出标记的单个文本结果。只有相应检查确实失败时才使用 `syntax`、`policy` 或 `regression`。超时和基础设施故障不能记成坏补丁。重试时把原始源码、失败草稿和 `plan.retry(draft, reason)` 交回同一模型重新生成，再完整校验新稿。[评测脚本](../research/fidelity/repair/run.ts)提供了一次重试的接入示例。
+
+单独打开 `learnPatchFailures: true` 后，只有最后一次检查明确拒绝，才会保留首个证据完整的失败补丁。重试成功保留通过的修改及符合条件的诊断。重试格式错误但有可信拒绝回执，仍能保留之前的有效反例。末次回执缺失或含敏感内容时跳过。自动召回 `rejectedEdits` 须满足同项目、相同请求、文件内容未变。该请求和文件已有当前有效的成功补丁时，停止推荐反例。容量不足时优先淘汰未固定的反例。配置开启时仍可通过管理命令查看和删除索引。关闭后停止召回，会话原文依旧保留。
+
+### 模型选读源码和分析失败
+
+宿主可以在生成补丁前让模型选读调用方或定义。先从当前版本截取获准发给模型的源码，按 `{ file: 'lib/tree.py', symbol: 'Node', first: 8, lines: ['class Node:'] }` 提供相对路径、名称、起始行号和逐行文本。`preparePatchInquiry` 只检查前 24 个候选，排除无效片段。每段最多 32 行、2200 个 UTF-16 码元。模型只能用 `{"read":[1,2]}` 选择至多两个不同编号。未知、重复、越界或格式错误的请求返回空列表。这个接口不读取磁盘，也不扩大可编辑范围。
+
+以下为宿主接入示意。`ask` 负责调用模型并校验响应，`window` 包含原始代码和范围，`editPrompt` 说明编辑格式。`checkInIsolation` 必须执行上节的结构检查、权限检查和实际回归，遇到基础设施故障时抛错。检查器只接收编辑参数，解释由宿主单独绑定到本次尝试。
+
+```ts
+const inquiry = preparePatchInquiry(allowedExcerpts)
+const selection = await ask(inquiry.instruction, { task, window, basis, menu: inquiry.menu })
+const expanded = inquiry.expand(selection)
+const { hypothesis, ...draft } = await ask(editPrompt + ' ' + inquiry.analysisInstruction,
+  { task, window, basis, expanded })
+const review = patchReview(basis, hypothesis)
+const result = await checkInIsolation(draft)
+return result.passed ? patchVerified(review) : patchRejection(result.reason, review)
+```
+
+`basis` 由可信宿主提供，例如 `{"stage":"rejected","exception":"AttributeError","line":30,"member":"loose"}`。原版失败用 `original`，本次重试前实测的失败用 `rejected`。没有新观测时沿用原版证据和原标记。相等断言可给出类型、长度及少量布尔值或小整数，勿传原始异常文本、日志、测试源码或隐私值。字符串相等断言还可在 `comparison` 下附加 `firstDifference`，例如 `{"offset":0,"actual":"whitespace","expected":"text"}`。只允许前 256 个 Unicode 码点中的首个差异，位置从 0 开始，两侧类别为 `text`、`newline`、`whitespace`、`end`。两侧都要提供按码点计算的字符串长度，禁止附带原始字符。模型给出 `wrongAssumption` 和 `appliesWhen`，每项最多 200 个 UTF-16 码元。无法校验时 `patchReview` 返回 `undefined`，补丁仍可单独验收。通过回归只说明此次检查通过，模型解释仍需核实。
+
+只在允许模型和会话日志接触这些数据时提供诊断。过滤可能漏检。开启 `learnPatchFailures` 后，召回时从检查器原始回执复核 `patchReview`。连续两次失败时，紧接首个有效反例、文件和版本相同的重试可附加对上次失败的诊断，两次调用及结果都须可回读。相同任务、文件版本和编辑已有有效记录时，只补充缺失的诊断，保留复用计数。目标文件变化会隐藏诊断，调用方和依赖仍须重新检查。关闭后隐藏解释和失败记录，已验证的成功补丁仍可用。
+
+### 让模型核实历史补丁
+
+配置 `calibratePatches: true` 后，自动召回的 `patchSupport` 会标明请求文本指纹是否相同（`sameRequest`）、目标文件摘要是否相同（`sameVersion`）。即使二者都相同，依赖、配置和测试也可能变化。相同优先级的当前补丁按可核实的复用成功次数减失败次数排序，再比较时间。不同请求仍可参考原编辑，只有同项目、同请求、相同工具调用和输入文件的可归属复查才能给原编辑反馈。检查期间文件变化或无法确认时跳过。
+
+`passes` 包括原始验收及记录的可信复查。`failures` 是已知失败的下限，同一编辑同时有反例和失败反馈时取较大值。旧库未区分来源的统计不计入这两项。旧记录处于待复核状态时仍需重新验收。启用校准后，超时和没有明确拒绝回执的错误不计为失败。关闭校准时沿用普通工具报错会暂停推荐的行为。是否保存失败草稿仍由 `learnPatchFailures` 控制。
+
+启用诊断时，只有请求和目标文件都相同才附带检查器的 `observation`，有失败证据时省略 `tentativeCondition`。通过检查不证明模型对原因的解释。错误假设可用于当轮重试，并在启用诊断时用 `memory list` 复查。校准模式的自动召回不再直接注入 `wrongAssumption` 字段。
+
+有历史记忆时，宿主可在选读步骤使用 `inquiry.assessmentInstruction`，把记忆原文、当前带行号源码和可读菜单同时交给模型。用 `inquiry.assess(selection, memory, numberedLines)` 检查可选建议。模型给出 `reuse`、`adapt` 或 `discard`，并引用记忆原文和当前指定行各 3–160 个 UTF-16 码元。缺失或错误引用会丢弃建议，合法的选读仍能使用。引用匹配只说明文字存在。让起草模型结合选读结果和实测失败再做判断，任何建议都不能触发执行或代替回归检查。
+
+如果模型容易改写引文，可以调用 `const refs = inquiry.references(memory, numberedLines)`。选读时用 `refs.instruction`，把记忆字符串换成 `refs.memory`，同时提供当前源码和片段菜单。除 `read` 外，模型可返回 `{"assessment":{"decision":"adapt","evidence":2,"line":123}}`。`evidence` 引用记忆片段编号，`line` 引用当前源码行号。把完整响应交给 `refs.assess(response)` 取建议，再交给 `inquiry.expand(response)` 取选读源码。宿主可以将原始记忆、建议和补充源码一并给起草模型。只允许提供获准发送的内容。选读时从前 8000 个 UTF-16 码元中提供至多 96 段。建议引用选中片段和当前行去掉首尾空白后的前 160 个码元，仍需核对周边代码。
+
+同一轮中途改需求会停止本轮的补丁建档和反馈。校准模式注入前会再核实影响结果的反例是否可用。
+
+### 在可信项目之间复用
+
+在可信的宿主配置中给 MindMem 设置以下字段。两个目录必须共用一个 DSH 存储和可读取的会话记录。请用实际会话中的规范绝对路径替换示例路径。
+
+```yaml
+postTurnLessons: true
+directLessonLimit: 6
+lessonLinks:
+  - from: /work/service-a
+    to: /work/service-b
+```
+
+只有目标目录可以借用指定来源的经验。链接不传递，不包含手动笔记、普通用户原话、已知文件过期或待复查的经验。每条可借用的经验必须有唯一的成功调用。来源目录中的原文、命令和参数可能进入目标模型请求和会话日志。仅在允许共享这些内容的项目间配置。删除链接或来源记录只影响后续访问。借用的经验标有 `relatedProject`，不写回来源反馈，不能通过目标项目的记忆管理指令操作。目标项目新执行的成功方法可以形成独立的本地经验。
+
+开启直接读取后，如果核验通过的执行经验数量不超过上限，每次符合条件的请求都可能直接包含这批历史经验，包括与当前任务无关的条目。主模型负责取舍。用户记忆仍按原规则筛选。选择器输出无效时跳过用户记忆，直接读取的执行经验仍在剩余时间内接受核验和已配置的预检。超过上限时恢复模型预选。所有路径仍受原文复核、拒绝记忆设置和输出预算约束。
 
 <a id="model-experience"></a>
 ## 模型体验

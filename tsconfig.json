@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "tests", "research/v38/*.ts", "plugins/mindmem/*.ts"]
+  "include": ["src", "tests", "research/v38/*.ts", "research/fidelity/*.ts", "research/fidelity/oss/*.ts", "research/fidelity/repair/*.ts", "plugins/mindmem/*.ts"]
 }

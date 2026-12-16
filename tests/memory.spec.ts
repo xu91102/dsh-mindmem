@@ -1818,3 +1818,107 @@ it('does not attach an entire question to an unquoted memory proposal', async ()
   await send('write', 'We use npm by default, can you run tests?')
   expect((await send('read', 'memory list')).join('')).toContain('No verified')
 })
+
+it('tolerates benign extra fields, kind aliases, and invalid slots under autoExtract while preserving verbatim quotes and global: blocking', async () => {
+  const reply1 = JSON.stringify({
+    decision: 'store',
+    confidence: 0.96,
+    note: 'standing convention',
+    remember: { key: 'pkg/manager', kind: 'workflow', slot: 'nonexistent.slot', cue: 'package tool' },
+  })
+  const reply2 = JSON.stringify({
+    decision: 'store',
+    tau: 'No applicable memory',
+    S: [],
+    V: [],
+    remember: { key: 'ci-flag', kind: 'pitfall', slot: 'nonexistent.slot', cue: 'ci rule' },
+  })
+  const rejectGlobal = JSON.stringify({
+    decision: 'store',
+    remember: { key: 'global:sneaky', kind: 'preference', cue: 'global', quote: '我们默认用空格缩进' },
+  })
+  const replyProto = JSON.stringify({
+    decision: 'store',
+    remember: { key: 'proto-safe', kind: 'constructor', cue: 'proto rule', quote: '请勿用原型属性命名类型' },
+  })
+  const { send } = await setup([reply1, 'ok', reply2, 'ok', 'ok'], { ...config, autoExtract: true })
+  await send('t1', '本项目统一使用 pnpm 工作区')
+  await send('t2', 'CI 构建必须携带 --frozen-lockfile')
+  const list = (await send('list', 'memory list')).join('')
+  expect(list).toContain('"key":"pkg-manager"')
+  expect(list).toContain('"kind":"project"')
+  expect(list).toContain('本项目统一使用 pnpm 工作区')
+  expect(list).toContain('"key":"lesson:ci-flag"')
+  expect(list).toContain('"kind":"lesson"')
+  expect(list).toContain('CI 构建必须携带 --frozen-lockfile')
+
+  const protoCheck = await setup([replyProto, 'ok', 'ok'], { ...config, autoExtract: true })
+  await protoCheck.send('p', '请勿用原型属性命名类型')
+  expect((await protoCheck.send('pl', 'memory list')).join('')).toContain('"key":"proto-safe"')
+
+  const globalCheck = await setup([rejectGlobal, 'ok', 'ok'], { ...config, autoExtract: true })
+  await globalCheck.send('g', '我们默认用空格缩进')
+  expect((await globalCheck.send('gl', 'memory list')).join('')).toContain('No verified')
+})
+
+it('reads historical v1 and v2 stored entries seamlessly under the v4 schema', async () => {
+  const ctx = new Context()
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+  await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+  await ctx.plugin(AgentLoop, {})
+  await ctx.plugin(Commands)
+  await ctx.plugin(Query, { path: ':memory:', openAt: 'never' })
+  await ctx.plugin(Storage)
+  await ctx.plugin(sqlite, { path: ':memory:' })
+  await ctx.plugin(domains, { backend: 'sqlite' })
+  const adapter = new MockAdapter([textResponse('OK'), textResponse('OK')])
+  ctx.llm.registerAdapter(['mock'], adapter)
+  const { spec } = await import('../src/state.ts')
+  const v2 = await ctx.storageDomain.open({ ...spec, version: 2, compatibleVersions: [1] })
+  const { fingerprint } = await import('../src/state.ts')
+  const { agent } = await ctx.agents.create({
+    sessionId: SessionId('legacy-v2'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd },
+  })
+  agent.followup(createUserMessage({ content: [{ type: 'text', text: 'remember legacy rule: always run typecheck' }], source: { kind: 'user' } }))
+  await agent.whenIdle()
+  const msg = agent.session.snapshotEvents().find(e => e.type === 'user/message')!
+  const text = 'remember legacy rule: always run typecheck'
+  await v2.table('projects').put(fingerprint(cwd), [{
+    key: 'legacy-rule', kind: 'project', cue: 'typecheck', time: msg.time, length: text.length, start: 0, session: 'legacy-v2', seq: msg.seq, manual: false,
+  }])
+  await v2.close()
+
+  await ctx.plugin(memory, config)
+  const viewer = await ctx.agents.create({
+    sessionId: SessionId('view-v4'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd },
+  })
+  viewer.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'memory list' }], source: { kind: 'user' } }))
+  await viewer.agent.whenIdle()
+  const recalled = viewer.agent.session.snapshotEvents()
+    .flatMap(e => e.type === 'user/message' && e.data.source.kind === 'mindmem'
+      ? e.data.content.flatMap(b => b.type === 'text' ? [b.text] : []) : []).join('')
+  expect(recalled).toContain('always run typecheck')
+})
+
+it('requires an exact correction key even when a sanitized alias exists', async () => {
+  const update = JSON.stringify({ decision: 'update', tau: 'test', S: [], V: [],
+    remember: { key: 'pkg/manager', kind: 'decision', cue: 'new', quote: '默认用新规则' } })
+  const { send } = await setup([proposal.replace('entry', 'pkg-manager'), 'ok', update, 'ok', 'ok'])
+  await send('initial', fact)
+  await send('update', '默认用新规则')
+  const list = (await send('list', 'memory list')).join('')
+  expect(list).toContain(fact)
+  expect(list).not.toContain('默认用新规则')
+})
+
+it('does not redirect a bare correction key into the lesson namespace', async () => {
+  const original = proposal.replace('entry', 'lesson:ci').replace('decision', 'lesson')
+  const update = JSON.stringify({ decision: 'update', tau: 'test', S: [], V: [],
+    remember: { key: 'ci', kind: 'pitfall', cue: 'new', quote: '默认用新规则' } })
+  const { send } = await setup([original, 'ok', update, 'ok', 'ok'])
+  await send('initial', fact)
+  await send('update', '默认用新规则')
+  const list = (await send('list', 'memory list')).join('')
+  expect(list).toContain(fact)
+  expect(list).not.toContain('默认用新规则')
+})

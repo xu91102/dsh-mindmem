@@ -21,7 +21,7 @@ Atlas ships through Cobalt. The team keeps the verification command in the Cobal
 | Check the source | Enter `/memory show check` to inspect the quote and its origin. |
 | Update or protect a rule | Enter `/memory set check` followed by the new rule, `/memory pin check` to keep it across expiry and eviction, or `/memory forget check` to remove it. |
 
-Recalled text never grants permission to run a command. DSH keeps projects separate by directory. Only preferences you explicitly save with `global:` follow you across directories.
+Memory grants no permission to run commands. DSH isolates projects by directory except for explicit `global:` preferences. Optional [`lessonLinks`](docs/dsh.md#reusing-methods-across-trusted-projects) allow one-way reuse of execution lessons between named projects.
 
 <a id="clients"></a>
 ## Choose your client
@@ -60,6 +60,20 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="comparison"></a>
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
+
+[Checking past edits on 18 new projects](research/fidelity/repair/trust/README.md) · With [calibration](docs/dsh.md#checking-past-patches-against-current-code), MindMem passed 140/168 on the first attempt and 149/168 within two. The first-attempt score counts the failed draft lost during an interrupted retry. Mem0 default passed 144 and 152, Mem0 coding 138 and 149. MindMem had the prior replacement available on all 54 repeats of successful repairs. **No stable lead.** Calibration is off by default.
+
+[Model-directed inspection on 16 new projects](research/fidelity/repair/context/README.md) · MindMem with diagnostic history passed 126/171 jobs on the first attempt and 147/171 within two attempts. Mem0 coding passed 124 and 142, Mem0 default 122 and 141. A corrected MindMem control retaining failed edits alone passed 132 and 145. **No stable lead.** The [host decides which excerpts may be sent](docs/dsh.md#model-directed-inspection-and-diagnosis).
+
+[Failure learning on 16 new projects](research/fidelity/repair/recovery/README.md) · MindMem passed 149/180 on the first attempt, tying Mem0 coding and finishing two ahead of Mem0 default. It passed 159/180 within two attempts, versus 158 and 154. All nine unresolved edits resurfaced on repeat, but only two repeats passed immediately. No stable lead. [Host integration](docs/dsh.md#structural-checks-and-retry-feedback) is opt-in.
+
+[Verified patch reuse on 16 new projects](research/fidelity/repair/patches/README.md) · MindMem surfaced the prior replacement in all 51 repeats with a successful initial edit. It passed 141/180 jobs on the first attempt, tied with Mem0 coding and two ahead of Mem0 default. Two-attempt passes were 146, 149 and 148 respectively. No stable lead. This opt-in feature requires a [trusted host checker](docs/dsh.md#letting-the-main-model-assess-historical-patches).
+
+[Python repair study on 14 new projects](research/fidelity/repair/README.md) · Across three runs, MindMem passed 122/168 jobs on the first attempt with experimental condition checks and 126/168 without them. Mem0 OSS passed 133/168 with defaults and 139/168 with coding instructions. On repeated repairs the counts were 50, 51, 55 and 58 out of 63. The check stays off by default.
+
+[12-project pytest study](research/fidelity/oss/README.md) · MindMem completed 68/216 controlled JUnit publishing jobs in validation and 142/216 on the same jobs after a file-tracking fix. Mem0 OSS default completed 109/216 and the coding configuration completed 139/216. The recheck split project wins 6–6 against the coding configuration. Neither round established a stable lead.
+
+[PR #10 task evaluation](research/fidelity/README.md) ran real commands on generated projects. With two attempts per task, #10 with `postTurnLessons` passed 30/36, #9 passed 17/36, and Mem0 OSS with default and coding instructions passed 34/36 and 32/36 respectively in round C before review fixes. The tasks cover constrained command selection. On a separate project with 12 tasks repeated three times, #10 passed 33/36 and each Mem0 configuration passed 32/36. The one-task difference came from the first pass.
 
 [PR #9 evaluation](research/v38/pr9.md) used WorkBuddy DeepSeek V4.1 Flash on 600 synthetic English and Chinese messages. MindMem enabled `autoExtract`. Mem0 OSS 3.3.1 ran with defaults and with custom instructions to keep durable facts only.
 
