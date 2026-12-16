@@ -10,6 +10,7 @@ import type { Session, SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-sess
 import { z } from 'zod'
 import type { Config } from './index.ts'
 import { declinesMemory, privateInput } from './intake.ts'
+import { rejectionReason, type PatchProblem } from './repair.ts'
 import { confirmsPatch, parsePatch, type HistoricalPatch } from './patch.ts'
 import { request, type Evidence } from './reasoner.ts'
 import { revision, dimension, type DevDimension } from './slots.ts'
@@ -37,6 +38,7 @@ export interface ObservedToolEvent {
   incomplete?: boolean
   edit?: HistoricalPatch
   confirmed?: boolean
+  rejection?: PatchProblem
 }
 
 export interface TurnTrace {
@@ -46,6 +48,7 @@ export interface TurnTrace {
   userPrompt: string
   patchRevisions?: Map<string, string>
   verifiedPatchTools?: string[]
+  learnPatchFailures?: boolean
   suppressed: boolean
   tools: ObservedToolEvent[]
   recalled?: Map<string, Recalled>
@@ -244,7 +247,12 @@ export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/cal
     ? parsePatch(event.data.arguments) : undefined
   const confirmed = event.type === 'tool/result' && call?.edit && !isError && !isSensitive
     && confirmsPatch(rawContentBlocksText(event.data.message.content))
+  // A malformed retry can still have a trustworthy rejection. Only parseable calls can supply edit evidence.
+  const rejection = trace.learnPatchFailures && event.type === 'tool/result' && call?.name
+    && trace.verifiedPatchTools?.includes(call.name) && !call.sensitive
+    && outcome === 'failed' && !isSensitive ? rejectionReason(rawContentBlocksText(event.data.message.content)) : undefined
   trace.tools.push({
+    ...(rejection ? { rejection } : {}),
     ...(edit ? { edit } : {}),
     ...(confirmed ? { confirmed: true } : {}),
     seq: event.seq,
@@ -273,13 +281,13 @@ export function observeAssistantEvent(trace: TurnTrace, event: SessionEvent<'ass
   }
 }
 
-/** Only completed turns with at least one verified non-sensitive tool pass and clean final answer reflect. */
+/** Completed clean turns require a pass or an explicitly enabled checker rejection. */
 export function shouldReflectTurn(trace: TurnTrace, reasonKind: TurnEndReason['kind']): boolean {
   if (trace.suppressed || reasonKind !== 'completed') return false
   const assistant = trace.assistant
   if (!assistant || assistant.interrupted || !assistant.text.trim()) return false
   if (sensitive(assistant.text) || privateInput(assistant.text) || declinesMemory(assistant.text)) return false
-  return trace.tools.some(item => item.callSeq !== undefined && !item.isError && !item.sensitive)
+  return trace.tools.some(item => item.callSeq !== undefined && (!item.isError || item.rejection) && !item.sensitive)
 }
 
 const postTurnSystem = [

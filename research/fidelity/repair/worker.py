@@ -25,7 +25,8 @@ resource.setrlimit(resource.RLIMIT_NOFILE,(64,64))
 sys.path[:0]=['./src','.']
 print("ready",flush=True)
 """
-CASES = json.loads((Path(__file__).parent / ("patches" if os.environ.get("MINDMEM_REPAIR_COHORT") == "patches" else ".") / "cases.json").read_text())["cases"]
+cohort = os.environ.get("MINDMEM_REPAIR_COHORT")
+CASES = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery") else ".") / "cases.json").read_text())["cases"]
 
 
 def run(src, test):
@@ -37,8 +38,12 @@ def run(src, test):
         proc = subprocess.run(command, cwd=src, env={'PATH': '/usr/bin:/bin', 'HOME': str(src)},
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, timeout=6)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as error:
+        if cohort == "recovery":
+            raise RuntimeError("Regression process timed out") from error
         return False
+    if cohort == "recovery" and proc.returncode not in (0, 1):
+        raise RuntimeError(f"Abnormal regression process exit {proc.returncode}")
     if not proc.stdout.startswith(b'ready\n'):
         raise RuntimeError("Sandbox startup failed")
     return proc.returncode == 0 and proc.stdout.endswith(b'passed\n')

@@ -1,6 +1,6 @@
 # V38 · MindMem 与 Mem0 OSS 3.3.1
 
-[16 个新项目的补丁复用 / Patch reuse](fidelity/repair/patches/README.md) · [14 个开源项目的缺陷修复 / Python repairs](fidelity/repair/README.md) · [12 个开源项目 / Upstream pytest study](fidelity/oss/README.md) · [PR #10 任务复用 / Task reuse](fidelity/README.md) · [PR #9 三组对照 / Three-arm comparison](v38/pr9.md) · 以下为历史 V38 数据 / Historical V38 results below.
+[失败学习与补丁纠错 / Failure recovery](fidelity/repair/recovery/README.md) · [16 个新项目的补丁复用 / Patch reuse](fidelity/repair/patches/README.md) · [14 个开源项目的缺陷修复 / Python repairs](fidelity/repair/README.md) · [12 个开源项目 / Upstream pytest study](fidelity/oss/README.md) · [PR #10 任务复用 / Task reuse](fidelity/README.md) · [PR #9 三组对照 / Three-arm comparison](v38/pr9.md) · 以下为历史 V38 数据 / Historical V38 results below.
 
 [盲测报告 / Study](v38/README.md) · [实测汇总 / Results](v38/summary.json) · [复现步骤 / Reproduction](v38/README.md#reproduction)
 

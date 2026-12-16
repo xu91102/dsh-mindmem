@@ -1,6 +1,7 @@
 /** Local edit evidence from host-designated regression tools. No patch text in the index. */
 import { z } from 'zod'
 import { privateInput } from './intake.ts'
+import type { PatchProblem } from './repair.ts'
 import type { PostTurnCandidate, TurnTrace } from './post-turn.ts'
 import { fingerprint, sensitive, type MindMemEntry } from './state.ts'
 
@@ -31,7 +32,9 @@ export function confirmsPatch(output: string): boolean {
   return z.strictObject({ verified: z.literal(true) }).safeParse(value).success
 }
 
-const prefix = (task: string) => 'lesson:patch-' + fingerprint(task).slice(0, 24) + '-'
+export type RejectedEdit = HistoricalPatch & { reason: PatchProblem }
+
+const prefix = (task: string, rejected = false) => (rejected ? 'lesson:rejected-' : 'lesson:patch-') + fingerprint(task).slice(0, 24) + '-'
 
 function namesPath(task: string, path: string) {
   for (let at = task.indexOf(path); at >= 0; at = task.indexOf(path, at + 1)) {
@@ -43,27 +46,38 @@ function namesPath(task: string, path: string) {
 }
 
 /** Rank exact requests and explicitly named files first. Only the actor decides applicability. */
-export function shortlist<T extends MindMemEntry & { historicalPatch?: HistoricalPatch; staleFiles?: string[] }>(
+export function shortlist<T extends MindMemEntry & { historicalPatch?: HistoricalPatch; rejectedEdits?: RejectedEdit[]; staleFiles?: string[] }>(
   task: string, rows: T[], limit: number,
 ) {
   const exact = prefix(task)
-  const rank = (row: T) => Number(row.key.startsWith(exact)) * 4
+  const rank = (row: T) => row.rejectedEdits ? 4 : Number(row.key.startsWith(exact)) * 5
     + Number(namesPath(task, row.historicalPatch!.file)) * 2 + Number(!row.staleFiles?.length)
-  return rows.filter(row => row.historicalPatch && !row.feedback?.needsReview)
+  const verified = rows.filter(row => row.historicalPatch && !row.feedback?.needsReview)
+  const rejected = rows.filter(row => row.rejectedEdits && !row.staleFiles?.length && row.key.startsWith(prefix(task, true))
+    && !verified.some(pass => pass.key.startsWith(exact) && !pass.staleFiles?.length
+      && pass.historicalPatch?.file === row.rejectedEdits![0]!.file))
+  return verified.concat(rejected)
     .sort((a, b) => rank(b) - rank(a) || b.time - a.time).slice(0, limit)
 }
 
-/** Bind the final tested edit to the input file version and the exact assistant source. */
+/** Bind the final success or first eligible rejected draft to the original input and assistant source. */
 export async function patchCandidate(trace: TurnTrace): Promise<PostTurnCandidate | undefined> {
-  const result = trace.tools.findLast(t => t.name && trace.verifiedPatchTools?.includes(t.name))
+  const final = trace.tools.findLast(t => t.name && trace.verifiedPatchTools?.includes(t.name))
   const assistant = trace.assistant
-  if (!assistant || !result?.confirmed || result.isError || result.sensitive || result.seq >= assistant.seq) return
-  const call = trace.tools.find(t => t.seq === result.callSeq)
+  if (!assistant || !final || final.sensitive || final.seq >= assistant.seq) return
+  const rejected = !!(trace.learnPatchFailures && final.rejection)
+  if (!rejected && (!final.confirmed || final.isError)) return
+  const calls = new Map(trace.tools.filter(t => t.edit).map(t => [t.seq, t]))
+  const result = rejected
+    ? trace.tools.find(t => t.rejection && t.callSeq !== undefined && calls.has(t.callSeq))
+    : final
+  if (result?.callSeq === undefined || result.sensitive) return
+  const call = calls.get(result.callSeq)
   if (!call?.edit || call.sensitive) return
   const file = (await call.files)?.find(ref => ref.path === call.edit!.file)
   if (!file) return
   const quote = assistant.text.trim().slice(0, 500).trimEnd()
-  const key = prefix(trace.userPrompt) + fingerprint(call.digest + file.digest).slice(0, 32)
+  const key = prefix(trace.userPrompt, rejected) + fingerprint(call.digest + file.digest).slice(0, 32)
   return {
     decision: 'store',
     fact: {

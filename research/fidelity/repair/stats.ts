@@ -29,3 +29,29 @@ export function containsReplacement(text: string, replacement: string) {
   const needle = replacement.trim()
   return needle.length > 0 && (text.includes(needle) || text.includes(JSON.stringify(needle).slice(1, -1)))
 }
+
+interface RepairRow { id: string; phase: string; attempts: { edit: string | null; verdict: string }[] }
+
+/** Compare each unresolved first draft only with the original-version repeat in the same trial. */
+export function recoveryStats(jobs: RepairRow[]) {
+  const failures = jobs.filter(r => r.attempts[0]!.verdict !== 'passed')
+  const unresolved = new Map(failures.filter(r => r.phase === 'initial' && r.attempts.at(-1)!.verdict !== 'passed')
+    .map(r => [r.id, r.attempts[0]!.edit]))
+  const repeated = jobs.filter(r => r.phase === 'repeat' && unresolved.has(r.id))
+  const comparable = repeated.filter(r => r.attempts[0]!.edit && unresolved.get(r.id))
+  return {
+    firstFailures: failures.length,
+    rescued: failures.filter(r => r.attempts.at(-1)!.verdict === 'passed').length,
+    unresolved: unresolved.size,
+    repeatFirstAfterLoss: repeated.filter(r => r.attempts[0]!.verdict === 'passed').length,
+    comparable: comparable.length,
+    sameFailedEdit: comparable.filter(r => r.attempts[0]!.edit === unresolved.get(r.id)).length,
+  }
+}
+
+/** Only an actor-only ledger can map an interrupted call to one unique, already charged draft. */
+export function checkInterruptedActor(attempts: RepairRow['attempts'], shared: number, call: number) {
+  assert(Number.isSafeInteger(call) && call > 0)
+  const item = attempts[shared + call - 1]
+  assert(item?.edit === null && item.verdict === 'invalid edit')
+}

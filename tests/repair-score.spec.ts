@@ -48,3 +48,45 @@ it('separates unseen repair projects and compares full replacement text across r
   expect(new Set(next.cases.map((c: { id: string }) => c.id)).size).toBe(22)
   expect(next.cases.flatMap((c: { targets: unknown[] }) => c.targets)).toHaveLength(38)
 })
+
+it('holds out recovery packages and measures recurrence only for comparable failed edits', async () => {
+  const { recoveryStats } = await import('../research/fidelity/repair/stats.ts')
+  const load = (path: string) => JSON.parse(readFileSync(new URL('../research/fidelity/repair/' + path + 'cases.json', import.meta.url), 'utf8')).cases as
+    { id: string; project: string; targets: unknown[] }[]
+  const cases = load('recovery/')
+  const names = new Set(cases.map(c => c.project))
+  const previous = JSON.parse(readFileSync(new URL('../research/fidelity/oss/sources.json', import.meta.url), 'utf8')) as { repo: string }[]
+  expect(names.size).toBe(16)
+  expect([...projects, ...load('patches/').map(c => c.project), ...previous.map(p => p.repo.split('/').at(-1)!)]
+    .filter(name => names.has(name))).toEqual([])
+  expect(new Set(cases.map(c => c.id)).size).toBe(21)
+  expect(cases.flatMap(c => c.targets)).toHaveLength(39)
+  const fail = { edit: 'a', verdict: 'regression failed' }
+  const pass = { edit: 'b', verdict: 'passed' }
+  const bad = { edit: null, verdict: 'invalid edit' }
+  expect(recoveryStats([
+    { id: 'a', phase: 'initial', attempts: [fail, fail] }, { id: 'a', phase: 'repeat', attempts: [fail, pass] },
+    { id: 'b', phase: 'initial', attempts: [bad, pass] }, { id: 'b', phase: 'repeat', attempts: [pass] },
+    { id: 'c', phase: 'initial', attempts: [fail, fail] }, { id: 'c', phase: 'repeat', attempts: [pass] },
+  ])).toEqual({ firstFailures: 4, rescued: 2, unresolved: 2, repeatFirstAfterLoss: 1, comparable: 2, sameFailedEdit: 1 })
+})
+
+it('keeps only empty memory for paired cold calls, separating a write acknowledgement from actual evidence', async () => {
+  const { coldInput } = await import('../research/fidelity/repair/jobs.ts')
+  const receipt = 'DSH project memory update scheduled for successful turn completion. This does not edit project files.'
+  expect(coldInput(receipt)).toBe('')
+  expect(coldInput('')).toBe('')
+  expect(() => coldInput('prior lesson\n' + receipt)).toThrow()
+  expect(() => coldInput('unexpected code')).toThrow()
+})
+
+it('charges a non-stop actor response to exactly its own failed attempt', async () => {
+  const { checkInterruptedActor } = await import('../research/fidelity/repair/stats.ts')
+  const pass = { edit: 'a', verdict: 'passed' }
+  const invalid = { edit: null, verdict: 'invalid edit' }
+  checkInterruptedActor([pass, pass, invalid, pass], 1, 2)
+  for (const index of [0, 1, 3, 4]) {
+    expect(() => checkInterruptedActor([pass, pass, invalid, pass], 1, index)).toThrow()
+  }
+  expect(() => checkInterruptedActor([pass, { edit: 'a', verdict: 'invalid edit' }], 1, 1)).toThrow()
+})

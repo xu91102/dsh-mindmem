@@ -1245,13 +1245,14 @@ it('requires an explicit direct lesson budget for verified patch tools', async (
   await expect(createEnv([], { verifiedPatchTools: ['test_edit'] })).rejects.toThrow('directLessonLimit')
 })
 
-it('keeps checker evidence local even with a lesson link and rechecks both source events', async () => {
+it.each([true, false])('keeps checker evidence local and rechecks both source events (failure=%s)', async rejected => {
   const from = mkdtempSync(join(tmpdir(), 'patch-source-'))
   const to = mkdtempSync(join(tmpdir(), 'patch-target-'))
   onTestFinished(() => {
     for (const dir of [from, to]) rmSync(dir, { recursive: true, force: true })
   })
-  const { state, send, ctx } = await patchEnv({ lessonLinks: [{ from, to }] })
+  const { state, send, ctx } = await patchEnv({ lessonLinks: [{ from, to }], learnPatchFailures: rejected })
+  if (rejected) state.receipt = memory.patchRejection('regression')
   const task = 'Trim in parser.py'
   for (const dir of [from, to]) writeFileSync(join(dir, state.file), 'def clean(value):\n    return value')
   await memory.whenPublished((await send('fix', task, from)).agent.session)
@@ -1388,4 +1389,102 @@ it('prefers the named relative path to a newer suffix match', async () => {
   const result = await submit('target', 'Update tests/parser.py for new syntax')
   expect(result).toContain('"file":"tests/parser.py"')
   expect(result).not.toContain(state.replacement)
+})
+
+it('surfaces a failed checker edit only as negative evidence for the same request and input', async () => {
+  const { state, submit, dir } = await patchEnv({ learnPatchFailures: true, directLessonLimit: 3 })
+  const task = 'Clean parser.py'
+  state.receipt = '{"verified":false,"reason":"regression"}\n[exit code: 1]'
+  state.reply = 'The regression still fails.'
+  await submit('failed', task)
+  state.execute = false
+  const read = await submit('again', task)
+  expect(read).toContain('"rejectedEdits":')
+  expect(read).toContain('"reason":"regression"')
+  expect(read).toContain(state.replacement)
+  expect(read).not.toContain('"historicalPatch":')
+  expect(await submit('other', 'Format parser.py')).toBe('')
+  expect(await submit('optout', 'Do it without using memory')).toBe('')
+  writeFileSync(join(dir, state.file), 'different release')
+  expect(await submit('new', task)).toBe('')
+})
+
+it('requires explicit failure learning and a typed terminal checker result', async () => {
+  for (const [enabled, receipt] of [
+    [false, '{"verified":false,"reason":"syntax"}\n[exit code: 1]'],
+    [true, '{"verified":false,"reason":"syntax"}'],
+    [true, '{"verified":false,"reason":"timeout"}\n[exit code: 1]'],
+    [true, '[exit code: 1]'],
+  ] as const) {
+    const { state, submit } = await patchEnv({ learnPatchFailures: enabled })
+    state.receipt = receipt
+    await submit('failed', 'Clean parser.py')
+    state.execute = false
+    expect(await submit('again', 'Clean parser.py')).toBe('')
+  }
+})
+
+it('requires a trusted checker to enable learning and drops sensitive attempts', async () => {
+  await expect(createEnv([], { learnPatchFailures: true })).rejects.toThrow('verifiedPatchTools')
+  const { state, submit } = await patchEnv({ learnPatchFailures: true })
+  state.receipt = memory.patchRejection('syntax')
+  state.replacement = 'password = "example-password-12345"'
+  await submit('first', 'Trim parser.py')
+  state.execute = false
+  expect(await submit('read', 'memory list')).not.toContain('lesson:rejected-')
+})
+
+it.each(['failed', 'passed', 'incomplete', 'malformed', 'inverted', 'sensitive'])('learns from two consecutive checks ending in %s', async outcome => {
+  const { state, submit, adapter } = await patchEnv({ learnPatchFailures: true })
+  const task = 'Trim parser.py'
+  state.receipt = memory.patchRejection('range')
+  const followup = outcome === 'passed' ? '{"verified":true}' :
+    outcome === 'malformed' ? memory.patchRejection('format') :
+      outcome === 'inverted' ? memory.patchRejection('range') :
+        outcome === 'incomplete' ? 'timeout' : memory.patchRejection('regression')
+  let count = 0
+  vi.spyOn(adapter, 'stream').mockImplementation(async function* () {
+    if (count >= 2) return yield* textResponse('Done checking.')
+    const retry = count++ > 0
+    if (retry) state.receipt = followup
+    const patch = retry && outcome === 'malformed' ? null : {
+      first: 2, last: !retry ? 10 : outcome === 'inverted' ? 1 : 2,
+      replacement: !retry ? '    return value' : outcome === 'sensitive' ? 'password = "example-password-12345"' : state.replacement,
+    }
+    yield* toolCallResponse('try' + count, 'test_edit', { file: state.file, patch })
+  })
+  await submit('first', task)
+  const recalled = await submit('next', task)
+  if (outcome === 'incomplete' || outcome === 'sensitive') expect(recalled).toBe('')
+  if (outcome === 'passed') {
+    expect(recalled).toContain('"historicalPatch"')
+    expect(recalled).not.toContain('rejectedEdits')
+  }
+  if (['failed', 'inverted', 'malformed'].includes(outcome)) {
+    expect(recalled).toContain('"reason":"range"')
+    expect(recalled).not.toContain('"reason":"regression"')
+    const key = JSON.parse(recalled.split('\n')[1]!).key
+    expect(await submit('delete', 'memory forget ' + key)).toContain('removed')
+    expect(await submit('gone', task)).toBe('')
+  }
+})
+
+it('suppresses rejected edits when the same request succeeds and evicts them first', async () => {
+  const { state, submit } = await patchEnv({ learnPatchFailures: true, directLessonLimit: 3, maxEntries: 2, consolidateEvery: 2, consolidationWindow: 2 })
+  const task = 'Trim parser.py'
+  state.receipt = memory.patchRejection('regression')
+  await submit('first', task)
+  state.receipt = '{"verified":true}'
+  state.replacement = '    return value.rstrip()'
+  expect(await submit('fixed', task)).toContain('rejectedEdits')
+  state.execute = false
+  const next = await submit('next', task)
+  expect(next).toContain('historicalPatch')
+  expect(next).not.toContain('rejectedEdits')
+  state.execute = true
+  await submit('other', 'Clean code')
+  state.execute = false
+  const listing = await submit('list', 'memory list')
+  expect(listing).not.toContain('rejectedEdits')
+  expect(listing.match(/"historicalPatch"/gu)).toHaveLength(2)
 })

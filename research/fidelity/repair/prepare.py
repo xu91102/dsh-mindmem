@@ -10,7 +10,8 @@ import tarfile
 root = Path(sys.argv[1]).resolve()
 if root.is_relative_to(Path(__file__).resolve().parents[3]):
     raise ValueError("Use a fresh directory outside the repository")
-data = json.loads((Path(__file__).parent / ("patches" if os.environ.get("MINDMEM_REPAIR_COHORT") == "patches" else ".") / "cases.json").read_text())
+cohort = os.environ.get("MINDMEM_REPAIR_COHORT")
+data = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery") else ".") / "cases.json").read_text())
 for name, package in data["archives"].items():
     project, version = name.split("@")
     dest = root / "upstream" / project / version

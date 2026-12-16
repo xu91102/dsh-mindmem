@@ -18,9 +18,12 @@ import { model } from '../../v38/live-gateway.ts'
 import { comparator, codingPolicy, metered, type Comparator } from '../compare.ts'
 
 import { dirname } from 'node:path'
-import { arms, patches, digest, edit, execute, policy, schedule, source, type Edit, type Job } from './jobs.ts'
+import { arms, patches, recovery, coldInput, planFor, problem, digest, edit, execute, policy, schedule, source, type Edit, type Job } from './jobs.ts'
 
 const patchPolicy = codingPolicy + ' For each successful bug fix keep the precise task, file version, verified line range and literal replacement code in JSON for reuse on repeat or backport. Preserve indentation and distinguish different fixes in one file.'
+
+const recoveryPolicy = patchPolicy.replace(' and failed attempts', '')
+  + ' Keep the first failed edit and rejection reason for unresolved tasks as counterexamples only. Prefer later verified corrections.'
 
 const [arm, project, trialText, directory] = process.argv.slice(2)
 assert(arm && arms.some(name => name === arm) && project && directory && process.env.MINDMEM_REPAIR_LIVE === 'yes')
@@ -49,7 +52,14 @@ let attempts: { patch: Edit | null; verdict: string }[] = []
 async function choose(signal?: AbortSignal) {
   counters.actor++
   const { context } = source(inputs, task)
-  const content = JSON.stringify({ task: task.text, context, memory: recall.slice(0, 8000), attempts })
+  if (recovery && task === jobs[0]) recall = coldInput(recall)
+  const plan = recovery ? planFor(context) : undefined
+  const last = attempts.at(-1)
+  const constraints = plan && {
+    window: plan.window, instruction: plan.instruction,
+    correction: last && plan.retry(last.patch, problem(plan, last.patch, last.verdict)),
+  }
+  const content = JSON.stringify({ task: task.text, context, constraints, memory: recall.slice(0, 8000), attempts })
   const messages = [{ role: 'system' as const, content: policy }, { role: 'user' as const, content }]
   // All arms run sequentially within this project/trial. Share only the empty-store job.
   const cold = patches && task === jobs[0]
@@ -101,7 +111,7 @@ class Runner extends MockAdapter {
 async function init() {
   if (!dsh) {
     const make = await comparator(48626, meter.send)
-    db = make('team-' + project, arm === 'coding' ? (patches ? patchPolicy : codingPolicy) : undefined)
+    db = make('team-' + project, arm === 'coding' ? (recovery ? recoveryPolicy : patches ? patchPolicy : codingPolicy) : undefined)
   }
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true, tools: { mode: 'native' } })
   await ctx.plugin(AgentLoop, {})
@@ -120,6 +130,10 @@ async function init() {
         assert.deepEqual(args, { file: task.path, patch })
         const verdict = execute(inputs, task, patch)
         attempts.push({ patch, verdict })
+        if (recovery && verdict !== 'passed') {
+          const plan = planFor(source(inputs, task).context)
+          return memory.patchRejection(problem(plan, patch, verdict))
+        }
         return verdict === 'passed' ? (patches ? '{"verified":true}' : 'regression passed') : verdict + '\n[exit code: 1]'
       } catch (error) { failure = error; throw error }
     },
@@ -127,7 +141,8 @@ async function init() {
   ctx.llm.registerAdapter(['runner'], new Runner([]))
   if (dsh) await ctx.plugin(memory, {
     postTurnLessons: true, preflightLessons: patches || arm === 'mindmem', directLessonLimit: 12,
-    ...(patches && arm === 'mindmem' ? { verifiedPatchTools: ['check_patch'] } : {}),
+    ...(recovery || (patches && arm === 'mindmem') ? { verifiedPatchTools: ['check_patch'] } : {}),
+    learnPatchFailures: recovery && arm === 'mindmem',
     modelDirectory: '', consolidateEvery: 6, consolidationWindow: 20, maxEvidence: 16,
     recentTurns: 10, role: 'DSH coding assistant', maxCandidates: 20, simpleCandidates: 8,
     simpleMaxTokens: 1024, maxAgeMs: 7776000000, maxEntries: 96, maxInputBytes: 262144,
@@ -172,13 +187,15 @@ async function run(job: Job, i: number) {
   meter.check()
   const end = agent.session.snapshotEvents().findLast(e => e.type === 'turn/end')
   assert(end?.data.reason.kind === 'completed' && attempts.length && attempts.length <= 2 && reply)
+  const history = recovery ? attempts.map(a => a.verdict === 'passed' ? a :
+    { ...a, reason: problem(planFor(context), a.patch, a.verdict) }) : attempts
   const transcript = [{ role: 'user' as const, content: job.text },
-    { role: 'assistant' as const, content: JSON.stringify(attempts) + '\n' + reply }]
+    { role: 'assistant' as const, content: JSON.stringify(history) + '\n' + reply }]
   if (db) await db.add(transcript)
   meter.check()
 
   const probe = patches ? { memory: recall.slice(0, 8000),
-    stored: job.phase === 'initial' && attempts.at(-1)?.verdict === 'passed' ? await inspectStore(i) : '' } : undefined
+    stored: job.phase === 'initial' && (recovery || attempts.at(-1)?.verdict === 'passed') ? await inspectStore(i) : '' } : undefined
   const row = { probe, id: job.id, phase: job.phase, input: digest(JSON.stringify([job.text, context])),
     attempts, recall: digest(recall.slice(0, 8000)), chars: recall.slice(0, 8000).length,
     checked: dsh && recall.includes('"applicability":'), adapt: dsh && recall.includes('"mode":"adapt"') }

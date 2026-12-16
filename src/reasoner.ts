@@ -5,7 +5,7 @@ import { BlockAssembler, createUserMessage, HarnessError, type ContextFormed, ty
 import type { Session } from '@deepseek-ai/dsh-session'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { z } from 'zod'
-import type { HistoricalPatch } from './patch.ts'
+import type { HistoricalPatch, RejectedEdit } from './patch.ts'
 import type { Config } from './index.ts'
 import { devDimensions, dimension, group, legacyDimensions, normalizeDimension, project, type Slot } from './slots.ts'
 import { directText, sensitive, factSchema, keySchema, type MindMemEntry } from './state.ts'
@@ -159,7 +159,7 @@ const selection = z.strictObject({
 })
 
 /** Verified historical episode from the user-visible session log or execution trace. */
-export type Evidence = MindMemEntry & { historicalPatch?: HistoricalPatch; applicability?: Applicability; quote: string; relatedProject?: true; staleFiles?: string[]; reuseDigest?: string; failedCommand?: string; verifiedCommand?: string }
+export type Evidence = MindMemEntry & { historicalPatch?: HistoricalPatch; rejectedEdits?: RejectedEdit[]; applicability?: Applicability; quote: string; relatedProject?: true; staleFiles?: string[]; reuseDigest?: string; failedCommand?: string; verifiedCommand?: string }
 
 /** Validated selection and its verified, scoped references. */
 export interface Choice {

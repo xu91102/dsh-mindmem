@@ -82,7 +82,7 @@ export type MindMemEntry = z.infer<typeof entry>
 
 /** Only automatic execution sources can belong to the reserved patch namespace. */
 export function isPatch(row: Pick<MindMemEntry, 'sourceKind' | 'key'>) {
-  return row.sourceKind === 'execution' && /^lesson:patch-[a-f0-9]{24}-[a-f0-9]{32}$/u.test(row.key)
+  return row.sourceKind === 'execution' && /^lesson:(?:patch|rejected)-[a-f0-9]{24}-[a-f0-9]{32}$/u.test(row.key)
 }
 
 /** Memory revisions are independent of the Session format. */
@@ -323,6 +323,7 @@ function tier(item: MindMemEntry): number {
   if (item.pinned) return 2
   // Version 1 did not track manual edits. Preserve entries of unknown origin.
   if (item.manual !== false) return 1
+  if (isPatch(item) && item.key.startsWith('lesson:rejected-')) return -1
   return 0
 }
 
