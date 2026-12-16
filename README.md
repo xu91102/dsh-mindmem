@@ -61,6 +61,8 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
 
+[Execution evidence on 15 new projects](research/fidelity/repair/path/README.md) · MindMem passed 106/132 first attempts and 113/132 within two attempts in the initial study. With a single diagnosis and patch format, a rerun on the same tasks yielded **123/132** first passes versus 120 for default Mem0 and 123 for coding Mem0. All three finished 126/132 within two attempts. No stable lead. A [trusted host supplies the execution evidence](docs/dsh.md#comparing-a-failed-edit-with-the-original-execution).
+
 [Checking past edits on 18 new projects](research/fidelity/repair/trust/README.md) · With [calibration](docs/dsh.md#checking-past-patches-against-current-code), MindMem passed 140/168 on the first attempt and 149/168 within two. The first-attempt score counts the failed draft lost during an interrupted retry. Mem0 default passed 144 and 152, Mem0 coding 138 and 149. MindMem had the prior replacement available on all 54 repeats of successful repairs. **No stable lead.** Calibration is off by default.
 
 [Model-directed inspection on 16 new projects](research/fidelity/repair/context/README.md) · MindMem with diagnostic history passed 126/171 jobs on the first attempt and 147/171 within two attempts. Mem0 coding passed 124 and 142, Mem0 default 122 and 141. A corrected MindMem control retaining failed edits alone passed 132 and 145. **No stable lead.** The [host decides which excerpts may be sent](docs/dsh.md#model-directed-inspection-and-diagnosis).

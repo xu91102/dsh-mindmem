@@ -1,0 +1,420 @@
+{
+  "initial": "d23f3f75fdcb79b28abf4b8ebcbf377be5681ac040d3b1967db11eadb0276410",
+  "protocol": "53ffbcfa289a4406a33cdaf524f36658653cf1e9cfb1531716592a02b687ffce",
+  "model": "workbuddy/deepseek-v4.1-flash",
+  "all": {
+    "jobs": 20,
+    "recorded": 5,
+    "without": 4,
+    "with": 3,
+    "gains": 0,
+    "losses": 1,
+    "cited": 16,
+    "extra": 0,
+    "tokens": 111672
+  },
+  "runtime": {
+    "jobs": 20,
+    "recorded": 5,
+    "without": 4,
+    "with": 3,
+    "gains": 0,
+    "losses": 1,
+    "cited": 16,
+    "extra": 0,
+    "tokens": 111672
+  },
+  "other": {
+    "jobs": 0,
+    "recorded": 0,
+    "without": 0,
+    "with": 0,
+    "gains": 0,
+    "losses": 0,
+    "cited": 0,
+    "extra": 0,
+    "tokens": 0
+  },
+  "pairs": [
+    {
+      "index": 0,
+      "without": {
+        "request": "cc864cff5b872d4f8b84b8795e524b4a271c463024c3ce5d05b6b5a16d5ce050",
+        "edit": "f2ab82d2d88e46d83698825d1ead2eb22f5ad4a12f76b1aaf765487f94a40950",
+        "verdict": "passed",
+        "cited": true,
+        "tokens": 1922,
+        "extra": 0
+      },
+      "with": {
+        "request": "548a4e7e23b99e75f68d92f20d79d731cfa06a24155c84c6a4f09ba3f64ce861",
+        "edit": "6e54db3d0e90d5df24945ddf0ae8593e1b79fb2a611d9b20151974f183bed74e",
+        "verdict": "passed",
+        "cited": true,
+        "tokens": 2181,
+        "extra": 0
+      }
+    },
+    {
+      "index": 1,
+      "with": {
+        "request": "8b05fb8f8b17eaa14b5173cf9b9265a2c0201bf4fed981fb8d7e25959186723d",
+        "edit": "d88f78d72e78b040aa0ca43a79a2c9e90267ff3526773f33f5cbb7c17fd5a81b",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 2724,
+        "extra": 0
+      },
+      "without": {
+        "request": "1174ffbb01923f5b6cbe7af3752978a4dcab803a26b68061916c5402065482c9",
+        "edit": "0e79a7c38ca1a0a555a643313e362db3a7c3292c1e08d326ceacfecbeaa5c702",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 2462,
+        "extra": 0
+      }
+    },
+    {
+      "index": 2,
+      "without": {
+        "request": "73ea4a0afed65e46dd37e02833965c4ce045ac49c39656db4cb7b0b39c87f1fa",
+        "edit": "a25d53f53d9a3d15203e275ccbad0460d06f858f555164c6af892b6dfb922d85",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3031,
+        "extra": 0
+      },
+      "with": {
+        "request": "867301852357fcee6c9caaadfbf8e5f2466e80cf64832223a04d19a505c2b0ee",
+        "edit": "0e79a7c38ca1a0a555a643313e362db3a7c3292c1e08d326ceacfecbeaa5c702",
+        "verdict": "regression failed",
+        "cited": false,
+        "tokens": 3229,
+        "extra": 0
+      }
+    },
+    {
+      "index": 3,
+      "with": {
+        "request": "3425450e21eb03c9636a152cd956995dfd6fc8138532f8451f1111ebd73a4dbb",
+        "edit": "6f180f3af8edbd6bebac9d39c10ffed5e3ad784aee75ee4eb601a6e129914608",
+        "verdict": "passed",
+        "cited": true,
+        "tokens": 2327,
+        "extra": 0
+      },
+      "without": {
+        "request": "ad8398e9b2ba6af206376c41ecd396504ff44e08e5d6be30879ce509789f2cac",
+        "edit": "ed56a899cbcf36d205b897269f1406aca6ffcc270834c8ddf20087baa5cb0609",
+        "verdict": "passed",
+        "cited": true,
+        "tokens": 2139,
+        "extra": 0
+      }
+    },
+    {
+      "index": 4,
+      "without": {
+        "request": "f5436d888a1dd45541f4ac29f2f93008d158decf679d0a775737efc0d84482d0",
+        "edit": "8fe9a74ccc6f67ad5073ddace43af73651571a2ff6d6bed182909217c5f5ee78",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 1948,
+        "extra": 0
+      },
+      "with": {
+        "request": "fe5d3a021f0926357cd36db585d9ac1135c8b3c9693e8bf838f0d33377dde8cd",
+        "edit": "289ab4ca524658774700a1bafcbdbf2e411a083b49b26021779f273aa5c5800a",
+        "verdict": "syntax error",
+        "cited": true,
+        "tokens": 2175,
+        "extra": 0
+      }
+    },
+    {
+      "index": 5,
+      "with": {
+        "request": "5756c4ab938d54ced7687af20629af30e81bbfe0ba4bb004568f4692097fbb42",
+        "edit": "0ba777a2f94164cf2b337164961717bd6a96b799d46a1f272d529ca3c4978ed9",
+        "verdict": "invalid edit",
+        "cited": false,
+        "tokens": 2786,
+        "extra": 0
+      },
+      "without": {
+        "request": "e025466477c859254bcfa39fa2405c1f4620a1ce9f768367fe2af865d973320f",
+        "edit": "26a3d6ad7a8696de1e903b69e8f09b1360f425a29c1242875ed584aed233d9f2",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 2576,
+        "extra": 0
+      }
+    },
+    {
+      "index": 6,
+      "without": {
+        "request": "b5e12b544f6dc7fcd86f9f9a0c9fb7ca2be87ebe9ec863890decd471f31e1eab",
+        "edit": "2f5b26d85e2464f154373460bf18b0bf426976b4bd6b03fe59f2bd524c63f96d",
+        "verdict": "regression failed",
+        "cited": false,
+        "tokens": 2181,
+        "extra": 0
+      },
+      "with": {
+        "request": "b0b12c07be1bc6d2f1aca6739cfe60495cd532479605727dd87345d26ad08f7a",
+        "edit": "ab899d69b63911e4af9cbd11fd6e12b70a02167e545cbc46d3e532b3338a8229",
+        "verdict": "regression failed",
+        "cited": false,
+        "tokens": 2478,
+        "extra": 0
+      }
+    },
+    {
+      "index": 7,
+      "with": {
+        "request": "bb479a0f68eb1e77e57baf7960ef93449d744c0dc66bed824f797ac455bf7063",
+        "edit": "c06da83096147fa44445c681e2fc46d20531f74f63c663f5a402ae0e7033f6cc",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3525,
+        "extra": 0
+      },
+      "without": {
+        "request": "2d01161005d4d78a5b6e4b9446b21c3f5f478fb7ad574bc5e5029a016725c1b1",
+        "edit": "c06da83096147fa44445c681e2fc46d20531f74f63c663f5a402ae0e7033f6cc",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3295,
+        "extra": 0
+      }
+    },
+    {
+      "index": 8,
+      "without": {
+        "request": "759e49523da248e4230f313dd504a0cc8bd75d519d34c1fe7c012824115b5411",
+        "edit": "bfc3e5c25d08cf0a122859e47009abfd8aa1c08721e69afcf83f331e0aba6485",
+        "verdict": "regression failed",
+        "cited": false,
+        "tokens": 2387,
+        "extra": 0
+      },
+      "with": {
+        "request": "b5d35811eb2dbca9f46fd88c45822d4858b25a621830ab730393c1e61aa0045d",
+        "edit": "0e0d3e3f89326f0c30a40c7f44ee638eda427a37e7462ad5ad1cf5d91109a0a1",
+        "verdict": "regression failed",
+        "cited": false,
+        "tokens": 2621,
+        "extra": 0
+      }
+    },
+    {
+      "index": 9,
+      "with": {
+        "request": "7ecb6ca94f8ba70475d8e5942983435636284912a2f7afcf837ee15caf7c064d",
+        "edit": "afd5dd33d49fb6f2b8a05fb7762c5562ba6c835670f324210b10eb4637e1e22b",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3421,
+        "extra": 0
+      },
+      "without": {
+        "request": "23717f6985a5fd68c8a7f0ce31ce9ee930dad1ee47e01f224a3141a7f3647158",
+        "edit": "0e79a7c38ca1a0a555a643313e362db3a7c3292c1e08d326ceacfecbeaa5c702",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3126,
+        "extra": 0
+      }
+    },
+    {
+      "index": 10,
+      "without": {
+        "request": "0229c2d8d021ffc8d81c639c7722d488b959dab911c627fe2ba6817ce472610d",
+        "edit": "e8ac2f97b68dfd4e55e2284e87df0045d02e71ce2233713939313ad7af5fb9ca",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 2150,
+        "extra": 0
+      },
+      "with": {
+        "request": "dc0774d7be722e32bf16ddd0f89d2d4c8c3a118c4ffc66aee6bf2f6754f27a8a",
+        "edit": "14d9b9a8549d8d138beb0bc64312472e088b1bf7d24527cf8c1afae6a5501abe",
+        "verdict": "invalid edit",
+        "cited": true,
+        "tokens": 2362,
+        "extra": 0
+      }
+    },
+    {
+      "index": 11,
+      "with": {
+        "request": "dacb967a69e87c2fd58155d3a6e47b12c7a417da091ce92ba937a4eec7ea7fb5",
+        "edit": "c20a6facdcc73bb72e0511dd5f3ca645746e1b28df5edf8da34fbb38a3441219",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3525,
+        "extra": 0
+      },
+      "without": {
+        "request": "45f416eb0363b95eb4ad1a32ed0f3fd0a78061b941a40bafb85d12063c475f7a",
+        "edit": "bd2e3e1487b19ddbe6f6c6fe5cebed9109dc9d5391620656d9d1c7c0cb99539e",
+        "verdict": "regression failed",
+        "cited": false,
+        "tokens": 3303,
+        "extra": 0
+      }
+    },
+    {
+      "index": 12,
+      "without": {
+        "request": "788a5036128e3baf7dc34aa4283312b287e42b4dedabd34623c332e6a280e782",
+        "edit": "5421c76c51940c0cf8a15bffb3735f37a13d261bb74da28464c230ff2058d8f0",
+        "verdict": "passed",
+        "cited": true,
+        "tokens": 2139,
+        "extra": 0
+      },
+      "with": {
+        "request": "f6f35cf02b4004f2c30d43826e7bea30f7f426aef8a9e640ce7448a0806a0c27",
+        "edit": "262d3e6a02fd2cfab4451ca26dd4241de1326fefe54e2665cccc92e6afad2c96",
+        "verdict": "invalid edit",
+        "cited": true,
+        "tokens": 2322,
+        "extra": 0
+      }
+    },
+    {
+      "index": 13,
+      "with": {
+        "request": "b04b712d8fd74f7d87f41bd28db37d1938d43d77e44023574caafacf21c8c29e",
+        "edit": "627dc65c7806de06e6d49500d67df5c4d8baf2421b4ef4f6720ac7867d5cc9a9",
+        "verdict": "passed",
+        "cited": true,
+        "tokens": 3110,
+        "extra": 0
+      },
+      "without": {
+        "request": "8bd07ebe73a58417564c03dfa8bc16f5d142027af5da571694e9ce64fecb0e7c",
+        "edit": "627dc65c7806de06e6d49500d67df5c4d8baf2421b4ef4f6720ac7867d5cc9a9",
+        "verdict": "passed",
+        "cited": true,
+        "tokens": 2915,
+        "extra": 0
+      }
+    },
+    {
+      "index": 14,
+      "without": {
+        "request": "92e1b8501aa0f9cff47031371481af3a9bd905e4511bcd03168a4d97103188ea",
+        "edit": "156178fc88f0700bce7ce684e962209c8b321ba8cd941c55bddd8af52f06a926",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 2285,
+        "extra": 0
+      },
+      "with": {
+        "request": "2c9cb62636edc3f31a4fafb720f97499b3a695f76986c76e35470803d1d6a1ba",
+        "edit": "7c0dabe06ef46478972051c463185442410d056ef81af5fff88c9556a415b244",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 2554,
+        "extra": 0
+      }
+    },
+    {
+      "index": 15,
+      "with": {
+        "request": "fa8693c64a7117ec37b551f13c713363189ac34cda8adc138bc6ed1aaab0c34f",
+        "edit": "24ab5314ac6f1e0b60c25cf1add2d39474922b4070b3bad2fe986041f651f904",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3185,
+        "extra": 0
+      },
+      "without": {
+        "request": "fe0be7b3752113c7cdcd1c021aedd7ce3968576c620f828bb06983af87e41cd4",
+        "edit": "7e9845702ee41001092fa2d9da3b852751b3f66072dde2e77fc424c45611333d",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 2910,
+        "extra": 0
+      }
+    },
+    {
+      "index": 16,
+      "without": {
+        "request": "e3baa7c9a9eccd2fd4080a500e8653a8451acda256a5a4d01a8e5398984d16fe",
+        "edit": "0f09c6b1d9680228b49c91140b1d1acad056abd2fc669a49090bbc953a797dbf",
+        "verdict": "regression failed",
+        "cited": false,
+        "tokens": 2575,
+        "extra": 0
+      },
+      "with": {
+        "request": "37fd9a1f81856a793b05e5419db52d6407aefa757a71af98d64ba3e61b7eb033",
+        "edit": "2f3734e5cca87ddaaa34d454a845973e8f0dbd2ba123784356172a8806fb0311",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 2795,
+        "extra": 0
+      }
+    },
+    {
+      "index": 17,
+      "with": {
+        "request": "4b1c5fb674ff20518a8a1fbd0a28eec9b0743afaefb5deff5b28367b169c5b65",
+        "edit": "3f2d785873abcd86cd561cf4897e93c07c768f5a4d2e971ea01bccf65a29d4a4",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3352,
+        "extra": 0
+      },
+      "without": {
+        "request": "f9dbdba8afb15a8093cc743dd8cfbd711535f8fa7a2bb31d438ea850231d37c0",
+        "edit": "4da749a0657c9ec56195a97c13798cd91b27ff5333971c23dc55f84c33f5b087",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3103,
+        "extra": 0
+      }
+    },
+    {
+      "index": 18,
+      "without": {
+        "request": "71c0735a3af455a67e31a47af4e7abcbacdd941d497a67fa9194c02d583f8046",
+        "edit": "b13f0601f808bdfdac1334b5cc0f74af99e049d7138c16d09fe4cf0c4d4cfd76",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3505,
+        "extra": 0
+      },
+      "with": {
+        "request": "2d0d5414240d25fcdc71a5cb3cf6a1ddb3edb3b5e8e850ef8200cf7b658f6a94",
+        "edit": "c06da83096147fa44445c681e2fc46d20531f74f63c663f5a402ae0e7033f6cc",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3764,
+        "extra": 0
+      }
+    },
+    {
+      "index": 19,
+      "with": {
+        "request": "e0fe353446d4d1dc9f2fe955529374c148c0a96e9c679024142531fa80dd2060",
+        "edit": "394d60bee331098ad3a107caffc7b572b530ffa2b4d492d20a4fd4f7075b337b",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3760,
+        "extra": 0
+      },
+      "without": {
+        "request": "915299d470ba00757b0d67f7d71b1c1e2a4dd58b7d8b239da862960c8073f66c",
+        "edit": "4bdc880de18e121bdc992e3270a1774dd946affa2e87512746f88dfc41a1d7c4",
+        "verdict": "regression failed",
+        "cited": true,
+        "tokens": 3524,
+        "extra": 0
+      }
+    }
+  ]
+}

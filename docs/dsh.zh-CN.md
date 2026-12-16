@@ -165,13 +165,38 @@ return result.passed ? patchVerified(review) : patchRejection(result.reason, rev
 
 只在允许模型和会话日志接触这些数据时提供诊断。过滤可能漏检。开启 `learnPatchFailures` 后，召回时从检查器原始回执复核 `patchReview`。连续两次失败时，紧接首个有效反例、文件和版本相同的重试可附加对上次失败的诊断，两次调用及结果都须可回读。相同任务、文件版本和编辑已有有效记录时，只补充缺失的诊断，保留复用计数。目标文件变化会隐藏诊断，调用方和依赖仍须重新检查。关闭后隐藏解释和失败记录，已验证的成功补丁仍可用。
 
+### 对照原版和失败补丁的执行路径
+
+宿主可在检查原版和上次失败补丁时记录执行路径。`originalFault` 是原版诊断，`rejectedFault` 是同一任务、同一原文件上最近一次失败编辑的诊断。传入两者时不带 `stage`。首次尝试或没有新观测时，第二个参数留空。普通 DSH 会话不会自动跟踪用户代码。仓库内的 [Python 示例](../research/fidelity/repair/context/observe.py)只记录回归线程在目标文件函数中产生的行事件。
+
+诊断的可选字段 `execution` 使用实际运行文件的行号。原版可传 `{"lines":[27,28,30],"truncated":false}`。失败补丁可传 `{"lines":[27,28,32],"truncated":false,"edit":{"first":28,"last":28,"inserted":3,"reached":true}}`。`first` 和 `last` 是原文件被替换的闭区间。`inserted` 是插入行数。`reached` 表示在整次运行中是否观测到落在新增行中的行事件。纯删除的插入行数为零，`reached` 为 `false`。只保留最后 24 个事件，发生截断时设置 `truncated`。不要传入局部变量、测试正文或异常消息。
+
+下面的接入方式让两次模型调用都读取映射后的证据。宿主提供获准发送的历史记录、原始行号和源码、编辑限制及上一份草稿。模型用同一个 JSON 格式返回诊断和补丁。只把解析后的补丁交给检查器做结构、权限和隔离回归验证。缺少补丁按格式错误处理。
+
+```ts
+const diagnosis = preparePatchDiagnosis(originalFault, rejectedFault)
+const inquiry = preparePatchInquiry(allowedExcerpts)
+const refs = inquiry.references(history, numberedLines)
+const input = { task, numberedLines, constraints, failure: diagnosis.evidence, priorDraft }
+const selection = await ask(refs.instruction + ' ' + diagnosis.coordinates,
+  { ...input, menu: inquiry.menu, memory: refs.memory })
+const prompt = [inquiry.analysisInstruction, diagnosis.coordinates, diagnosis.analysis, diagnosis.format]
+const answer = diagnosis.read(await ask(prompt.join(' '), {
+  ...input, history, expanded: inquiry.expand(selection), assessment: refs.assess(selection),
+}))
+const result = await checkInIsolation(answer?.patch)
+return result.passed ? patchVerified(answer?.review) : patchRejection(result.reason, answer?.review)
+```
+
+上例中，`diagnosis.evidence` 把补丁的第 32 行映射回原文件第 30 行，`+1` 表示新增内容的第一行。模型可在 `hypothesis.cause` 中引用最近一次观测的事件编号，并简述原因。编号从 1 起，越界会丢弃本次解释。编号有效仅能证明事件发生过。截断、重复调用和未跟踪的代码都可能影响判断。宿主传入的诊断格式无效时，接口会在调用模型前抛错。
+
 ### 让模型核实历史补丁
 
 配置 `calibratePatches: true` 后，自动召回的 `patchSupport` 会标明请求文本指纹是否相同（`sameRequest`）、目标文件摘要是否相同（`sameVersion`）。即使二者都相同，依赖、配置和测试也可能变化。相同优先级的当前补丁按可核实的复用成功次数减失败次数排序，再比较时间。不同请求仍可参考原编辑，只有同项目、同请求、相同工具调用和输入文件的可归属复查才能给原编辑反馈。检查期间文件变化或无法确认时跳过。
 
 `passes` 包括原始验收及记录的可信复查。`failures` 是已知失败的下限，同一编辑同时有反例和失败反馈时取较大值。旧库未区分来源的统计不计入这两项。旧记录处于待复核状态时仍需重新验收。启用校准后，超时和没有明确拒绝回执的错误不计为失败。关闭校准时沿用普通工具报错会暂停推荐的行为。是否保存失败草稿仍由 `learnPatchFailures` 控制。
 
-启用诊断时，只有请求和目标文件都相同才附带检查器的 `observation`，有失败证据时省略 `tentativeCondition`。通过检查不证明模型对原因的解释。错误假设可用于当轮重试，并在启用诊断时用 `memory list` 复查。校准模式的自动召回不再直接注入 `wrongAssumption` 字段。
+启用诊断时，只有请求和目标文件都相同才附带检查器的 `observation`，有失败证据时省略 `tentativeCondition` 和 `tentativeCause`。通过检查不证明模型对原因的解释。错误假设可用于当轮重试，并在启用诊断时用 `memory list` 复查。校准模式的自动召回不再直接注入 `wrongAssumption` 字段。
 
 有历史记忆时，宿主可在选读步骤使用 `inquiry.assessmentInstruction`，把记忆原文、当前带行号源码和可读菜单同时交给模型。用 `inquiry.assess(selection, memory, numberedLines)` 检查可选建议。模型给出 `reuse`、`adapt` 或 `discard`，并引用记忆原文和当前指定行各 3–160 个 UTF-16 码元。缺失或错误引用会丢弃建议，合法的选读仍能使用。引用匹配只说明文字存在。让起草模型结合选读结果和实测失败再做判断，任何建议都不能触发执行或代替回归检查。
 

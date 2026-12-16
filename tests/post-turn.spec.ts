@@ -1834,3 +1834,24 @@ it('stops patch feedback and capture when a later message changes the request in
   expect(records).not.toContain('rejectedEdits')
   expect(records).not.toContain('failureCount')
 })
+
+it('reconstructs a measured path and a tentative event from the checker only for the same source and task', async () => {
+  const { state, dir, submit } = await patchEnv({ learnPatchFailures: true, calibratePatches: true })
+  const task = 'Trim text in parser.py'
+  const execution = { lines: [2], truncated: false }
+  const cause = { event: 1, explanation: 'The original return preserves outer whitespace.' }
+  const review = memory.patchReview({ stage: 'original', exception: 'AssertionError', execution }, {
+    wrongAssumption: 'All text is trimmed upstream.', appliesWhen: 'Whitespace at the edges is insignificant.', cause,
+  })
+  state.receipt = memory.patchVerified(review)
+  await submit('collect', task)
+  state.execute = false
+  const read = await submit('reuse', task)
+  expect(read).toContain(JSON.stringify(execution))
+  expect(read).toContain(JSON.stringify(cause))
+  expect(await submit('changed-task', 'Split text in parser.py')).not.toContain(cause.explanation)
+  writeFileSync(join(dir, state.file), 'def clean(value):\n    return str(value)')
+  const stale = await submit('changed-file', task)
+  expect(stale).not.toContain(cause.explanation)
+  expect(stale).not.toContain(JSON.stringify(execution))
+})
