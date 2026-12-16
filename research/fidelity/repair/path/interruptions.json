@@ -1,0 +1,44 @@
+[
+  {
+    "trajectory": "default-charset-normalizer-2",
+    "stage": "mem0.add",
+    "cause": "timeout",
+    "priorRows": 0,
+    "before": "95b71d89a1ad1e386f72d3b127354b279297b11d3474529273fc455549d2ea5d",
+    "continuation": "a3331d7fdc5586c1221685334f401decfb6ffde0f3fb52813ac97c9a1edf4589",
+    "scored": "a3331d7fdc5586c1221685334f401decfb6ffde0f3fb52813ac97c9a1edf4589",
+    "overhead": {
+      "requests": 1,
+      "unmetered": 1,
+      "tokens": 0,
+      "cached": 0
+    },
+    "unrecordedDrafts": 0,
+    "restoredExtractions": 0,
+    "scoredCalls": [
+      "continuation all"
+    ]
+  },
+  {
+    "trajectory": "coding-url-normalize-2",
+    "stage": "mem0.add",
+    "cause": "timeout",
+    "priorRows": 2,
+    "before": "567ce42aa07e97b08c3822959d65e416d81e16c7a3249f5218f94d2544998e2d",
+    "continuation": "14029c994ccd840afcca09251da36f01211c790f62a52b5ed53d243be7601ae6",
+    "scored": "1e460da97441d5e04037b43b9a89fb73b9722b42e7bbd19932dc4d4c9bb91a10",
+    "overhead": {
+      "requests": 5,
+      "unmetered": 1,
+      "tokens": 20165,
+      "cached": 9088
+    },
+    "preserved": "cd61e070d98778f6999e037a964189e63685f8cc824ac9f9af62cd50918f04a4",
+    "restoredExtractions": 2,
+    "unrecordedDrafts": 1,
+    "scoredCalls": [
+      "before 1-6",
+      "continuation 3-5"
+    ]
+  }
+]

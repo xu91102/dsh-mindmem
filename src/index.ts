@@ -34,7 +34,7 @@ import {
   type TurnTrace,
 } from './post-turn.ts'
 import { readPatchReceipt } from './repair.ts'
-export { preparePatchInquiry, patchReview, type PatchAssessment, type PatchReview } from './investigation.ts'
+export { preparePatchInquiry, preparePatchDiagnosis, patchReview, type PatchAssessment, type PatchReview } from './investigation.ts'
 export { preparePatch, patchVerified, patchRejection, type PatchProblem } from './repair.ts'
 import { calibrate, counterexamples, matchesRequest, parsePatch, positiveKey, patchCandidate, shortlist } from './patch.ts'
 import { assess, checkConditions, reason, recent, request, synthesize, type Choice, type Evidence } from './reasoner.ts'
@@ -195,6 +195,9 @@ export function render(entries: Evidence[], budget: number, listing = false, cho
       ] : []),
       ...(entries.some(e => e.patchSupport) ? [
         'Weigh patchSupport against current code and failures. Counts describe checks of one edit on its original input. They cannot prove a tentativeCondition. Prefer an exact passing edit only if the request, file and current constraints agree. For changed inputs derive a fresh edit. Discard contradicted assumptions.',
+      ] : []),
+      ...(entries.some(e => e.patchSupport?.observation?.execution || e.patchReview?.basis.execution) ? [
+        'Execution lines are ordered events from the earlier target file. A rejected run uses its own edited line numbers. An event is a 1-based index into that run. Recheck any tentative cause against the current path, input conditions and failure. A passing edit cannot confirm the explanation.',
       ] : []),
       ...(entries.some(e => e.patchReview) ? [
         'patchReview.basis is an observed failure. Its hypothesis is an unverified model explanation. Check appliesWhen and wrongAssumption against current definitions and callers. Discard unsupported claims even if the patch once passed.',

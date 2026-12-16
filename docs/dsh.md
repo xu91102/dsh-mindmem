@@ -176,13 +176,36 @@ The trusted host supplies `basis`, for example `{"stage":"rejected","exception":
 
 Only supply diagnostics where the model and session logs may receive them. Filters can miss sensitive details. With `learnPatchFailures` enabled, recall verifies `patchReview` from the original checker receipt. After two failures, an immediate retry on the same file version can add its diagnosis to the first eligible counterexample. Both calls and results must be readable. An identical task, file digest and edit can gain a missing diagnosis while preserving reuse counts. A change to the target file hides the diagnosis. Recheck callers and dependencies separately. Disabling failure learning hides hypotheses and rejected edits while keeping verified patches available.
 
+### Comparing a failed edit with the original execution
+
+For an optional path-aware draft, supply trusted observations without `stage`. The host measures `originalFault` on clean source and `rejectedFault` on the most recent rejected edit of that source. Leave the latter undefined on a first attempt or if no new observation exists. Each observation can include `execution`. An original run might report `{"lines":[27,28,30],"truncated":false}`. A rejected run can report `{"lines":[27,28,32],"truncated":false,"edit":{"first":28,"last":28,"inserted":3,"reached":true}}`. Provide the inclusive original edit range, inserted line count and whether the checker saw any event in those inserted lines over the full run. A deletion has zero inserted lines and `reached: false`. Keep the last 24 events at most and flag any dropped prefix. Report positions in the file as executed. Supply neither locals nor exception messages. Tracing belongs to the host. The [Python example](../research/fidelity/repair/context/observe.py) observes function lines in the target file on the regression thread.
+
+The following alternative uses one response format for the diagnosis and edit. Supply authorized history, the original numbered lines, the host's edit constraints and any prior draft. Use the mapped evidence for both calls. Pass only the decoded patch through the structural, permission and isolated checks described above. Treat an absent patch as a format error.
+
+```ts
+const diagnosis = preparePatchDiagnosis(originalFault, rejectedFault)
+const inquiry = preparePatchInquiry(allowedExcerpts)
+const refs = inquiry.references(history, numberedLines)
+const input = { task, numberedLines, constraints, failure: diagnosis.evidence, priorDraft }
+const selection = await ask(refs.instruction + ' ' + diagnosis.coordinates,
+  { ...input, menu: inquiry.menu, memory: refs.memory })
+const prompt = [inquiry.analysisInstruction, diagnosis.coordinates, diagnosis.analysis, diagnosis.format]
+const answer = diagnosis.read(await ask(prompt.join(' '), {
+  ...input, history, expanded: inquiry.expand(selection), assessment: refs.assess(selection),
+}))
+const result = await checkInIsolation(answer?.patch)
+return result.passed ? patchVerified(answer?.review) : patchRejection(result.reason, answer?.review)
+```
+
+`diagnosis.evidence` maps the example's edited line 32 back to original line 30. `+1` marks the first inserted line. Each event has a one-based ID. A tentative `hypothesis.cause` can cite an ID from the most recent observation with a short explanation. An invalid ID discards the explanation. A valid ID establishes only that the event occurred. Truncation, untraced code and multiple calls limit what can be inferred from missing steps. Malformed checker diagnostics throw before inference. Only supply trusted checker data for the same task and source.
+
 ### Checking past patches against current code
 
 Enable `calibratePatches: true` to add `patchSupport` to automatic recall. It reports whether the request fingerprint matches (`sameRequest`) and whether the tracked file digest matches (`sameVersion`). Dependencies, configuration and tests can still differ. Ties among current patches favor more verified replay successes minus failures, then recency. Other requests can consult a patch. Only attributable checks with the same project, request, tool arguments and input file can update its feedback. A changed or unavailable file during a check prevents attribution.
 
 `passes` includes the original verification and recorded trusted rechecks. `failures` is a lower bound. If the same edit has both a retained rejection and failed replay feedback, use the larger count. Legacy feedback without known provenance does not contribute to either total. Previously suspended patches still require a passing recheck. With calibration enabled, timeouts and errors without a rejection receipt do not count as failures. With it disabled, tool errors can still suspend the recommendation. The separate `learnPatchFailures` setting controls retention of rejected drafts.
 
-With diagnostic history enabled, the checker `observation` appears only for the same request and file. Known failures suppress the `tentativeCondition`. A passing regression cannot establish a cause. Wrong assumptions remain available during a retry and in `memory list` when diagnostic history is enabled. Calibrated recall omits the `wrongAssumption` field.
+With diagnostic history enabled, the checker `observation` appears only for the same request and file. Known failures suppress `tentativeCondition` and `tentativeCause`. A passing regression cannot establish a cause. Wrong assumptions remain available during a retry and in `memory list` when diagnostic history is enabled. Calibrated recall omits the `wrongAssumption` field.
 
 When memory is available, hosts can use `inquiry.assessmentInstruction` at the selection step. Supply the memory text, current numbered lines and menu together. Call `inquiry.assess(selection, memory, numberedLines)` to check an optional recommendation. The model chooses `reuse`, `adapt` or `discard` with two literal excerpts of 3–160 UTF-16 units each, one from memory and one from the specified current line. Missing or incorrect quotes drop the recommendation. Valid reads remain available. Matching quotes establish text presence only. Have the drafter reconsider the recommendation against the excerpts and actual failure. No recommendation authorizes execution or replaces a regression check.
 

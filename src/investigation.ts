@@ -122,17 +122,40 @@ const comparison = z.strictObject({
     item.type === 'str' && item.length !== undefined && (side === 'end' ? item.length === diff.offset : item.length > diff.offset)
   return !(diff.actual === 'end' && diff.expected === 'end') && valid(actual, diff.actual) && valid(expected, diff.expected)
 })
+// Positions refer to the file the checker actually ran, including any replacement.
+const position = z.int().positive().max(2147483647)
+const execution = z.strictObject({
+  lines: z.array(position).max(24), truncated: z.boolean(),
+  edit: z.strictObject({
+    first: position, last: position, inserted: z.int().nonnegative().max(2147483647), reached: z.boolean(),
+  }).optional(),
+}).refine(({ lines, truncated, edit }) => {
+  if (truncated && lines.length !== 24) return false
+  if (!edit) return true
+  const { first, last, inserted, reached } = edit
+  if (last < first || first + inserted - 1 > 2147483647) return false
+  if (!inserted) return !reached
+  const visible = lines.some(n => n >= first && n < first + inserted)
+  return visible ? reached : truncated || !reached
+})
+
 export const diagnostic = z.strictObject({
   exception: z.enum(['AssertionError', 'AttributeError', 'IndexError', 'KeyError', 'NameError', 'TypeError',
     'ValueError', 'SyntaxError', 'ZeroDivisionError', 'OverflowError', 'RecursionError', 'OtherError']),
   line: z.int().positive().optional(),
   member: identifier.transform(name => clean(name) ? name : undefined).optional(),
   comparison: comparison.optional(),
+  execution: execution.optional(),
 })
 const basis = diagnostic.extend({ stage: z.enum(['original', 'rejected']) })
+  .refine(b => !b.execution || !!b.execution.edit === (b.stage === 'rejected'))
 const phrase = z.string().trim().min(1).max(200).refine(clean)
-const hypothesis = z.strictObject({ wrongAssumption: phrase, appliesWhen: phrase })
+const hypothesis = z.strictObject({
+  wrongAssumption: phrase, appliesWhen: phrase,
+  cause: z.strictObject({ event: z.int().positive().max(24), explanation: phrase }).optional(),
+})
 export const reviewSchema = z.strictObject({ basis, hypothesis })
+  .refine(r => !r.hypothesis.cause || r.hypothesis.cause.event <= (r.basis.execution?.lines.length ?? 0))
 export type PatchReview = z.infer<typeof reviewSchema>
 
 /**
@@ -143,4 +166,68 @@ export type PatchReview = z.infer<typeof reviewSchema>
  */
 export function patchReview(observed: unknown, interpretation: unknown): PatchReview | undefined {
   return reviewSchema.safeParse({ basis: observed, hypothesis: interpretation }).data
+}
+
+function locate(input: z.infer<typeof basis>) {
+  const { execution, exception, comparison, member, line, stage } = input
+  const edit = execution?.edit
+  function original(n: number) {
+    if (!edit || n < edit.first) return n
+    if (n < edit.first + edit.inserted) return '+' + (n - edit.first + 1)
+    return n - edit.inserted + edit.last - edit.first + 1
+  }
+  return {
+    exception, comparison, member, steps: execution?.lines.map(original), truncated: execution?.truncated,
+    ...(edit?.inserted === 0 ? { removedOnly: true } : {}),
+    reached: edit?.reached, faultAt: line && (stage === 'original' || edit) ? original(line) : undefined,
+  }
+}
+
+const answer = z.strictObject({ patch: z.unknown(), hypothesis: z.unknown().optional() })
+
+function numbered({ steps, ...rest }: ReturnType<typeof locate>) {
+  return { ...rest, events: steps?.map((line, i) => ({ event: i + 1, line })) }
+}
+
+/**
+ * Prepare evidence for inspection and drafting on the pristine source window.
+ * @param original - Failure measured before applying any edits.
+ * @param rejected - Optional failure on the last draft of the same task, with its own coordinates.
+ * @returns Bounded observations, a single draft format and a reader. The caller must still validate and test the
+ * returned patch. Invalid host diagnostics throw. An invalid model explanation never certifies or vetoes an edit.
+ */
+export function preparePatchDiagnosis(original: unknown, rejected?: unknown) {
+  const before = basis.parse({ stage: 'original', ...diagnostic.parse(original) })
+  const after = rejected === undefined ? undefined : basis.parse({ stage: 'rejected', ...diagnostic.parse(rejected) })
+  const initial = locate(before)
+  const retry = after && locate(after)
+  const latest = after ?? before
+  const cite = !!latest.execution?.lines.length
+  const cause = cite ? ',"cause":{"event":1,"explanation":"one short causal claim"}' : ''
+  return {
+    original: initial, rejected: retry,
+    evidence: { original: numbered(initial), rejected: retry && numbered(retry) },
+    coordinates: 'Events list target function lines in execution order, mapped to original source. +N is line N inside the rejected replacement. The tail may omit earlier events. An event proves execution only.',
+    format: [
+      'Return one JSON object with exactly two keys, hypothesis and patch.',
+      '{"hypothesis":{"wrongAssumption":"...","appliesWhen":"..."' + cause + '},"patch":{"first":123,"last":123,"replacement":"    new line"}}',
+      ...(cite ? ['Cite a supporting event ID from the latest run. Omit cause when no event supports it.'] : []),
+      'Use original inclusive line numbers and preserve indentation. Prefer changing only the failing expression. Do not include unchanged surrounding lines.',
+    ].join(' '),
+    read(response: unknown) {
+      const data = answer.safeParse(response).data
+      if (!data) return
+      return { patch: data.patch, review: patchReview(latest, data.hypothesis) }
+    },
+    analysis: [
+      'Locate the first wrong branch or value using the measured exception or actual versus expected result. Check the caller and conditions. The final event alone cannot establish the cause.',
+      'Compare a historical fix with the observed path, available names, surrounding branches and input contract. Preserve a verified edit exactly only when compatible. Recheck counterexamples.',
+      ...(retry ? [
+        'Compare original and rejected failures. State which assumption failed and address it on the pristine source.',
+        ...(retry.removedOnly ? ['A pure deletion has no added lines to reach. Check neighboring branches.']
+          : retry.reached === false ? ['No observed event fell in the replacement. Inspect earlier guards and callers.']
+            : ['Check for a changed exception or remaining edge case.']),
+      ] : []),
+    ].join(' '),
+  }
 }

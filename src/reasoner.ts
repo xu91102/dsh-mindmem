@@ -168,6 +168,7 @@ export type Evidence = MindMemEntry & {
     failures: number
     observation?: PatchReview['basis']
     tentativeCondition?: string
+    tentativeCause?: PatchReview['hypothesis']['cause']
   }
   patchReview?: PatchReview; historicalPatch?: HistoricalPatch; rejectedEdits?: RejectedEdit[]; applicability?: Applicability; quote: string; relatedProject?: true; staleFiles?: string[]; reuseDigest?: string; failedCommand?: string; verifiedCommand?: string }
 

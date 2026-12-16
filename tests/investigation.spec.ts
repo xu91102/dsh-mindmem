@@ -83,3 +83,91 @@ it('resolves model-selected IDs to bounded verbatim evidence from the supplied h
   expect(inquiry.references('', lines).assess(choice)).toBeUndefined()
   expect(inquiry.references('a'.repeat(9000), lines).memory.map(item => item.text).join('')).toHaveLength(8000)
 })
+
+it('maps the path of a rejected edit back to the source without treating new lines as old ones', () => {
+  const original = { ...fault, execution: { lines: [27, 28, 30], truncated: false } }
+  const edit = { first: 28, last: 28, inserted: 3, reached: true }
+  const rejected = { ...fault, line: 32, execution: { lines: [27, 28, 30, 32], truncated: false, edit } }
+  const plan = memory.preparePatchDiagnosis(original, rejected)
+  expect(plan.original.steps).toEqual([27, 28, 30])
+  expect(plan.rejected).toMatchObject({ steps: [27, '+1', '+3', 30], faultAt: 30, reached: true })
+  const deleted = { ...edit, last: 30, inserted: 1, reached: false }
+  expect(memory.preparePatchDiagnosis(original, {
+    ...fault, execution: { lines: [27, 29, 30], truncated: false, edit: deleted },
+  }).rejected).toMatchObject({ steps: [27, 31, 32], faultAt: 32, reached: false })
+  expect(memory.preparePatchDiagnosis(fault, { exception: 'SyntaxError', line: 7 }).rejected?.faultAt).toBeUndefined()
+})
+
+it('accepts only bounded, consistent host events and keeps interpretations separate', () => {
+  const edit = { first: 28, last: 28, inserted: 1, reached: true }
+  const path = { lines: [27, 28, 30], truncated: false, edit }
+  const review = (execution: unknown, stage = 'rejected') => memory.patchReview({ ...fault, execution, stage }, hypothesis)
+  expect(review(path)?.basis.execution).toEqual(path)
+  expect(review(path, 'original')).toBeUndefined()
+  for (const invalid of [{ lines: [0] }, { lines: [27, 30] }, { lines: Array(25).fill(28) }, { locals: {} },
+    { edit: undefined }, { edit: { ...edit, last: 27 } }, { edit: { ...edit, reached: false } }]) {
+    expect(review({ ...path, ...invalid })).toBeUndefined()
+  }
+  expect(memory.patchReview({ ...fault, stage: 'original' }, { ...hypothesis, execution: path })).toBeUndefined()
+})
+
+it('binds a tentative cause to a measured event even on a truncated retry', () => {
+  const execution = { lines: Array(24).fill(31), truncated: true,
+    edit: { first: 28, last: 28, inserted: 1, reached: true } }
+  const basis = { ...fault, stage: 'rejected', execution }
+  const cause = { event: 24, explanation: 'The property is accessed before checking for None.' }
+  const result = memory.patchReview(basis, { ...hypothesis, cause })
+  expect(result?.hypothesis.cause).toEqual(cause)
+  expect(memory.patchReview(basis, { ...hypothesis, cause: { ...cause, event: 25 } })).toBeUndefined()
+  expect(memory.patchReview({ ...fault, stage: 'original' }, { ...hypothesis, cause })).toBeUndefined()
+  expect(memory.patchReview(basis, { ...hypothesis, cause: { ...cause, explanation: 'password = "example-password-12345"' } })).toBeUndefined()
+})
+
+it('recalls a cause only as a hypothesis for the identical input and withdraws contradicted advice', async () => {
+  const { calibrate } = await import('../src/patch.ts')
+  const { fingerprint } = await import('../src/state.ts')
+  const task = 'Repair parser.py'
+  const cause = { event: 1, explanation: 'The guard rejects empty arrays.' }
+  const execution = { lines: [30], truncated: false }
+  const patchReview = memory.patchReview({ ...fault, execution, stage: 'original' }, { ...hypothesis, cause })!
+  const row = {
+    key: 'lesson:patch-' + fingerprint(task).slice(0, 24) + '-' + 'a'.repeat(32),
+    kind: 'lesson' as const, cue: 'parser.py', sourceKind: 'execution' as const, start: 0, length: 4,
+    manual: false, session: 's', seq: 4, time: 1, quote: 'Done', patchReview,
+    historicalPatch: { file: 'parser.py', patch: { first: 30, last: 30, replacement: '    return 1' } },
+  }
+  expect(calibrate(task, row).patchSupport?.tentativeCause).toEqual(cause)
+  expect(calibrate('Other task', row).patchSupport?.tentativeCause).toBeUndefined()
+  expect(calibrate(task, { ...row, staleFiles: ['parser.py'] }).patchSupport?.observation).toBeUndefined()
+  expect(calibrate(task, row, new Set([row.key])).patchSupport?.tentativeCause).toBeUndefined()
+})
+
+it('maps a pure deletion without claiming execution in a nonexistent replacement', () => {
+  const edit = { first: 28, last: 30, inserted: 0, reached: false }
+  const execution = { edit, lines: [27, 28], truncated: false }
+  const after = { ...fault, line: 28, execution }
+  expect(memory.preparePatchDiagnosis(fault, after).rejected).toMatchObject({
+    steps: [27, 31], faultAt: 31, reached: false, removedOnly: true,
+  })
+  expect(memory.patchReview({ ...after, stage: 'rejected' }, hypothesis)).toBeDefined()
+  const impossible = { ...execution, lines: Array(24).fill(27), truncated: true, edit: { ...edit, reached: true } }
+  expect(memory.patchReview({ ...after, stage: 'rejected', execution: impossible }, hypothesis)).toBeUndefined()
+})
+
+it('offers one draft format with numbered source events and binds a response only to the latest observation', () => {
+  const original = { ...fault, execution: { lines: [28, 29, 30], truncated: false } }
+  const rejected = { ...fault, line: 32, execution: { lines: [28, 32], truncated: false,
+    edit: { first: 28, last: 28, inserted: 3, reached: true } } }
+  const plan = memory.preparePatchDiagnosis(original, rejected)
+  expect(plan.evidence.rejected?.events).toEqual([{ event: 1, line: '+1' }, { event: 2, line: 30 }])
+  expect(plan.format).toContain('"cause"')
+  const patch = { first: 28, last: 28, replacement: '    return None' }
+  const cause = { event: 2, explanation: 'The first check assumes a missing attribute.' }
+  const response = { hypothesis: { ...hypothesis, cause }, patch }
+  const decoded = plan.read(response)
+  expect(decoded).toEqual({ patch, review: { basis: { stage: 'rejected', ...rejected }, hypothesis: response.hypothesis } })
+  expect(plan.read({ ...response, verified: true })).toBeUndefined()
+  expect(plan.read({ patch, hypothesis: { ...hypothesis, cause: { ...cause, event: 3 } } })).toEqual({ patch, review: undefined })
+  expect(memory.preparePatchDiagnosis(original, { exception: 'SyntaxError' }).format).not.toContain('"cause"')
+  expect(memory.preparePatchDiagnosis(fault).read({ patch })?.patch).toEqual(patch)
+})

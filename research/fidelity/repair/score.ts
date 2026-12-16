@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { model } from '../../v38/live-gateway.ts'
 import { assessmentSchema, diagnostic, reviewSchema } from '../../../src/investigation.ts'
-import { arms, manifest, patches, recovery, contextStudy, trustStudy, digest, edit, inspect, evaluate, projects, schedule, source } from './jobs.ts'
+import { arms, manifest, patches, recovery, contextStudy, trustStudy, pathStudy, coldControl, digest, edit, inspect, evaluate, projects, schedule, source } from './jobs.ts'
 import { compare, containsReplacement, grade, checkInterruptedActor, recoveryStats, contextStats } from './stats.ts'
 
 const root = process.argv[2]
@@ -40,6 +40,7 @@ const detail = z.strictObject({
     attempts: z.array(z.strictObject({ edit: hash.nullable(),
       context: z.strictObject({
         decision: assessmentSchema.shape.decision.optional(),
+        events: number.max(24).optional(), citedEvent: number.positive().max(24).optional(), reached: z.boolean().optional(),
         reads: number.max(2), review: z.boolean(), observed: z.boolean(), evidence: hash, selection: hash,
       }).optional(), verdict: z.enum([
       'passed', 'invalid edit', 'regression failed', 'syntax error', 'unsupported import', 'unsupported call',
@@ -151,6 +152,9 @@ function audit(arm: Arm, trial: number, project: string) {
       if (review) assert.deepEqual(review.basis, basis)
       return { edit, verdict, context: {
         ...(assessment ? { decision: assessment.decision } : {}),
+        ...(pathStudy ? { events: basis.execution?.lines.length ?? 0,
+          ...(review?.hypothesis.cause ? { citedEvent: review.hypothesis.cause.event } : {}),
+          ...(fault?.execution?.edit ? { reached: fault.execution.edit.reached } : {}) } : {}),
         reads: ids.length, review: !!review, observed: !!fault, selection,
         evidence: digest(JSON.stringify({ basis, fault, review, assessment })),
       } }
@@ -183,6 +187,9 @@ function validate(d: Detail, arm: Arm, trial: number, project: string) {
     if (item.adapt) assert(item.checked)
     for (const a of item.attempts) {
       assert.equal(!!a.context, contextStudy)
+      assert.equal(a.context?.events !== undefined, pathStudy)
+      if (a.context?.citedEvent) assert(a.context.review && a.context.citedEvent <= a.context.events!)
+      if (a.context?.reached !== undefined) assert(pathStudy && a.context.observed && a.verdict === 'regression failed')
       if (a.context?.decision) assert(trustStudy && item.chars > 0)
       if (!a.edit) assert.equal(a.verdict, 'invalid edit')
     }
@@ -214,8 +221,13 @@ function summarize(group: Detail[]) {
   return { ...grade(jobs.map(code)), initial: phase('initial'), backport: phase('backport'), repeat: phase('repeat').first,
     repeated: phase('repeat'), projects: group.map(d => grade(d.rows.filter(main).map(code)).first),
     cold: grade(group.map(d => code(d.rows[0]!))), warm: grade(group.flatMap(d => d.rows.slice(1).filter(main).map(code))),
+    ...(pathStudy ? {
+      eventCitations: jobs.flatMap(j => j.attempts).filter(a => a.context?.citedEvent).length,
+      measuredRetries: jobs.filter(j => j.attempts[0]?.context?.reached !== undefined).length,
+      missedEdits: jobs.filter(j => j.attempts[0]?.context?.reached === false).length,
+    } : {}),
     ...(trustStudy ? {
-      followup: grade(all.filter(r => !main(r)).map(code)),
+      ...(!pathStudy && !coldControl ? { followup: grade(all.filter(r => !main(r)).map(code)) } : {}),
       decisions: Object.fromEntries(assessmentSchema.shape.decision.options.map(decision =>
         [decision, all.filter(r => r.attempts[0]!.context?.decision === decision).length])),
     } : {}),
@@ -276,10 +288,13 @@ function collect(arm: Arm) {
   })))
 }
 
-const results = Object.fromEntries((original && !trustStudy ? ['previous'] as const : arms).map(arm => [arm, collect(arm)])) as Record<Arm, ReturnType<typeof summarize>[]>
+if (pathStudy || coldControl) assert(!reference)
+const groups = coldControl ? ['mindmem'] as const : original && !trustStudy ? ['previous'] as const : arms
+const results = Object.fromEntries(groups.map(arm => [arm, collect(arm)])) as Record<Arm, ReturnType<typeof summarize>[]>
 if (patches && !original) {
   for (const project of projects) for (const trial of [0, 1, 2]) {
     const group = records.filter(d => d.project === project && d.trial === trial)
+    assert.equal(group.length, groups.length)
     assert.equal(group.filter(d => d.shared === 0).length, 1)
     for (const d of group) {
       const attempts = d.rows[0]!.attempts
@@ -289,6 +304,7 @@ if (patches && !original) {
   }
 }
 function comparison() {
+  if (coldControl) return { coldControl: true }
   if (reference !== undefined && !trustStudy) return { controlFor: digest(reference) }
   const contrasts = Object.fromEntries(arms.slice(1).map(arm => [arm, compare(results.mindmem, results[arm], projects.length)]))
   if (original) {

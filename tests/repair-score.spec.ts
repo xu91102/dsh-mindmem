@@ -147,3 +147,34 @@ it('preserves the lost first failure when a timeout occurs during the second dra
   expect(observedAttempts('ff', 3)).toBe('ff')
   expect(() => observedAttempts('p', 4)).toThrow()
 })
+
+it('keeps the path study separate from every earlier project cohort and preserves both failure controls', async () => {
+  const { retainFailures } = await import('../research/fidelity/repair/jobs.ts')
+  const base = '../research/fidelity/'
+  type Case = { project: string; targets: unknown[] }
+  const load = (path: string) => JSON.parse(readFileSync(new URL(base + 'repair/' + path + 'cases.json', import.meta.url), 'utf8')).cases as Case[]
+  const prior = JSON.parse(readFileSync(new URL(base + 'oss/sources.json', import.meta.url), 'utf8')) as { repo: string }[]
+  const earlier = ['', 'patches/', 'recovery/', 'context/', 'trust/'].flatMap(p => load(p).map(c => c.project))
+  const cases = load('path/')
+  const names = new Set(cases.map(c => c.project))
+  expect(names.size).toBe(15)
+  expect([...earlier, ...prior.map(p => p.repo.split('/').at(-1)!)].filter(p => names.has(p))).toEqual([])
+  expect(cases.flatMap(c => c.targets)).toHaveLength(29)
+  expect(['mindmem', 'previous', 'coding', 'default'].map(a => retainFailures(a, 'path'))).toEqual([true, true, false, false])
+})
+
+it('distinguishes prior execution from a skipped replacement in the visible failure tail', async () => {
+  const { transitions } = await import('../research/fidelity/repair/transitions.ts')
+  const lines = [...Array(22).fill(7), 27, 29]
+  const edit = { first: 28, last: 28, inserted: 1, reached: true }
+  expect(transitions({ lines, edit, truncated: true })?.evidence).toEqual({
+    replacementEvents: [], seenOnlyBeforeTail: true,
+    gaps: [{ fromEvent: 22, toEvent: 23 }, { fromEvent: 23, toEvent: 24 }],
+  })
+  const after = { lines: [27, 28, 30, 33, 31], edit: { ...edit, inserted: 3 }, truncated: false }
+  expect(transitions(after)?.evidence).toEqual({
+    replacementEvents: [2, 3], seenOnlyBeforeTail: false,
+    gaps: [{ fromEvent: 2, toEvent: 3 }, { fromEvent: 3, toEvent: 4 }],
+  })
+  expect(transitions()).toBeUndefined()
+})

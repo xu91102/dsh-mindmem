@@ -79,6 +79,7 @@ export function calibrate(task: string, row: Evidence, disputed?: Set<string>): 
     patchSupport: {
       sameRequest, sameVersion, passes, failures,
       observation: review?.basis,
+      tentativeCause: failures === 0 ? review?.hypothesis.cause : undefined,
       tentativeCondition: failures === 0 ? review?.hypothesis.appliesWhen : undefined,
     },
   }

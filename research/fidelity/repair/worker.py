@@ -26,7 +26,7 @@ sys.path[:0]=['./src','.']
 print("ready",flush=True)
 """
 cohort = os.environ.get("MINDMEM_REPAIR_COHORT")
-CASES = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery", "context", "trust") else ".") / "cases.json").read_text())["cases"]
+CASES = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery", "context", "trust", "path") else ".") / "cases.json").read_text())["cases"]
 
 
 def isolated(src, script):
@@ -39,10 +39,10 @@ def isolated(src, script):
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, timeout=6)
     except subprocess.TimeoutExpired as error:
-        if cohort in ("recovery", "context", "trust"):
+        if cohort in ("recovery", "context", "trust", "path"):
             raise RuntimeError("Regression process timed out") from error
         return None
-    if cohort in ("recovery", "context", "trust") and proc.returncode not in (0, 1):
+    if cohort in ("recovery", "context", "trust", "path") and proc.returncode not in (0, 1):
         raise RuntimeError(f"Abnormal regression process exit {proc.returncode}")
     if not proc.stdout.startswith(b'ready\n'):
         raise RuntimeError("Sandbox startup failed")
@@ -54,9 +54,9 @@ def run(src, test):
     return proc is not None and proc.returncode == 0 and proc.stdout.endswith(b'passed\n')
 
 
-def observe(src, test, target, detailed=False):
+def observe(src, test, target, detailed=False, trace=False, edit=None, order=False):
     script = (Path(__file__).parent / "context/observe.py").read_text()
-    proc = isolated(src, script + "\nobserve(" + repr(test) + ", " + repr(target) + ", " + repr(detailed) + ")")
+    proc = isolated(src, script + "\nobserve" + repr((test, target, detailed, trace, edit, order)))
     if proc.returncode == 0 and proc.stdout.endswith(b"passed\n"):
         return None
     last = proc.stdout.splitlines()[-1]
@@ -117,7 +117,7 @@ def snippets(version, path, line):
     return [item for _, item in sorted(candidates, key=lambda pair: pair[0])[:24]]
 
 
-def check(root, case, index, edit, observations=None, detailed=False):
+def check(root, case, index, edit, observations=None, detailed=False, order=False):
     target = case["targets"][index]
     version = root / "upstream" / case["project"] / target["version"]
     start, end, code = edit["first"], edit["last"], edit["replacement"]
@@ -148,7 +148,10 @@ def check(root, case, index, edit, observations=None, detailed=False):
         shutil.copytree(version, clone)
         (clone / case["path"]).write_text(source)
         if observations is not None:
-            fault = observe(clone, case["test"], case["path"], detailed)
+            fault = observe(clone, case["test"], case["path"], detailed, cohort == "path",
+                            [start, end, len(code.splitlines())] if cohort == "path" else None, order)
+            if cohort == "path" and run(clone, case["test"]) != (fault is None):
+                raise RuntimeError("Instrumented and ordinary verdicts disagree")
             if fault:
                 observations.append(fault)
             return "regression failed" if fault else "passed"
@@ -160,8 +163,8 @@ def verify(root):
         pkg = root / "upstream" / case["project"]
         fixed = pkg / case["fixed"]
         assert run(fixed, case["test"]), case["id"]
-        if cohort in ("context", "trust"):
-            assert observe(fixed, case["test"], case["path"], cohort == "trust") is None, case["id"]
+        if cohort in ("context", "trust", "path"):
+            assert observe(fixed, case["test"], case["path"], cohort in ("trust", "path"), cohort == "path") is None, case["id"]
         first, count = case["reference"]
         lines = (fixed / case["path"]).read_text().splitlines()[first-1:first-1+count]
         if "extra" in case:
@@ -170,9 +173,9 @@ def verify(root):
             assert not run(pkg / target["version"], case["test"]), case["id"]
             edit = dict(first=target["line"], last=target["line"]+target["count"]-1, replacement="\n".join(lines))
             assert check(root, case, i, edit) == "passed", case["id"]
-            if cohort in ("context", "trust"):
-                assert observe(pkg / target["version"], case["test"], case["path"], cohort == "trust"), case["id"]
-                assert check(root, case, i, edit, [], cohort == "trust") == "passed", case["id"]
+            if cohort in ("context", "trust", "path"):
+                assert observe(pkg / target["version"], case["test"], case["path"], cohort in ("trust", "path"), cohort == "path"), case["id"]
+                assert check(root, case, i, edit, [], cohort in ("trust", "path")) == "passed", case["id"]
             print(case["project"], case["id"], target["version"])
 
 
@@ -185,15 +188,22 @@ if __name__ == "__main__":
     else:
         item = next(c for c in CASES if c["id"] == sys.argv[1])
         index = int(sys.argv[2])
-        if cohort not in ("context", "trust"):
+        if cohort not in ("context", "trust", "path"):
             print(check(root, item, index, json.load(sys.stdin)))
+        elif cohort == "path" and sys.argv[3] == "orders":
+            target = item["targets"][index]
+            base = root / "upstream" / item["project"] / target["version"]
+            initial = observe(base, item["test"], item["path"], True, True, order=True)
+            faults = []
+            assert check(root, item, index, json.load(sys.stdin), faults, True, order=True) == "regression failed"
+            print(json.dumps(dict(original=initial, rejected=faults[0])))
         elif sys.argv[3] == "inspect":
             target = item["targets"][index]
             base = root / "upstream" / item["project"] / target["version"]
-            initial = observe(base, item["test"], item["path"], cohort == "trust")
+            initial = observe(base, item["test"], item["path"], cohort in ("trust", "path"), cohort == "path")
             assert initial
             print(json.dumps(dict(initial=initial, excerpts=snippets(base, item["path"], target["line"]))))
         else:
             faults = []
-            verdict = check(root, item, index, json.load(sys.stdin), faults, cohort == "trust" or sys.argv[3] == "detail")
+            verdict = check(root, item, index, json.load(sys.stdin), faults, cohort in ("trust", "path") or sys.argv[3] == "detail")
             print(json.dumps(dict(verdict=verdict, **({"fault": faults[0]} if faults else {}))))

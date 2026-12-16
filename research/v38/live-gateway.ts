@@ -23,7 +23,9 @@ const repairOutput = result.extend({
 /** Reserve each attempt before sending, including a timeout or malformed response. Never retry silently. */
 export function openGateway(path: string, limit: 115 | 300 = 300) {
   const apiKey = process.env.MAGPIE_GATEWAY_KEY
-  assert(apiKey && process.env.MINDMEM_SYNTHETIC_LIVE === 'yes')
+  const local = process.env.MINDMEM_LOCAL_GATEWAY === 'yes' && process.env.MINDMEM_REPAIR_COHORT === 'path'
+    && process.env.MINDMEM_REPAIR_LIVE === 'yes'
+  assert((apiKey || local) && process.env.MINDMEM_SYNTHETIC_LIVE === 'yes')
   const db = new DatabaseSync(path)
   db.exec('CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY CHECK(id <= 300), experiment TEXT, stage TEXT, cost TEXT)')
   const reserve = db.prepare('INSERT INTO attempts(experiment,stage) SELECT ?,? WHERE (SELECT COUNT(*) FROM attempts) < ?')
@@ -37,7 +39,7 @@ export function openGateway(path: string, limit: 115 | 300 = 300) {
       const timeout = AbortSignal.timeout(60000)
       const response = await fetch('http://127.0.0.1:3425/v1/chat/completions', {
         method: 'POST', redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+        headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: 'Bearer ' + apiKey } : {}) },
         body: JSON.stringify({
           model, messages, stream: false, temperature: 0, max_tokens: maxTokens, thinking: { type: 'disabled' },
           response_format: { type: 'json_object' },
