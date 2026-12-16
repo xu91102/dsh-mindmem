@@ -800,6 +800,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       || optedOut(text)
       || privateInput(text)
       || declinesMemory(text)
+      || (config.postTurnLessons && writeIntent(text, config).limited)
     const steerSuppressed = userMessages.some((item) => {
       const text = rawDirectText(item)
       return text === undefined || shouldSuppressText(text)
@@ -941,7 +942,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         pending.set(session, { cwd, message, manual: false, route: modelSelection, ...write, unavailable })
         status = 'DSH project memory update scheduled for successful turn completion. This does not edit project files.'
       }
-      if ((!choice && !patches.length) || confirmOnly) return status ? respond(status) : decision
+      if (confirmOnly || (!choice && !patches.length && !direct.length)) return status ? respond(status) : decision
       const selection = choice ?? { slots: [], episodes: [] as string[] }
       if (direct.length) selection.episodes.push(...direct.map(row => row.key))
       const sources = selection.slots.flatMap(slot => slot.sources)

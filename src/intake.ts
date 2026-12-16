@@ -47,8 +47,7 @@ export function isQuestion(task: string): boolean {
   return false
 }
 
-/** Detect explicit user requests not to remember or store this message/conversation. */
-export function declinesMemory(task: string): boolean {
+function refusesStorage(task: string): boolean {
   if (/(?:^|[.,!;?\n])\s*(?:(?:actually|but)[,\s]+)?(?:please\s+)?(?:cancel (?:that|this|my last) request|never mind|forget what I just said)\s*(?=$|[.,!;?\n])/iu.test(task)) return true
   if (/(?:^|[。！？，,；\n])\s*(?:算了|撤回刚才的请求|取消刚才的请求)\s*(?=$|[。！!，,；\n])/u.test(task)) return true
   if (/\boff[- ]the[- ]record\b|\bkeep (?:it|this|that) between us\b/iu.test(task)) return true
@@ -58,6 +57,11 @@ export function declinesMemory(task: string): boolean {
   if (/(?:请勿|不要|别|不用)(?:把它|将它)?(?:保存这段对话|保存到本地|记了|(?:记到|写入|写进)(?:项目|长期)?记忆)|(?:取消保存|撤回这条|忘掉我刚才说的)/u.test(task)) return true
   if (zhRefusalMem.test(task) || zhRefusalPut.test(task) || zhRefusalForget.test(task)) return true
   return false
+}
+
+/** Check the same refusal in the full turn and after removing a declaration prefix. */
+export function declinesMemory(task: string, statement = explicitDeclaration(task)): boolean {
+  return refusesStorage(task) || Boolean(statement?.quote && refusesStorage(statement.quote))
 }
 
 /** Guard literal PII disclosures without blocking discussions of validation rules, schemas, or pinned package versions. */
@@ -113,10 +117,10 @@ export function writeIntent(
   const tail = statement?.tail
     .replace(/^(?:(?:仅|只限)?(?:这次|本次)[，,\s]*|(?:this time(?: only)?|just this once|for this (?:request|turn) only)[,\s]+)/iu, '')
   const confirmOnly = Boolean(tail && acknowledgements.some(pattern => pattern.test(tail)))
-  const refused = declinesMemory(task) || (statement ? declinesMemory(statement.quote) : false)
+  const refused = declinesMemory(task, statement)
   const autoMode = Boolean(config.autoExtract || config.projectStatements || config.teamStatements || config.workflowStatements)
   if (statement && (limitedDeclaration(statement.quote || task) || (!confirmOnly && limitedDeclaration(statement.tail)))) {
-    return { confirmOnly, mayWrite: false }
+    return { confirmOnly, mayWrite: false, limited: true }
   }
   // The opt-in extractor still evaluates ordinary statements and their duration.
   if (autoMode) return { confirmOnly, mayWrite: !refused && !isTrivialTurn(task) }

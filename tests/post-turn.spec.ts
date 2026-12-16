@@ -13,7 +13,7 @@ import Storage from '@deepseek-ai/dsh-storage'
 import * as domains from '@deepseek-ai/dsh-storage-domain'
 import * as sqlite from '@deepseek-ai/dsh-storage-sqlite/src/index.ts'
 import type {} from '@deepseek-ai/dsh-tools'
-import { observeToolEvent, type TurnTrace } from '../src/post-turn.ts'
+import { detectStaleFiles, observeToolEvent, resolveSafeFileRefs, type TurnTrace } from '../src/post-turn.ts'
 import * as memory from '../src/index.ts'
 import { MockAdapter, textResponse, toolCallResponse } from './fixtures/mock-adapter.ts'
 
@@ -165,6 +165,37 @@ it('AC-1: captures execution-backed lesson after error->fix->pass loop on empty 
   expect(recalled.mindmem.join('')).toContain('"failedCommand":"node test.mjs"')
   expect(recalled.mindmem.join('')).toContain('"verifiedCommand":"node --experimental-sqlite test.mjs"')
   expect(recalled.mindmem.join('')).toContain('"source":"execution"')
+})
+
+it.each([
+  'Remember: use yarn for this release.',
+  'Remember: use yarn. Cancel that request.',
+  'Remember: cancel that request. Run yarn build.',
+  'Remember: Never mind. Run tests.',
+  '记住：撤回刚才的请求。用 yarn 构建。',
+  '请记住：算了。还是帮我打个包。',
+  'Remember: my home address is 123 Main Street.',
+])('keeps excluded declarations out of execution learning after a successful tool call: %s', async task => {
+  const env = await createEnv([], { autoExtract: true })
+  const quote = 'Use yarn for builds'
+  let calls = 0
+  let reflections = 0
+  registerShellTool(env.ctx, () => { calls++; return 'passed' })
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const frame = JSON.parse((o.messages[0]!.content[0] as { text: string }).text)
+      if (!frame.toolSteps) return yield* textResponse('{"decision":"skip"}')
+      reflections++
+      return yield* textResponse(JSON.stringify({ decision: 'store',
+        lesson: { key: 'lesson:build', cue: 'build', quote, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+    }
+    if (!calls) return yield* toolCallResponse('build', 'run_shell', { cmd: 'yarn build' })
+    yield* textResponse(quote)
+  })
+  await memory.whenPublished((await env.send('build', task)).agent.session)
+  expect(calls).toBe(1)
+  expect((await env.send('list', 'memory list')).mindmem.join('')).toContain('No verified')
+  expect(reflections).toBe(0)
 })
 
 it('AC-2: triggers zero post-turn calls on chat-only, failed, aborted, interrupted, error-only tool, and steered-refusal turns', async () => {
@@ -403,6 +434,30 @@ it('AC-4: protects pinned/manual/user entries from execution overwrite, deduplic
     expect(listed).toContain('pinned core lesson')
     expect(listed).toContain('"key":"lesson:third"')
   })
+})
+
+it('rechecks the referenced symlink on retarget, deletion and workspace escape', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lesson-links-'))
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  const root = join(dir, 'project')
+  mkdirSync(root)
+  writeFileSync(join(root, 'v1.txt'), 'v1')
+  writeFileSync(join(root, 'v2.txt'), 'v2')
+  writeFileSync(join(dir, 'outside.txt'), 'v1')
+  const link = join(root, 'current.txt')
+  symlinkSync('v1.txt', link)
+  symlinkSync('v1.txt', join(root, 'other.txt'))
+  const refs = await resolveSafeFileRefs(root, ['./current.txt', 'current.txt', 'other.txt', 'v1.txt'])
+  expect(refs.map(ref => ref.path)).toEqual(['current.txt', 'other.txt', 'v1.txt'])
+  expect(await detectStaleFiles(root, refs)).toEqual([])
+  unlinkSync(link)
+  symlinkSync('v2.txt', link)
+  expect(await detectStaleFiles(root, refs)).toEqual(['current.txt'])
+  unlinkSync(link)
+  expect(await detectStaleFiles(root, refs)).toEqual(['current.txt'])
+  symlinkSync('../outside.txt', link)
+  expect(await detectStaleFiles(root, refs)).toEqual(['current.txt'])
+  expect(await resolveSafeFileRefs(root, ['current.txt', '../outside.txt', join(root, 'v1.txt')])).toEqual([])
 })
 
 it('AC-5: tracks workspace fileRefs inside cwd, rejects escaping symlinks, and flags staleFiles on edit/delete', async () => {
@@ -670,7 +725,12 @@ it('redacts JSON-escaped secrets in tool payloads and suppresses multi-steered r
   expect(lookups).toBeGreaterThan(0)
 })
 
-it.each([false, true])('cancels a staged automatic write on later refusal with image = %s', async image => {
+it.each([
+  { image: false, refusal: '请不要记住这件事' },
+  { image: true, refusal: '请不要记住这件事' },
+  { image: false, refusal: 'Remember: cancel that request. Run yarn build.' },
+  { image: true, refusal: '记住：撤回刚才的请求。用 yarn 构建。' },
+])('cancels a staged automatic write on later refusal $refusal with image = $image', async ({ image, refusal }) => {
   const quote = '本项目默认用 pnpm'
   const env = await createEnv([
     JSON.stringify({ decision: 'store', remember: { key: 'pkg', kind: 'project', cue: 'package manager', quote } }),
@@ -689,7 +749,7 @@ it.each([false, true])('cancels a staged automatic write on later refusal with i
     type: 'image', attachment: { attachmentId: 'a'.repeat(64) as typeof ref.attachment.attachmentId,
       mediaType: 'image/png', bytes: 128, width: 1, height: 1 },
   }
-  agent.steer(createUserMessage({ content: [{ type: 'text', text: '请不要记住这件事' }, ...(image ? [ref] : [])],
+  agent.steer(createUserMessage({ content: [{ type: 'text', text: refusal }, ...(image ? [ref] : [])],
     source: { kind: 'user' } }))
   release.resolve()
   await agent.whenIdle()
@@ -988,6 +1048,7 @@ it('gives the main model a small opt-in set of verified methods without forwardi
   const quote = 'Run npm test -- --serial for this checkout'
   registerShellTool(env.ctx, () => 'passed')
   let learn = false
+  let malformed = false
   let selected = ''
   vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
     if (o.purpose === 'mindmem') {
@@ -996,6 +1057,7 @@ it('gives the main model a small opt-in set of verified methods without forwardi
       if (frame.toolSteps) return yield* textResponse(JSON.stringify({ decision: 'store',
         lesson: { key: 'lesson:serial', cue: 'serial', quote, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
       selected = text
+      if (malformed) return yield* textResponse('broken json')
       return yield* textResponse(JSON.stringify({ tau: 'No applicable memory', S: [], V: [] }))
     }
     if (learn && !o.messages.some(m => m.role === 'tool')) return yield* toolCallResponse('a', 'run_shell', { cmd: 'npm test -- --serial' })
@@ -1012,6 +1074,13 @@ it('gives the main model a small opt-in set of verified methods without forwardi
   expect(result).not.toContain('user-local-rule')
   expect(selected).toContain('user-local-rule')
   expect(selected).not.toContain(quote)
+  malformed = true
+  selected = ''
+  const fallback = (await env.send('malformed', 'Run tests')).mindmem.join('')
+  expect(selected).toContain('user-local-rule')
+  expect(fallback).toContain(quote)
+  expect(fallback).not.toContain('user-local-rule')
+  expect((await env.send('ack', 'Remember: use npm. Just reply OK.')).mindmem.join('')).not.toContain(quote)
   expect((await env.send('decline', 'Do it without using memory')).mindmem.join('')).toBe('')
 })
 

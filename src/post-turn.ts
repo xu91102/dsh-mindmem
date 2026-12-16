@@ -102,27 +102,31 @@ export function canonicalToolEventPayload(event: SessionEvent<'tool/call'> | Ses
   ])
 }
 
-/** Check raw unescaped tool text, unescaped nested quotes, and canonical payload so escaping cannot hide secrets or PII. */
+/** Check both raw and JSON-escaped tool text before forwarding execution evidence. */
+export function sensitiveEvidence(raw: string): boolean {
+  const unescaped = raw.replace(/\\+(["'])/gu, '$1').replace(/\\+[nrt]/gu, ' ')
+  return sensitive(raw) || privateInput(raw) || sensitive(unescaped) || privateInput(unescaped)
+}
+
+/** Inspect the original event and the canonical payload used for verification. */
 export function isSensitiveToolEvent(event: SessionEvent<'tool/call'> | SessionEvent<'tool/result'>): boolean {
   const payload = canonicalToolEventPayload(event)
   const raw = event.type === 'tool/call'
     ? event.data.name + '\n' + event.data.arguments
     : rawContentBlocksText(event.data.message.content) + '\n' + (event.data.error?.reason ?? '')
-  const unescaped = raw.replace(/\\+(["'])/gu, '$1').replace(/\\+[nrt]/gu, ' ')
-  return sensitive(raw)
-    || privateInput(raw)
-    || sensitive(unescaped)
-    || privateInput(unescaped)
-    || sensitive(payload)
-    || privateInput(payload)
+  return sensitiveEvidence(raw) || sensitive(payload) || privateInput(payload)
 }
 
 async function resolveInsideWorkspace(realCwd: string, candidate: string) {
   const trimmed = candidate.trim()
-  if (!trimmed || isAbsolute(trimmed)) return
-  const realTarget = await realpath(resolve(realCwd, trimmed))
-  const rel = relative(realCwd, realTarget)
-  if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) return
+  if (!trimmed || isAbsolute(trimmed) || trimmed.split(/[\\/]/u).includes('..')) return
+  const referenced = resolve(realCwd, trimmed)
+  const rel = relative(realCwd, referenced)
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return
+  // Reopen the tool's path on recall so a removed or redirected link is visible.
+  const realTarget = await realpath(referenced)
+  const target = relative(realCwd, realTarget)
+  if (!target || target.startsWith('..') || isAbsolute(target)) return
   const stat = await lstat(realTarget)
   if (!stat.isFile() || stat.size > MAX_FILE_REF_BYTES) return
   return { posixPath: rel.split(sep).join('/'), realTarget }

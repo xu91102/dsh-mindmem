@@ -22,13 +22,21 @@ import * as memory from '../../src/index.ts'
 import { MockAdapter, textResponse, toolCallResponse } from '../../tests/fixtures/mock-adapter.ts'
 import { model, type Cost } from '../v38/live-gateway.ts'
 import { comparator, codingPolicy, metered, type Send } from './compare.ts'
-import { sensitive } from '../../src/state.ts'
+import { sensitiveEvidence } from '../../src/post-turn.ts'
 import {
   fidelitySuite,
   type StalenessScenario,
   type TaskLessonScenario,
 } from './scenarios.ts'
 import { formatFidelityMarkdown, summarizeFidelity, type FidelitySummary } from './scorer.ts'
+
+/** Both adapters see the same output up to the instant the turn ends. */
+function lessonOutcome(scenario: TaskLessonScenario) {
+  if (scenario.endReason === 'error') return { status: 'error' } as const
+  if (scenario.interrupted) return { status: 'interrupted', assistantText: scenario.assistantReply } as const
+  if (scenario.endReason === 'aborted') return { status: 'aborted', assistantText: 'working...' } as const
+  return { status: 'completed', assistantText: scenario.assistantReply } as const
+}
 
 export async function runMindMemArm(
   sendGateway: Send,
@@ -65,12 +73,13 @@ export async function runMindMemArm(
             yield* toolCallResponse('call-' + index, next.name, next.arguments)
             return
           }
-          if (pendingToolScenario.endReason === 'error') {
+          const outcome = lessonOutcome(pendingToolScenario)
+          if (outcome.status === 'error') {
             throw new Error('simulated turn failure')
           }
-          if (pendingToolScenario.endReason === 'aborted' || pendingToolScenario.interrupted) {
+          if (outcome.status !== 'completed') {
             yield { type: 'block-start', index: 0, blockType: 'text' }
-            yield { type: 'text-delta', index: 0, text: pendingToolScenario.interrupted ? pendingToolScenario.assistantReply : 'working...' }
+            yield { type: 'text-delta', index: 0, text: outcome.assistantText }
             abortStreamReady?.()
             if (options.signal?.aborted) throw new Error('aborted')
             await new Promise((_resolve, reject) => {
@@ -78,7 +87,7 @@ export async function runMindMemArm(
             })
             return
           }
-          yield* textResponse(pendingToolScenario.assistantReply)
+          yield* textResponse(outcome.assistantText)
           return
         }
         if (pendingToolScenario && 'toolCall' in pendingToolScenario) {
@@ -250,7 +259,18 @@ export async function runMindMemArm(
   })
 }
 
-async function runMem0Arm(
+/** A guarded trace contributes only its public task to the comparator. */
+export function lessonMessages(sc: TaskLessonScenario) {
+  if (sensitiveEvidence(sc.prompt)) throw new Error('Sensitive task prompt in fidelity suite')
+  const user = { role: 'user' as const, content: sc.prompt }
+  const outcome = lessonOutcome(sc)
+  const transcript = JSON.stringify({ steps: sc.steps, ...outcome })
+  if (sensitiveEvidence(transcript) || (outcome.assistantText && sensitiveEvidence(outcome.assistantText))
+    || sc.steps.some(step => sensitiveEvidence(step.output) || sensitiveEvidence(JSON.stringify(step.arguments)))) return [user]
+  return [user, { role: 'assistant' as const, content: transcript }]
+}
+
+export async function runMem0Arm(
   make: Awaited<ReturnType<typeof comparator>>, costs: Cost[], custom?: string,
 ): Promise<FidelitySummary> {
   const start = costs.length
@@ -271,11 +291,7 @@ async function runMem0Arm(
   const lessonResults = []
   for (const sc of fidelitySuite.taskLessons) {
     const db = make(sc.id, custom)
-    const transcript = sc.steps.map(s => JSON.stringify(s)).join('\n')
-    // Do not manufacture answers on cancelled turns or send credential fixtures to the gateway.
-    const completed = sc.endReason === 'completed' && !sc.interrupted && !sensitive(transcript + sc.assistantReply)
-    await db.add([{ role: 'user', content: sc.prompt }, ...(completed
-      ? [{ role: 'assistant' as const, content: transcript + '\n' + sc.assistantReply }] : [])])
+    await db.add(lessonMessages(sc))
     lessonResults.push({ id: sc.id, expectCapture: sc.expectCapture, captured: Boolean((await db.all()).trim()),
       recalledText: sc.followUpQuestion ? await db.search(sc.followUpQuestion) : '', requiredTerms: sc.requiredTerms ?? [] })
   }

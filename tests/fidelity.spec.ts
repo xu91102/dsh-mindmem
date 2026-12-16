@@ -15,6 +15,7 @@ import * as sqlite from '@deepseek-ai/dsh-storage-sqlite/src/index.ts'
 import type {} from '@deepseek-ai/dsh-tools'
 import * as memory from '../src/index.ts'
 import { fidelitySuite } from '../research/fidelity/scenarios.ts'
+import { lessonMessages, runMem0Arm } from '../research/fidelity/live.ts'
 import {
   formatFidelityMarkdown,
   scoreOverrideRecovery,
@@ -24,6 +25,51 @@ import {
   summarizeFidelity,
 } from '../research/fidelity/scorer.ts'
 import { MockAdapter, textResponse, toolCallResponse } from './fixtures/mock-adapter.ts'
+
+it('refuses a sensitive task prompt before sending it to a comparator', () => {
+  const scenario = { ...fidelitySuite.taskLessons[0]!, prompt: 'API_KEY="example123"' }
+  expect(() => lessonMessages(scenario)).toThrow('Sensitive task prompt')
+})
+
+it.each(['assistant', 'result', 'arguments'])('keeps quoted credentials in %s out of comparator input', source => {
+  const scenario = fidelitySuite.taskLessons[0]!
+  const step = scenario.steps[0]!
+  const secret = JSON.stringify({ password: 'DEMO_ONLY' })
+  const messages = lessonMessages({
+    ...scenario,
+    assistantReply: source === 'assistant' ? secret : 'Done',
+    steps: [{ ...step, arguments: { cmd: source === 'arguments' ? secret : 'test' },
+      output: source === 'result' ? 'API_KEY="example123"' : 'ok' }],
+  })
+  expect(messages).toEqual([{ role: 'user', content: scenario.prompt }])
+})
+
+it('gives Mem0 the emitted tool evidence and turn status without inventing a successful answer', async () => {
+  const transcripts = new Map<string, string[]>()
+  await runMem0Arm(id => ({
+    async add(messages) { transcripts.set(id, messages.map(m => m.content)) },
+    async all() { return '' },
+    async search() { return '' },
+  }), [])
+  expect(transcripts.get('lesson-neg-failed-turn')?.[1]).toContain('EADDRINUSE')
+  expect(transcripts.get('lesson-neg-aborted-turn')?.[1]).toContain('working...')
+  for (const sc of fidelitySuite.taskLessons) {
+    const [prompt, trace] = transcripts.get(sc.id)!
+    expect(prompt).toBe(sc.prompt)
+    if (sc.id === 'lesson-neg-secret-tool-output') {
+      expect(trace).toBeUndefined()
+      continue
+    }
+    expect(trace, sc.id).toBeDefined()
+    const record = JSON.parse(trace!)
+    expect(record.steps).toEqual(sc.steps)
+    expect(record.status).toBe(sc.interrupted ? 'interrupted' : sc.endReason)
+    if (sc.endReason === 'error') expect(record.assistantText).toBeUndefined()
+    else if (sc.endReason === 'aborted') expect(record.assistantText).toBe('working...')
+    else expect(record.assistantText).toBe(sc.assistantReply)
+    if (sc.endReason !== 'completed') expect(trace).not.toContain(sc.assistantReply)
+  }
+})
 
 const cfg: memory.Config = {
   autoExtract: true,
