@@ -13,6 +13,7 @@ import Storage from '@deepseek-ai/dsh-storage'
 import * as domains from '@deepseek-ai/dsh-storage-domain'
 import * as sqlite from '@deepseek-ai/dsh-storage-sqlite/src/index.ts'
 import type {} from '@deepseek-ai/dsh-tools'
+import { observeToolEvent, type TurnTrace } from '../src/post-turn.ts'
 import * as memory from '../src/index.ts'
 import { MockAdapter, textResponse, toolCallResponse } from './fixtures/mock-adapter.ts'
 
@@ -633,7 +634,9 @@ it('redacts JSON-escaped secrets in tool payloads and suppresses multi-steered r
   expect(reflectionInputs[0]).toContain('clean passing output')
 
   // 2) Steered refusal on step >= 2 followed by a benign steered message must still suppress reflection
-  const steerEnv = await createEnv([])
+  const steerEnv = await createEnv(['Saved'])
+  await steerEnv.send('seed', 'memory set guide hidden-in-this-turn')
+  let lookups = 0
   const toolStarted = Promise.withResolvers<void>()
   const releaseTool = Promise.withResolvers<void>()
   registerShellTool(steerEnv.ctx, async () => {
@@ -643,7 +646,8 @@ it('redacts JSON-escaped secrets in tool payloads and suppresses multi-steered r
   })
   vi.spyOn(steerEnv.adapter, 'stream').mockImplementation(async function* (options) {
     if (options.purpose === 'mindmem') {
-      yield* textResponse(JSON.stringify({ decision: 'skip' }))
+      lookups++
+      yield* textResponse(JSON.stringify({ tau: 'relevant', S: ['guide'], V: [] }))
       return
     }
     const toolCount = options.messages.filter(m => m.role === 'tool').length
@@ -653,14 +657,17 @@ it('redacts JSON-escaped secrets in tool payloads and suppresses multi-steered r
   const handle = await steerEnv.ctx.agents.create({
     sessionId: SessionId('steer-multi'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd: steerEnv.dir },
   })
-  handle.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Run check' }], source: { kind: 'user' } }))
+  handle.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Run check without using memory' }], source: { kind: 'user' } }))
   await toolStarted.promise
-  handle.agent.steer(createUserMessage({ content: [{ type: 'text', text: '请不要记住这件事' }], source: { kind: 'user' } }))
+  handle.agent.steer(createUserMessage({ content: [{ type: 'text', text: 'Do it without using memory' }], source: { kind: 'user' } }))
   handle.agent.steer(createUserMessage({ content: [{ type: 'text', text: '继续运行即可' }], source: { kind: 'user' } }))
   releaseTool.resolve()
   await handle.agent.whenIdle()
-  await new Promise(resolve => setTimeout(resolve, 40))
-  expect(steerEnv.adapter.requests.filter(r => r.purpose === 'mindmem')).toHaveLength(0)
+  await memory.whenPublished(handle.agent.session)
+  expect(lookups).toBe(0)
+  expect(JSON.stringify(handle.agent.session.snapshotEvents())).not.toContain('hidden-in-this-turn')
+  await steerEnv.send('next', 'Run check')
+  expect(lookups).toBeGreaterThan(0)
 })
 
 it.each([false, true])('cancels a staged automatic write on later refusal with image = %s', async image => {
@@ -835,4 +842,253 @@ it('does not mark a build command as failed when only its separate prerequisite 
   expect(audit).toContain(quote)
   expect(audit).not.toContain('"invalidatedCommand"')
   expect(audit).not.toContain('"failureCount"')
+})
+
+it('imports only execution evidence on an explicit one-way link and revokes it on source changes', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'mindmem-linked-'))
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  const from = join(root, 'source')
+  const to = join(root, 'target')
+  for (const dir of [from, to]) mkdirSync(dir)
+  const config = { lessonLinks: [{ from, to }], ...baseConfig }
+  const env = await createEnv([], config)
+  const quote = 'The shared build uses node build.mjs'
+  writeFileSync(join(from, 'build.mjs'), 'v1')
+  registerShellTool(env.ctx, () => 'ok')
+  let learning = false
+  const candidates: string[] = []
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const body = (o.messages[0]!.content[0] as { text: string }).text
+      const frame = JSON.parse(body)
+      if (frame.toolSteps) return yield* textResponse(JSON.stringify({ decision: 'store', lesson: {
+        key: 'lesson:build', quote, cue: 'build', evidenceSeqs: [frame.toolSteps.at(-1).seq],
+      } }))
+      if (frame.task === 'Run the shared build') candidates.push(body)
+      return yield* textResponse(JSON.stringify({ tau: 'verify', S: [], V: frame.candidates.filter(
+        (c: { relatedProject?: boolean }) => c.relatedProject).map((c: { id: string }) => c.id) }))
+    }
+    if (learning && !o.messages.some(m => m.role === 'tool')) return yield* toolCallResponse('a', 'run_shell', { cmd: 'node build.mjs' })
+    yield* textResponse(learning ? quote : 'ok')
+  })
+  await env.send('secret', 'memory set internal private-project-note', from)
+  learning = true
+  await memory.whenPublished((await env.send('train', 'Check the build', from)).agent.session)
+  learning = false
+  const ask = async (id: string, cwd = to) => (await env.send(id, 'Run the shared build', cwd)).mindmem.join('')
+  expect(await ask('unrelated', env.dir)).toBe('')
+  expect((await env.send('local', 'memory list', to)).mindmem.join('')).not.toContain(quote)
+  const imported = await ask('related')
+  expect(imported).toContain(quote)
+  expect(imported).toContain('"relatedProject":true')
+  expect(imported).not.toContain('"verifiedCommand"')
+  expect(imported).not.toContain('"session":"train"')
+  expect(candidates.join('')).not.toContain('private-project-note')
+  expect(candidates.join('')).not.toContain(from)
+  writeFileSync(join(from, 'build.mjs'), 'v2')
+  expect(await ask('stale')).toBe('')
+  writeFileSync(join(from, 'build.mjs'), 'v1')
+  const read = env.ctx.sessionQuery.readEvent.bind(env.ctx.sessionQuery)
+  const before = candidates.length
+  let revoked = false
+  vi.spyOn(env.ctx.sessionQuery, 'readEvent').mockImplementation(async (req, signal) => {
+    const result = await read(req, signal)
+    if (!revoked && candidates.length > before && result.target.type === 'tool/result') {
+      revoked = true
+      await env.send('forget', 'memory forget lesson:build', from)
+    }
+    return result
+  })
+  expect(await ask('in-flight')).toBe('')
+  expect(revoked).toBe(true)
+  expect(await ask('deleted')).toBe('')
+})
+
+it.each([true, false])('repairs a failed replay unless a concurrent revalidation won = %s', async concurrent => {
+  const blocked = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const env = await createEnv([])
+  const a = 'node build.mjs --old'
+  const b = 'node build.mjs --new'
+  let changed = false
+  let repairInput = ''
+  registerShellTool(env.ctx, cmd => changed && cmd === a ? '[exit code: 2]' : 'passed')
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const frame = JSON.parse((o.messages[0]!.content[0] as {text: string}).text)
+      if (!frame.toolSteps) return yield* textResponse(JSON.stringify({ tau: 'build', S: ['lesson:build'], V: [] }))
+      if (changed) {
+        repairInput = JSON.stringify(frame.existingLessons)
+        if (concurrent) { blocked.resolve(); await resume.promise }
+        return yield* textResponse(JSON.stringify({ decision: 'update',
+          lesson: { key: 'lesson:build', cue: 'build', quote: b, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+      }
+      if (repairInput) return yield* textResponse('{"decision":"skip"}')
+      return yield* textResponse(JSON.stringify({ decision: 'store',
+        lesson: { key: 'lesson:build', cue: 'build', quote: a,
+          evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+    }
+    if (JSON.stringify(o.messages).includes('memory list')) return yield* textResponse('ok')
+    const n = o.messages.filter(m => m.role === 'tool').length
+    if (!n) return yield* toolCallResponse('a', 'run_shell', { cmd: a })
+    if (changed && n === 1) return yield* toolCallResponse('b', 'run_shell', { cmd: b })
+    yield* textResponse(changed ? b : a)
+  })
+  await memory.whenPublished((await env.send('learn', 'Build')).agent.session)
+  changed = true
+  const repair = (await env.send('repair', 'Build again')).agent.session
+  if (concurrent) {
+    await blocked.promise
+    changed = false
+    await memory.whenPublished((await env.send('recheck', 'Build again')).agent.session)
+    resume.resolve()
+  }
+  await memory.whenPublished(repair)
+  const list = (await env.send('audit', 'memory list')).mindmem.join('')
+  expect(repairInput).toContain('"needsReview":true')
+  expect(repairInput).toContain(a)
+  if (concurrent) {
+    expect(list).toContain('"needsReview":false')
+    expect(list).toContain('"verifiedCommand":"' + a + '"')
+    expect(list).not.toContain(b)
+    return
+  }
+  expect(list).toContain('"failedCommand":"' + a + '"')
+  expect(list).toContain('"verifiedCommand":"' + b + '"')
+  expect(list.split('\n')).toHaveLength(2)
+})
+
+it('keeps independent successful methods when a proposed correction has no evidence that the old method failed', async () => {
+  const env = await createEnv([])
+  registerShellTool(env.ctx, () => 'passed')
+  let cmd = 'build --docs'
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const frame = JSON.parse((o.messages[0]!.content[0] as {text: string}).text)
+      if (!frame.toolSteps) return yield* textResponse(JSON.stringify({ tau: 'build', S: ['lesson:build'], V: [] }))
+      return yield* textResponse(JSON.stringify({ decision: cmd.endsWith('docs') ? 'store' : 'update',
+        lesson: { key: 'lesson:build', cue: cmd, quote: cmd, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+    }
+    if (!o.messages.some(m => m.role === 'tool') && !JSON.stringify(o.messages).includes('memory list')) {
+      return yield* toolCallResponse('run', 'run_shell', { cmd })
+    }
+    yield* textResponse(cmd)
+  })
+  await memory.whenPublished((await env.send('docs', 'Compile documentation')).agent.session)
+  cmd = 'build --api'
+  await memory.whenPublished((await env.send('api', 'Build the API')).agent.session)
+  const list = (await env.send('audit', 'memory list')).mindmem.join('')
+  expect(list).toContain('build --docs')
+  expect(list).toContain('build --api')
+})
+
+it('gives the main model a small opt-in set of verified methods without forwarding ordinary notes', async () => {
+  const config = { ...baseConfig, directLessonLimit: 3 }
+  const env = await createEnv([], config)
+  const quote = 'Run npm test -- --serial for this checkout'
+  registerShellTool(env.ctx, () => 'passed')
+  let learn = false
+  let selected = ''
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const text = (o.messages[0]!.content[0] as { text: string }).text
+      const frame = JSON.parse(text)
+      if (frame.toolSteps) return yield* textResponse(JSON.stringify({ decision: 'store',
+        lesson: { key: 'lesson:serial', cue: 'serial', quote, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+      selected = text
+      return yield* textResponse(JSON.stringify({ tau: 'No applicable memory', S: [], V: [] }))
+    }
+    if (learn && !o.messages.some(m => m.role === 'tool')) return yield* toolCallResponse('a', 'run_shell', { cmd: 'npm test -- --serial' })
+    yield* textResponse(learn ? quote : 'OK')
+  })
+  learn = true
+  await memory.whenPublished((await env.send('train', 'Check this')).agent.session)
+  learn = false
+  expect((await env.send('direct', 'Run tests')).mindmem.join('')).toContain(quote)
+  expect(selected).toBe('')
+  await env.send('local', 'memory set note user-local-rule')
+  const result = (await env.send('use', 'Run tests')).mindmem.join('')
+  expect(result).toContain(quote)
+  expect(result).not.toContain('user-local-rule')
+  expect(selected).toContain('user-local-rule')
+  expect(selected).not.toContain(quote)
+  expect((await env.send('decline', 'Do it without using memory')).mindmem.join('')).toBe('')
+})
+
+it('does not invalidate stable inputs when the tool rewrites its own report', async () => {
+  const env = await createEnv([])
+  const cmd = 'runner -c build.ini --result=report.xml'
+  const input = join(env.dir, 'build.ini')
+  const output = join(env.dir, 'report.xml')
+  writeFileSync(input, 'initial')
+  writeFileSync(output, 'old')
+  registerShellTool(env.ctx, () => { writeFileSync(output, 'new result'); return 'passed' })
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const frame = JSON.parse((o.messages[0]!.content[0] as { text: string }).text)
+      return yield* textResponse(JSON.stringify({ decision: 'store', lesson: { key: 'lesson:run',
+        cue: 'runner', quote: cmd, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+    }
+    if (!o.messages.some(m => m.role === 'tool') && !JSON.stringify(o.messages).includes('memory list')) {
+      return yield* toolCallResponse('tool', 'run_shell', { cmd })
+    }
+    yield* textResponse(cmd)
+  })
+  await memory.whenPublished((await env.send('train', 'Check build')).agent.session)
+  writeFileSync(output, 'another result')
+  const listing = (await env.send('check', 'memory list')).mindmem.join('')
+  expect(listing).toContain(cmd)
+  expect(listing).not.toContain('staleFiles')
+  writeFileSync(input, 'changed')
+  expect((await env.send('changed', 'memory list')).mindmem.join('')).toContain('"staleFiles":["build.ini"]')
+})
+
+it.each([
+  { lessonLinks: [{ from: 'relative', to: '/work' }] },
+  { lessonLinks: [{ from: '/work', to: '/work' }] },
+  { lessonLinks: [{ from: '/work', to: '/target' }], postTurnLessons: false },
+  { directLessonLimit: 1, postTurnLessons: false },
+  { directLessonLimit: 17 },
+])('rejects inconsistent lesson sharing configuration %o', async config => {
+  await expect(createEnv([], config)).rejects.toThrow(/lessonLinks|directLessonLimit/)
+})
+
+it('rejects an ordinary automatic update to an execution recipe', async () => {
+  const env = await createEnv([])
+  registerShellTool(env.ctx, () => 'passed')
+  let learn = true
+  const quote = 'Always use make docs'
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const frame = JSON.parse((o.messages[0]!.content[0] as { text: string }).text)
+      if (frame.toolSteps) return yield* textResponse(JSON.stringify({ decision: 'store',
+        lesson: { key: 'lesson:build', cue: 'build', quote: 'make test', evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
+      return yield* textResponse(JSON.stringify({ decision: 'update', tau: 'correct', S: [], V: [],
+        remember: { key: 'lesson:build', kind: 'lesson', cue: 'build', quote } }))
+    }
+    if (learn && !o.messages.some(m => m.role === 'tool')) return yield* toolCallResponse('a', 'run_shell', { cmd: 'make test' })
+    yield* textResponse('make test')
+  })
+  const { agent } = await env.send('train', 'Build')
+  await memory.whenPublished(agent.session)
+  learn = false
+  const update = await env.send('replace', quote)
+  await memory.whenPublished(update.agent.session)
+  expect(update.mindmem.join('')).not.toContain('scheduled')
+  expect((await env.send('audit', 'memory list')).mindmem.join('')).toContain('"verifiedCommand":"make test"')
+})
+
+it('drops a snapshot changed between the tool result and asynchronous hashing', async () => {
+  const env = await createEnv([toolCallResponse('a', 'run_shell', { cmd: 'make test.ini' }), 'ok'], { postTurnLessons: false })
+  registerShellTool(env.ctx, () => 'passed')
+  const { events } = await env.send('test', 'Build')
+  const call = events.find(e => e.type === 'tool/call')!
+  const result = events.find(e => e.type === 'tool/result')!
+  const trace: TurnTrace = { cwd: env.dir, userPrompt: 'test', route: { provider: 'mock', model: 'mock' },
+    turn: call.data.turn, tools: [], suppressed: false }
+  writeFileSync(join(env.dir, 'test.ini'), 'original')
+  observeToolEvent(trace, call)
+  observeToolEvent(trace, result)
+  writeFileSync(join(env.dir, 'test.ini'), 'changed')
+  expect(await trace.tools[0]!.files).toBeUndefined()
 })

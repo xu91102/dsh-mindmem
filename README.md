@@ -21,7 +21,7 @@ Atlas ships through Cobalt. The team keeps the verification command in the Cobal
 | Check the source | Enter `/memory show check` to inspect the quote and its origin. |
 | Update or protect a rule | Enter `/memory set check` followed by the new rule, `/memory pin check` to keep it across expiry and eviction, or `/memory forget check` to remove it. |
 
-Recalled text never grants permission to run a command. DSH keeps projects separate by directory. Only preferences you explicitly save with `global:` follow you across directories.
+Memory grants no permission to run commands. DSH isolates projects by directory except for explicit `global:` preferences. Optional [`lessonLinks`](docs/dsh.md#reusing-methods-across-trusted-projects) allow one-way reuse of execution lessons between named projects.
 
 <a id="clients"></a>
 ## Choose your client
@@ -60,6 +60,8 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="comparison"></a>
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
+
+[12-project pytest study](research/fidelity/oss/README.md) · MindMem completed 68/216 controlled JUnit publishing jobs in validation and 142/216 on the same jobs after a file-tracking fix. Mem0 OSS default completed 109/216 and the coding configuration completed 139/216. The recheck split project wins 6–6 against the coding configuration. Neither round established a stable lead.
 
 [PR #10 task evaluation](research/fidelity/README.md) ran real commands on generated projects. With two attempts per task, #10 with `postTurnLessons` passed 30/36, #9 passed 17/36, and Mem0 OSS with default and coding instructions passed 34/36 and 32/36 respectively in round C before review fixes. The tasks cover constrained command selection. On a separate project with 12 tasks repeated three times, #10 passed 33/36 and each Mem0 configuration passed 32/36. The one-task difference came from the first pass.
 

@@ -47,7 +47,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 在 DSH 交互界面输入 `/memory` 查看已核验的记忆，用 `/memory search build` 按相关性检索，使用 `/memory show lesson:build` 查看原文和出处，用 `/memory pin package` / `/memory unpin package` 固定或取消固定记忆（防止 90 天过期或 96 条上限淘汰，淘汰优先级为 `pinned` > `manual` > 自动提取），用 `/memory forget lesson:build` 遗忘记录。这些命令在本地执行，不调用模型。命令日志会记录输入与输出，请勿输入秘密。
 
-用 `/memory set global:language 优先使用中文` 设置跨本地项目的偏好，用 `/memory set lesson:build 打包前先生成类型` 保存本目录经验，用 `/memory set package 使用 pnpm` 记录本目录约定。同名覆盖即可编辑。只有手动写入的全局记录可以跨目录使用。三层记忆共用 DSH 主目录和保留期限。
+用 `/memory set global:language 优先使用中文` 设置跨本地项目的偏好，用 `/memory set lesson:build 打包前先生成类型` 保存本目录经验，用 `/memory set package 使用 pnpm` 记录本目录约定。同名覆盖即可编辑。默认只有手动写入的全局记录可以跨目录使用。三层记忆共用 DSH 主目录和保留期限。
 
 在无界面模式下省略斜杠。每条管理指令单独作为用户消息发送，主模型会收到操作状态。设置同名键会在本轮成功结束后替换旧记录。列表在上下文预算内返回通过核对的原话。遗忘指令在处理时立即删除对应的键，历史会话日志、之前注入的文本和备份仍保留。停用插件也会保留数据库。
 
@@ -67,6 +67,8 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | `adaptiveEvidence` | 可选，默认关闭。须开启 `localEvidence`。根据“名称：原文”关联记录，按问题选取最多 6 条普通记录、10 条时间相关记录或 18 条带名称或变更线索的记录。名称也可从排名靠前的原文推断。仍受候选和上下文上限约束。相同名称可能误关联，缩小候选可能漏掉证据。 |
 | `structuredEvidence` | 可选，默认关闭。须开启 `adaptiveEvidence`。在不超过 256 条的已核验原文中，先按标题间的双向引用或重复的英文专名筛选，未命中时沿用向量检索。标题模式降低重复匹配和较长原文的权重，最多取 19 条。时间问题可按原文日期补充相对天数。每条原文均有唯一明确日期且预算足够时，按日期先后展示。重名或词义相近可能误选、漏选。 |
 | `postTurnLessons` | 默认关闭。在 MindMem 插件的 `config` 中设为 `true`，独立开启任务经验学习和复用反馈。 |
+| `lessonLinks` | 默认空。启用轮后学习后，最多配置 32 条单向链接。每条链接包含来源目录 `from` 和目标目录 `to`。 |
+| `directLessonLimit` | 可选的正整数，不超过 `maxEvidence`，要求开启轮后学习。可用执行经验总数不超出该值时，由主模型直接判断适用性。 |
 | `autoExtract` | 默认关闭。开启后把普通陈述和时间限制一起交给模型判断。插件仍在本地过滤常见凭据、明确拒存、简单问句和寒暄。 |
 | `projectStatements` / `teamStatements` / `workflowStatements` | 旧版兼容开关，开启后同样启用 LLM-first 自动提取链路（`teamStatements` 依赖 `projectStatements`，`workflowStatements` 依赖 `teamStatements`）。 |
 | `evidenceCandidates` | 可选。只读轮次多调用一次当前模型，在同一时间预算内对已核验原话排序。需开启 `compactSemantic`，数值须大于 `maxCandidates`，与 `rerankPort` 互斥。V6 研究用 112 选 20。实际数量受可见记录和字节上限约束。更多原话会发给模型并写入会话日志。 |
@@ -105,6 +107,24 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 `memory list` 或交互式 `/memory show lesson:主题` 可查看经验。插件从调用参数中尝试提取最多 6 个项目内文件的摘要，每个文件限 256 KiB。文件变化标记为 `staleFiles`，模型提及但没有快照的文件标记为 `filesUnverified`。未标记也无法保证依赖完整。历史命令只供参考，执行前仍须验证。
 
 文件改变时，历史命令标记为待重新验证。仅有一个不同的成功调用时才自动计分。经验已注入，后续工具名和参数原文与历史成功调用一致，才在该轮正常结束后按最后一次已结束的匹配结果计一次。失败标记 `needsReview`，后续成功清除。替换或删除后旧版本的反馈失效。计数用于辅助模型选择，不能证明经验促成了成功。
+
+文件快照会排除在工具运行期间新建或改写的文件，避免输出报告变化时误判输入已过期。读写同一个文件的工具也会触发这项排除。下次反思时，模型可以看到相关历史命令、复用反馈和变化的文件名。自动替换已有执行经验需要模型明确提出更正，原命令复用失败，随后有成功结果。插件同时保留失败和成功的证据。缺少失败证据时，新的独立方法可以另存。普通自动摘录不能覆盖执行经验。旧命令在反思期间通过复验时，先前失败触发的纠错不会再覆盖它。若输入在工具结束后、计算摘要期间改变，则放弃本次经验。
+
+### 在可信项目之间复用
+
+在可信的宿主配置中给 MindMem 设置以下字段。两个目录必须共用一个 DSH 存储和可读取的会话记录。请用实际会话中的规范绝对路径替换示例路径。
+
+```yaml
+postTurnLessons: true
+directLessonLimit: 6
+lessonLinks:
+  - from: /work/service-a
+    to: /work/service-b
+```
+
+只有目标目录可以借用指定来源的经验。链接不传递，不包含手动笔记、普通用户原话、已知文件过期或待复查的经验。每条可借用的经验必须有唯一的成功调用。来源目录中的原文、命令和参数可能进入目标模型请求和会话日志。仅在允许共享这些内容的项目间配置。删除链接或来源记录只影响后续访问。借用的经验标有 `relatedProject`，不写回来源反馈，不能通过目标项目的记忆管理指令操作。目标项目新执行的成功方法可以形成独立的本地经验。
+
+开启直接读取后，如果核验通过的执行经验数量不超过上限，每次符合条件的请求都可能直接包含这批历史经验，包括与当前任务无关的条目。主模型负责取舍。用户记忆仍按原规则筛选。超过上限时恢复模型预选。所有路径仍受原文复核、拒绝记忆设置和输出预算约束。
 
 <a id="model-experience"></a>
 ## 模型体验

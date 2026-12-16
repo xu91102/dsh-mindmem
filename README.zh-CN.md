@@ -21,7 +21,7 @@ Atlas 通过 Cobalt 发布，团队把验证命令写在 Cobalt 的说明里。�
 | 想核实出处 | 输入 `/memory show check`，查看原话和来源。 |
 | 约定变了或需常驻 | 用 `/memory set check` 加上新内容覆盖旧值，用 `/memory pin check` 常驻防淘汰，或用 `/memory forget check` 删除。 |
 
-记忆只提供参考，不能授权助手执行命令。DSH 默认按目录隔离项目，只有手动设置的 `global:` 偏好可以跨目录使用。
+记忆不能授权助手执行命令。DSH 默认按目录隔离项目，手动设置的 `global:` 偏好可跨目录使用。可选的 [`lessonLinks`](docs/dsh.zh-CN.md#在可信项目之间复用) 允许指定项目单向借用执行经验。
 
 <a id="clients"></a>
 ## 选择你的客户端
@@ -60,6 +60,8 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="comparison"></a>
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
+
+[12 个开源项目的 pytest 评测](research/fidelity/oss/README.md)中，MindMem 在受控 JUnit 发布任务上通过 68/216，修复文件跟踪后同题复测通过 142/216。Mem0 OSS 默认组通过 109/216，编程组通过 139/216。复测与编程组按项目各赢 6 个，尚未稳定领先。
 
 [PR #10 任务实测](research/fidelity/README.md)在合成项目上运行真实命令，每题最多两次尝试。审查修复前的 C 轮 #10 开启 `postTurnLessons` 后通过 30/36，#9 通过 17/36，Mem0 OSS 默认和编程指令组分别通过 34/36 和 32/36。这项测试只覆盖限定命令选择。另一个项目中，同一批 12 个任务执行三遍，#10 通过 33/36，两组 Mem0 各通过 32/36。一题之差来自第一遍。
 

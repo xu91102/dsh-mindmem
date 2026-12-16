@@ -51,7 +51,7 @@ The bundle resolves `@deepseek-ai/dsh-session-store` through the host entry poin
 | `/memory show lesson:build` | Inspect the quote and source. |
 | `/memory set lesson:build Generate types before packaging` | Save a lesson in this directory. |
 | `/memory set package Use pnpm` | Save a project rule. Set the same key again to correct it. |
-| `/memory set global:language Prefer English` | Share a preference across local projects. Only manual global writes can cross directories. |
+| `/memory set global:language Prefer English` | Share a preference across local projects. Only manual global writes cross directories by default. |
 | `/memory pin package` and `/memory unpin package` | Protect or unprotect a key from 90-day expiry and capacity eviction (`pinned` > `manual` > auto-extracted). |
 | `/memory forget lesson:build` | Remove the key immediately. |
 
@@ -72,6 +72,8 @@ See the [example patch](../src/mindmem.patch.yml). Add `mindmem: sqlite` to your
 | `adaptiveEvidence` | Optional, off by default. Requires `localEvidence`. Follow named references in `Subject: text` notes. Keep up to 6 ordinary, 10 temporal or 18 named or revision-related records, within the existing candidate and context caps. Names may be inferred from the leading notes. Shared names can produce unrelated matches and shorter lists can omit evidence. |
 | `structuredEvidence` | Optional, off by default. Requires `adaptiveEvidence`. For up to 256 verified originals, use title references in either direction or repeated capitalized names before vector retrieval. Prefer concise, complementary titled records and keep at most 19. With room for day offsets, temporal questions can show quotes in event order when each has one explicit date. Candidate and context caps still apply. Ambiguous names and terms can cause false matches or omissions. |
 | `postTurnLessons` | Off by default. Set to `true` in the MindMem plugin configuration to enable task lessons and reuse feedback independently. |
+| `lessonLinks` | Empty by default. With post-turn learning, authorize up to 32 one-way links from an exact `from` directory to a `to` directory. |
+| `directLessonLimit` | Optional positive integer up to `maxEvidence`. Requires post-turn learning. Let the main model assess small sets of execution lessons directly. |
 | `autoExtract` | Off by default. Sends ordinary statements with their time limits to the model for classification. Local checks still filter recognized secrets, refusals, simple questions and greetings from extraction. |
 | `projectStatements` / `teamStatements` / `workflowStatements` | Legacy compatibility aliases that enable the same LLM-first automatic extraction pipeline (`teamStatements` requires `projectStatements`; `workflowStatements` requires `teamStatements`). |
 | `evidenceCandidates` | Optional. Add one logged call to the same model for read-only turns within the existing timeout. Requires `compactSemantic`, a value above `maxCandidates` and no `rerankPort`. V6 tested 112 to select 20. Visible rows and byte limits apply. More verified quotes can reach the provider and session log. |
@@ -116,6 +118,24 @@ Enable `postTurnLessons` only in trusted projects. The selected model may receiv
 Inspect lessons with `memory list` or interactive `/memory show lesson:topic`. The plugin attempts to hash up to six project files from call arguments, each at most 256 KiB. Changed files produce `staleFiles`. Proposed paths without snapshots produce `filesUnverified`. Tracking can miss dependencies. Verify historical commands before use.
 
 Changed files mark a command for revalidation. Only lessons with a single distinct successful call qualify. For each injected lesson, the last subsequent terminal result matching a previously successful tool name and exact argument bytes counts once per completed turn. A failure sets `needsReview` until a later success. Replacing or deleting a lesson discards feedback for the old revision. Counts inform selection and cannot establish causality.
+
+Files created or rewritten during a tool call are excluded from stable inputs. This avoids invalidating a method when a generated report changes, but also excludes files edited in place. Reflection can see prior commands, reuse feedback and changed filenames. An automatic execution correction requires a model proposal and an observed failed replay followed by a successful result. Both outcomes stay attached. Without a failed replay a distinct method may be stored separately. Ordinary automatic notes cannot replace execution lessons. A later successful replay takes precedence over a pending correction. If an input changes during hashing after the tool returns, the plugin discards that proposed lesson.
+
+### Reusing methods across trusted projects
+
+Set these fields in trusted host configuration. Both directories must share DSH storage and readable session history. Use the normalized absolute paths recorded by the host.
+
+```yaml
+postTurnLessons: true
+directLessonLimit: 6
+lessonLinks:
+  - from: /work/service-a
+    to: /work/service-b
+```
+
+Only the target can borrow from the named source. Links do not propagate. They exclude manual notes, ordinary user statements, known stale files and lessons pending review. Each borrowed lesson requires a unique successful invocation. Original assistant quotes, commands and arguments can reach the target model and logs. Link only projects allowed to share those details. Removing a link or source only affects future access. Borrowed examples carry `relatedProject`, never update source feedback and cannot be managed from the target. A new success can establish a local lesson.
+
+When the verified execution history fits `directLessonLimit`, each eligible request may include the whole set, including unrelated examples. The main model judges applicability. User facts retain their selection rules. Larger sets use the selector. Evidence checks, opt-outs and context limits still apply.
 
 <a id="model-experience"></a>
 ## What reaches the model

@@ -124,7 +124,17 @@ export class Projects {
    */
   async read(cwd: string): Promise<MindMemEntry[]> {
     await this.tail
+    return this.snapshot(cwd, Date.now())
+  }
+
+  /** Read linked and local eligibility at the same point after pending mutations. */
+  async readTogether(directories: string[]) {
+    await this.tail
     const now = Date.now()
+    return new Map(directories.map(cwd => [cwd, this.snapshot(cwd, now)]))
+  }
+
+  private snapshot(cwd: string, now: number) {
     const table = this.domain.table('projects')
     return [fingerprint(cwd), 'lesson:' + fingerprint(cwd), 'global'].flatMap(id =>
       trimEntries((table.get(id) ?? []).filter(item => bucket(cwd, item.key) === id
@@ -161,11 +171,13 @@ export class Projects {
    * @param key - User-addressable memory key.
    * @param previous - Revision seen before selection, absent for new keys.
    * @param value - Replacement with transient quote and write origin, absent for deletion.
+   * @param unavailable - Unverifiable revisions excluded from quote deduplication.
+   * @param failedAt - Terminal failure time for a proposed execution correction.
    * @returns False if a concurrent correction won.
    */
   change(
     cwd: string, key: string, previous: MindMemEntry | undefined, value?: MindMemEntry & { quote: string; manual: boolean },
-    unavailable?: ReadonlySet<string>,
+    unavailable?: ReadonlySet<string>, failedAt?: number,
   ): Promise<boolean> {
     const table = this.domain.table('projects')
     const id = bucket(cwd, key)
@@ -174,10 +186,13 @@ export class Projects {
       const entries = table.get(id) ?? []
       const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (value && !value.manual && current
-        && (current.pinned || current.manual !== false || (value.sourceKind === 'execution' && current.sourceKind !== 'execution'))) {
+        && (current.pinned || current.manual !== false || ((value.sourceKind === 'execution') !== (current.sourceKind === 'execution')))) {
         return false
       }
       if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
+      // Feedback changes independently of revision. A later revalidation wins over slow reflection.
+      if (failedAt !== undefined && current?.feedback && (current.feedback.lastAttemptAt > failedAt
+        || (current.feedback.lastAttemptAt === failedAt && !current.feedback.needsReview))) return false
       const rest = entries.filter(item => item.key !== key && (item.pinned || now - item.time <= this.maxAgeMs))
       if (value) {
         const { quote, manual, ...row } = value
