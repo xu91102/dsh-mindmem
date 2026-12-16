@@ -73,7 +73,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 | `calibratePatches` | 默认关闭。依赖 `verifiedPatchTools`。向主模型区分已经检验的结果和推测的适用条件。 |
 | `preflightLessons` | 默认关闭。开启 `postTurnLessons` 后，可让当前模型在注入执行经验前核对适用条件。 |
 | `directLessonLimit` | 可选的正整数，不超过 `maxEvidence`，要求开启轮后学习。可用执行经验总数不超出该值时，由主模型直接判断适用性。 |
-| `autoExtract` | 默认关闭。开启后把普通陈述和时间限制一起交给模型判断。插件仍在本地过滤常见凭据、明确拒存、简单问句和寒暄。 |
+| `autoExtract` | 默认关闭。开启后把普通陈述和时间限制一起交给模型判断。本地过滤识别出的隐私值、凭据、明确拒存、简单问句和寒暄。无论是否开启，明确要求记住的内容只要识别出撤回或有效期，即使模型只摘录规则也不会写入。 |
 | `projectStatements` / `teamStatements` / `workflowStatements` | 旧版兼容开关，开启后同样启用 LLM-first 自动提取链路（`teamStatements` 依赖 `projectStatements`，`workflowStatements` 依赖 `teamStatements`）。 |
 | `evidenceCandidates` | 可选。只读轮次多调用一次当前模型，在同一时间预算内对已核验原话排序。需开启 `compactSemantic`，数值须大于 `maxCandidates`，与 `rerankPort` 互斥。V6 研究用 112 选 20。实际数量受可见记录和字节上限约束。更多原话会发给模型并写入会话日志。 |
 | `directReadLimit` | 随包补丁对最多 6 条已核实的项目原话启用本地筛选。省略此项时，符合条件的读取交给模型筛选。 |

@@ -28,6 +28,8 @@ it.each([
   '密码："Abc12345"',
   '密钥 = Abc12345',
   'my password is Secret123!',
+  'my password is valid-67891',
+  'DB_PASSWORD is fakeExample23',
   'my token is abcdef12345',
   'DB_PASSWORD=prod_s3cr3t',
   'dbPassword=DemoOnly123',
@@ -60,6 +62,7 @@ it.each([
   'We check bearer credentials on every request',
   'my token is expired',
   'The token is valid for 15 minutes',
+  'The token is expired.',
   '令牌过期时间设为 15 分钟',
 ])('allows engineering discussions mentioning auth/token terms: %s', text => {
   expect(sensitive(text)).toBe(false)
@@ -93,6 +96,12 @@ it.each([
   '别改 migration 里的历史 SQL，新增一个版本文件就行',
 ])('preserves engineering storage rules without treating them as memory refusals: %s', text => {
   expect(declinesMemory(text)).toBe(false)
+})
+
+it('matches secret names after a long underscore prefix without rejecting the prefix alone', () => {
+  const prefix = '_'.repeat(32_000)
+  expect(sensitive(prefix)).toBe(false)
+  expect(sensitive(prefix + 'DB_PASSWORD=example123')).toBe(true)
 })
 
 it('guards literal PII disclosures while allowing schema/validation rules', () => {

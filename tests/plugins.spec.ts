@@ -127,6 +127,7 @@ it('does not capture ordinary text, credentials, invalid commands or ambiguous w
   expect(run('cursor', 'mindmem 是什么？')).toEqual({ continue: true })
   expect(run('claude', 'mindmem set password example123').reason).toContain('sensitive')
   expect(run('codex', 'mindmem set DB_PASSWORD example123').reason).toContain('sensitive')
+  expect(run('codex', 'mindmem set account my password is valid-67891').reason).toContain('sensitive')
   expect(run('claude', 'mindmem set check password: dummy').reason).toContain('sensitive')
   expect(run('claude', 'mindmem set api  key=demo').reason).toContain('sensitive')
   expect(run('codex', 'mindmem remember flag api   key=demo').reason).toContain('sensitive')
