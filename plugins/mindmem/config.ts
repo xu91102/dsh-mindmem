@@ -3,8 +3,19 @@ import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { loadProfile, type Profile } from './check.ts'
 import { sensitive } from './sensitive.ts'
+
+export interface Profile {
+  root: string
+  python: string
+  file: string
+  line: number
+  test: string
+  model?: string
+  port?: number
+  endpoint?: string
+  learnFrom?: { root: string; profile: string }[]
+}
 
 export interface ModelEndpoint {
   url: string
@@ -113,8 +124,6 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
   const archive = raw.archive === undefined ? undefined
     : typeof raw.archive === 'boolean' ? raw.archive : (() => { throw Error('Invalid archive') })()
 
-  const repair = hasRepair ? loadProfile(target, cwd) : undefined
-
   let model: ModelEndpoint | undefined
   const wantsModel = [raw.port, raw.endpoint, raw.model, raw.apiKeyEnv, raw.disableThinking].some(v => v !== undefined)
   if (wantsModel) {
@@ -140,6 +149,7 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
     model = { url, model: raw.model.trim(), ...(raw.apiKeyEnv ? { apiKeyEnv: raw.apiKeyEnv } : {}), disableThinking }
   }
 
+  const repair = hasRepair ? repairProfile(target, root, raw, model) : undefined
   return {
     root,
     digest: createHash('sha256').update(rawText).digest('hex'),
@@ -148,4 +158,35 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
     ...(sharedStore !== undefined ? { sharedStore } : {}),
     ...(archive !== undefined ? { archive } : {}),
   }
+}
+
+/** Use the same validated settings for the checker and client, including cross-project sources. */
+function repairProfile(path: string, root: string, raw: Record<string, unknown>, service?: ModelEndpoint): Profile {
+  const { file, python, line, test, learnFrom } = raw
+  if (raw.root !== root || realpathSync(path) !== path || typeof file !== 'string' || !/^(?:[\w-]+\/)*[\w-]+\.py$/u.test(file) ||
+      typeof python !== 'string' || !isAbsolute(python) || !outside(root, resolve(python)) || !outside(root, realpathSync(python)) ||
+      typeof line !== 'number' || !Number.isSafeInteger(line) || line < 1 || typeof test !== 'string' || !test.trim() || test.length > 12000) {
+    throw Error('Invalid checker settings')
+  }
+  if (learnFrom !== undefined) {
+    if (!Array.isArray(learnFrom) || learnFrom.length > 4 || learnFrom.some(link =>
+      !link || typeof link.root !== 'string' || typeof link.profile !== 'string' ||
+      !isAbsolute(link.root) || !isAbsolute(link.profile) || resolve(link.root) !== link.root ||
+      resolve(link.profile) !== link.profile || !outside(root, link.root) || !outside(link.root, root) ||
+      !outside(root, link.profile) || !outside(link.root, link.profile) || !outside(link.root, path)) ||
+      new Set(learnFrom.map(link => link.root)).size !== learnFrom.length) throw Error('Invalid experience source')
+  }
+  // Preserve the original field order for existing port-based checker receipt hashes.
+  const port = typeof raw.port === 'number' ? raw.port : undefined
+  const model = typeof raw.model === 'string' ? raw.model : undefined
+  const endpoint = raw.endpoint === undefined ? undefined : service?.url
+  return { root, file, python, line, test, port, model, learnFrom, endpoint }
+}
+
+/** Require the private profile of a single trusted project, even without a client model. */
+export function loadProfile(path: string, cwd: string): Profile {
+  if (!isAbsolute(path)) throw Error('Expected private profile')
+  const profile = loadClientConfig(path, cwd)?.repair
+  if (!profile) throw Error('Invalid checker settings')
+  return profile
 }

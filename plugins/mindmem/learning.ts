@@ -1,6 +1,6 @@
 /** Optional client-side learning. Hook input never supplies a command, model endpoint or test. */
 import type { DatabaseSync } from 'node:sqlite'
-import { digest, loadProfile, runCheck, source, windowOf, type Check, type Edit, type Profile } from './check.ts'
+import { digest, runCheck, source, windowOf, type Check, type Edit, type Profile } from './check.ts'
 import { loadClientConfig, type ClientMemoryConfig, type ModelEndpoint } from './config.ts'
 import { locateBlock, removedBlock } from './block.ts'
 import { failedCheck, failureFacts, generalize, targetEvidence, type RepairCase } from './transfer.ts'
@@ -253,11 +253,13 @@ function interpretations(notes: ReturnType<typeof read>, input: string, settings
   })
 }
 
-function linkedCases(db: DatabaseSync, profile: Profile): RepairCase[] {
+function linkedCases(db: DatabaseSync, profile: Profile, shared: boolean): RepairCase[] {
   return (profile.learnFrom ?? []).flatMap(link => {
     try {
-      const peer = loadProfile(link.profile, link.root)
-      if (peer.root !== link.root || !peer.port) return []
+      const settings = loadClientConfig(link.profile, link.root)
+      const peer = settings?.repair
+      if (!settings?.model || !peer || peer.root !== link.root
+        || (settings.sharedStore ?? process.env.MINDMEM_SHARED_STORE === '1') !== shared) return []
       const id = hash(peer.root)
       if (db.prepare('SELECT 1 FROM paused WHERE project = ?').get(id)) return []
       return interpretations(read(db, id, Date.now()), digest(source(peer)), digest(JSON.stringify(peer)), true)
@@ -402,7 +404,7 @@ export async function learn(
       let synthesis: Awaited<ReturnType<typeof generalize>>
       let cases: ((live: typeof notes) => RepairCase[]) | undefined
       if (profile && input && before !== undefined && answer.repair === true && current() && source(profile) === before) {
-        cases = live => [...interpretations(live, input, checker!), ...linkedCases(db, profile)]
+        cases = live => [...interpretations(live, input, checker!), ...linkedCases(db, profile, sharedStore)]
         const view = snapshot(before, profile.line)
         if (Buffer.byteLength(JSON.stringify(view)) <= 16384) {
           const result = await runCheck(profile, undefined, budget).catch(() => undefined)

@@ -49,9 +49,11 @@ it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).eac
     onTestFinished(() => { server.close(); rmSync(home, { recursive: true, force: true }) })
     await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
     const profile = join(home, 'profile.json')
+    const port = (server.address() as { port: number }).port
+    const service = host === 'codex' && first === 'remember' ? { endpoint: `http://127.0.0.1:${port}/v1` } : { port }
     writeFileSync(profile, JSON.stringify({ root: cwd, file: 'case.py', line: 2, python: process.env.MINDMEM_TEST_PYTHON,
       test: "from case import parse\nassert parse('') == ''\nassert parse(None) is None", model: 'fixture',
-      port: (server.address() as { port: number }).port }), { mode: 0o600 })
+      ...service }), { mode: 0o600 })
     const hook = (prompt?: string, retry = false, session = 's', configured = true) => new Promise<Record<string, unknown>>((ok, fail) => {
       const p = execFile(process.execPath, [resolve('plugins/mindmem/hook.ts'), host], {
         cwd, env: { HOME: home, MINDMEM_AGENT_PROFILE: configured ? profile : undefined, PATH: process.env.PATH },
@@ -61,7 +63,7 @@ it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).eac
     })
     if (first === 'remember') {
       const original = readFileSync(profile, 'utf8')
-      const { port, model, ...withoutModel } = JSON.parse(original)
+      const { port, model, endpoint, ...withoutModel } = JSON.parse(original)
       for (const mode of ['disabled', 'missing', 'no model']) {
         await hook('Fix blank inputs. Run pnpm test')
         const count = sent.length
@@ -185,6 +187,9 @@ it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).eac
           branches: [{ call: 1, type: 'str', truthy: false }] })
       }
       expect(JSON.stringify(requests)).not.toMatch(/pnpm|project|check-|is not None|patch|assert parse/u)
+      writeFileSync(profile, JSON.stringify({ ...settings, sharedStore: true }))
+      expect(await borrow()).not.toContain('Nullable text')
+      writeFileSync(profile, JSON.stringify(settings))
       writeFileSync(file, baseline + '# unverified change\n')
       expect(await borrow()).not.toContain('Nullable text')
       writeFileSync(file, baseline)
@@ -594,4 +599,28 @@ it.each([false, true])('keeps the same file warnings and update rules under a re
   const corrected = (await hook('mindmem show auto-release')).reason
   expect(corrected).toContain('Replace the deployment step with bun')
   expect(corrected).not.toContain('staleFiles')
+})
+
+it('validates one model transport for repair profiles while preserving legacy checker receipts', async () => {
+  const { cwd, configure, file } = await clientFixture()
+  const { loadClientConfig } = await import('../plugins/mindmem/config.ts')
+  const { loadProfile } = await import('../plugins/mindmem/check.ts')
+  const settings = { root: cwd, file: 'case.py', python: process.execPath, line: 1, test: 'assert True' }
+  const read = (overrides: object) => {
+    configure({ ...settings, ...overrides })
+    return loadClientConfig(file, cwd)
+  }
+  const legacy = read({ port: 1234 })
+  expect(JSON.stringify(legacy?.repair)).toBe(JSON.stringify({ ...settings, port: 1234, model: 'mock' }))
+  const remote = read({ port: undefined, endpoint: 'https://example.com/v1/', apiKeyEnv: 'MODEL_KEY' })
+  expect(remote?.model).toEqual({
+    url: 'https://example.com/v1/chat/completions', apiKeyEnv: 'MODEL_KEY', model: 'mock', disableThinking: false,
+  })
+  expect(remote?.repair).toMatchObject(settings)
+  expect(loadProfile(file, cwd)).toEqual(remote?.repair)
+  expect(() => read({ endpoint: 'https://example.com/v1' })).toThrow('either port or endpoint')
+  expect(() => read({ port: undefined })).toThrow('either port or endpoint')
+  expect(() => read({ port: undefined, endpoint: 'http://example.com' })).toThrow('loopback')
+  expect(() => read({ port: undefined, endpoint: 'https://example.com', model: undefined })).toThrow('Invalid model')
+  expect(read({ port: undefined, model: undefined })?.repair).toMatchObject(settings)
 })
