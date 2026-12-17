@@ -2036,3 +2036,99 @@ it('reads a shared live source once per batch and rechecks it on the next reques
   expect(next).toContain('original gamma')
   expect(next).not.toContain('original beta')
 })
+
+it('batches >16 regular notes from one live session into one observeSession call even when execution lessons share the session', async () => {
+  const { ctx, send } = await setup(Array(32).fill('OK'), { ...config, maxContextBytes: 16384 })
+  const { agent } = await ctx.agents.create({
+    sessionId: SessionId('mixed-live'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd },
+  })
+  for (let i = 0; i < 20; i++) {
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: `memory set note${i} value-${i}` }],
+      source: { kind: 'user' } }))
+    await agent.whenIdle()
+    await memory.whenPublished(agent.session)
+  }
+  const observe = ctx.sessionQuery.observeSession.bind(ctx.sessionQuery)
+  const reads = vi.spyOn(ctx.sessionQuery, 'observeSession').mockImplementation(async (...args) => observe(...args))
+  const list = (await send('list-20', 'memory list')).join('')
+  for (let i = 0; i < 20; i++) expect(list).toContain(`value-${i}`)
+  expect(reads.mock.calls.filter(([id]) => id === agent.session.id)).toHaveLength(1)
+
+  // Also test verifyAll directly with a synthetic unverified execution entry mixed into the same session
+  const { verifyAll } = await import('../src/verify.ts')
+  reads.mockClear()
+  const entries = [
+    ...Array.from({ length: 18 }, (_, i) => ({
+      key: 'note' + i, kind: 'project' as const, cue: 'value-' + i,
+      session: agent.session.id, seq: i * 2 + 1, time: 1, start: 0, length: 1,
+    })),
+    {
+      key: 'lesson:exec-1', kind: 'lesson' as const, cue: 'exec', sourceKind: 'execution' as const,
+      evidence: [{ seq: 1, time: 1, type: 'tool/call' as const, digest: 'a'.repeat(64) }],
+      session: agent.session.id, seq: 99999, time: 1, start: 0, length: 1,
+    },
+  ]
+  await verifyAll(ctx, cwd, entries, AbortSignal.timeout(2000))
+  expect(reads.mock.calls.filter(([id]) => id === agent.session.id)).toHaveLength(1)
+})
+
+it('preserves read-only recall on write refusal (declinesMemory) while blocking writes', async () => {
+  const { send, adapter } = await setup([
+    'ok',
+    '{"tau":"Use pnpm","S":["pkg"],"V":[]}',
+    'ok',
+    'ok',
+  ])
+  await send('seed', 'memory set pkg Release uses pnpm verify')
+  const recalled = (await send('read-only-refusal', 'We use yarn here. Do not save this to memory, just tell me how release works.')).join('')
+  expect(recalled).toContain('Release uses pnpm verify')
+  // Selector ran in read-only mode (recall prompt, not update prompt) and wrote nothing
+  expect(adapter.requests[1]?.system).not.toContain('"decision":"store"')
+  expect((await send('check-list', 'memory list')).join('')).not.toContain('yarn')
+})
+
+it('supports dual-span verbatim quotes and rejects tampered spans on verify', async () => {
+  const dual = JSON.stringify({
+    tau: 'Use pnpm', S: [], V: [], decision: 'store', scope: 'durable',
+    remember: {
+      key: 'split-rule', kind: 'project', cue: 'pnpm and typecheck',
+      quotes: ['Always use pnpm', 'run typecheck before push'],
+    },
+  })
+  const { send, ctx } = await setup([dual, 'ok', 'ok'])
+  await send('save-dual', 'Always use pnpm in this repo, by the way let us chat, and run typecheck before push.')
+  const list = (await send('list-dual', 'memory list')).join('')
+  expect(list).toContain('Always use pnpm … run typecheck before push')
+
+  const { verify } = await import('../src/verify.ts')
+  expect(await verify(ctx, cwd, {
+    key: 'split-rule', kind: 'project', cue: 'bad', digest: 'b'.repeat(64),
+    spans: [{ start: 0, length: 15 }, { start: 54, length: 25 }],
+    session: 'save-dual', seq: 0, time: 1, start: 0, length: 43,
+  }, AbortSignal.timeout(1000))).toBeUndefined()
+})
+
+it('recalls evicted archive entries when archiveEvicted is enabled and deletes them on forget', async () => {
+  const { send } = await setup([
+    'ok', 'ok', 'ok',
+    '{"tau":"Use pnpm","S":[],"V":["old-rule"]}',
+    'ok', 'ok', 'ok', 'ok',
+  ], { ...config, maxEntries: 2, consolidateEvery: 2, archiveEvicted: true })
+  await send('s1', 'memory set old-rule Build uses pnpm verify')
+  await send('s2', 'memory set mid-rule Mid rule')
+  await send('s3', 'memory set new-rule New rule')
+  const recalled = (await send('ask-old', 'How does pnpm verify work?')).join('')
+  expect(recalled).toContain('Build uses pnpm verify')
+  expect((await send('pin-old', 'memory pin old-rule')).join('')).toContain('Project memory not found')
+  expect((await send('forget-old', 'memory forget old-rule')).join('')).toContain('Project memory removed')
+  expect((await send('search-old', 'memory search pnpm')).join('')).not.toContain('Build uses pnpm verify')
+})
+
+it('offers a bounded archive pool for cross-language selection alongside unrelated active notes', async () => {
+  const { send } = await setup([
+    'ok', 'ok', '{"tau":"deploy","S":[],"V":["release"]}', 'ok',
+  ], { ...config, maxEntries: 1, consolidateEvery: 1, archiveEvicted: true })
+  await send('s1', 'memory set release Deploy to production using the release workflow')
+  await send('s2', 'memory set build Use pnpm build')
+  expect((await send('ask', '怎样发布到正式环境？')).join('')).toContain('Deploy to production')
+})

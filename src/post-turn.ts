@@ -9,6 +9,7 @@ import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-session'
 import { z } from 'zod'
 import type { Config } from './index.ts'
+import { manifests, selectManifests } from '../plugins/mindmem/manifests.ts'
 import { declinesMemory, privateInput } from './intake.ts'
 import { readPatchReceipt, type PatchProblem } from './repair.ts'
 import { patchDigest, parsePatch, type HistoricalPatch } from './patch.ts'
@@ -215,9 +216,10 @@ function version(cwd: string, path: string) {
   }
 }
 
-/** Only tool arguments can introduce file dependencies. Do not read model-invented paths. */
-function snapshotArguments(cwd: string, args: string, file?: string) {
-  const paths = file ? [file] : args.split(/[\s"'=,;{}[\]()]+/u).filter(part =>
+/** Only inspect tool arguments and known local manifests, never a model-supplied path. */
+function snapshotArguments(cwd: string, args: string, shell: boolean, file?: string) {
+  const tokens = args.split(/[\s"'=,;{}[\]()]+/u).filter(Boolean)
+  const paths = file ? [file] : tokens.filter(part =>
     part.length <= 512 && (part.includes('/') || part.includes('.') || part === 'Makefile')
     && !part.includes('..') && !isAbsolute(part) && !sensitive(part) && !privateInput(part))
   // A script may resolve input filenames relative to its own directory.
@@ -228,10 +230,21 @@ function snapshotArguments(cwd: string, args: string, file?: string) {
   }
   let root: string
   try { root = realpathSync(cwd) } catch { return undefined }
-  const before = paths.slice(0, MAX_FILE_REFS).map(path => ({ path, stamp: version(root, path) }))
+  const before = new Map<string, string>()
+  const observe = (path: string) => {
+    const stamp = version(root, path)
+    if (stamp) before.set(path, stamp)
+  }
+  for (const path of new Set(paths.slice(0, MAX_FILE_REFS))) observe(path)
+  if (shell && !file) {
+    for (const name of manifests) {
+      if (before.size >= MAX_FILE_REFS) break
+      observe(name)
+    }
+  }
   // Newly created or rewritten files can be outputs, not stable prerequisites.
   return async () => {
-    const stable = before.filter(({ path, stamp }) => stamp && version(root, path) === stamp)
+    const stable = [...before].map(([path, stamp]) => ({ path, stamp })).filter(({ path, stamp }) => version(root, path) === stamp)
     const refs = await resolveSafeFileRefs(root, stable.map(item => item.path))
     if (stable.some(({ path, stamp }) => version(root, path) !== stamp)) return
     return refs
@@ -279,7 +292,7 @@ export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/cal
     sensitive: isSensitive || Boolean(call?.sensitive),
     ...(call ? { callSeq: call.seq } : {}),
     ...(outcome === 'incomplete' ? { incomplete: true } : {}),
-    ...(event.type === 'tool/call' && !isSensitive ? { finishSnapshot: snapshotArguments(trace.cwd, event.data.arguments, edit?.file) } : {}),
+    ...(event.type === 'tool/call' && !isSensitive ? { finishSnapshot: snapshotArguments(trace.cwd, event.data.arguments, name === 'bash' || name === 'run_shell', edit?.file) } : {}),
   })
 }
 
@@ -308,6 +321,7 @@ const postTurnSystem = [
   'Decide whether this completed tool execution revealed a reusable project-specific debugging lesson, command fix, flag requirement, or workflow pitfall.',
   'Return {"decision":"skip"} if the turn was a routine one-off action, lacked a clear reusable pitfall, or involved credentials/personal details.',
   'To store a new lesson or update an existing lesson, return {"decision":"store"|"update","lesson":{"key":"lesson:topic-slug","slot":"project.pitfalls","cue":"concise cue in user language","quote":"exact verbatim substring from assistantText","evidenceSeqs":[seq1,seq2],"filePaths":["optional/relative/file"]}}.',
+  'Use observedFiles on the successful tool calls to select relevant configuration dependencies in filePaths, including for commands without path arguments. Use [] for unrelated manifests.',
   'lesson.key MUST start with "lesson:" and use only letters, digits, dots, underscores, or hyphens. Never propose global: or bare keys.',
   'lesson.quote MUST be an exact verbatim substring of assistantText describing the durable lesson. evidenceSeqs MUST list 1 to 4 seq numbers from toolSteps including at least one non-error tool/result.',
   'Store each independent workflow under a distinct key. Similar tools do not imply a correction. Quote the complete short statement including its purpose, scope, verified method and stable requirements.',
@@ -330,39 +344,41 @@ const reflectionResponse = z.object({
 })
 
 function buildBoundedInput(
-  trace: TurnTrace, existingLessons: Evidence[], maxBytes: number,
-): string | undefined {
+  trace: TurnTrace, existingLessons: Evidence[], maxBytes: number, observed: Map<number, string[]>,
+) {
   const activeTools = trace.tools.filter(item => !item.sensitive)
   const formatSteps = (steps: ObservedToolEvent[]) => steps.map(({ seq, type, name, isError, summary, callSeq }) => ({
-    seq, type, callSeq, ...(name ? { name } : {}), isError, summary,
+    seq, type, callSeq, ...(name ? { name } : {}), isError, summary, observedFiles: observed.get(seq),
   }))
   const lessons = existingLessons.filter(row => row.sourceKind === 'execution' && !row.pinned && row.manual === false)
     .sort((a, b) => Number(trace.recalled?.has(b.key) ?? false) - Number(trace.recalled?.has(a.key) ?? false))
     .slice(0, 12).map(({ key, cue, feedback, staleFiles, verifiedCommand }) => ({
       key, cue, feedback, staleFiles, priorCommand: verifiedCommand,
     }))
-  const makeFrame = (task: string, steps: ObservedToolEvent[], assistantText: string) =>
-    JSON.stringify({ task, toolSteps: formatSteps(steps), assistantText, existingLessons: lessons })
+  const makeFrame = (task: string, steps: ObservedToolEvent[], assistantText: string) => ({
+    text: JSON.stringify({ task, toolSteps: formatSteps(steps), assistantText, existingLessons: lessons }),
+    steps, assistantText, lessons,
+  })
 
   const assistantText = trace.assistant?.text ?? ''
   let task = trace.userPrompt
   let candidateSteps = [...activeTools]
   let trimmedAssistant = assistantText
   let frame = makeFrame(task, candidateSteps, trimmedAssistant)
-  if (Buffer.byteLength(frame) <= maxBytes) return frame
+  if (Buffer.byteLength(frame.text) <= maxBytes) return frame
 
   // Preserve the first failure, key call, and passing outcome when shrinking large traces.
-  const firstErrorIndex = activeTools.findIndex(item => item.type === 'tool/result' && item.isError)
-  const passIndex = activeTools.findLastIndex(item => item.type === 'tool/result' && !item.isError)
-  const mustKeep = new Set<number>([0, firstErrorIndex, firstErrorIndex > 0 ? firstErrorIndex - 1 : -1, passIndex, passIndex > 0 ? passIndex - 1 : -1].filter(i => i >= 0))
-  candidateSteps = activeTools.filter((_, i) => mustKeep.has(i))
+  const failure = activeTools.find(item => item.type === 'tool/result' && item.isError)
+  const pass = activeTools.findLast(item => item.type === 'tool/result' && !item.isError && !item.incomplete)
+  const mustKeep = new Set([failure?.seq, failure?.callSeq, pass?.seq, pass?.callSeq])
+  candidateSteps = activeTools.filter(item => mustKeep.has(item.seq))
   task = task.slice(0, 1000)
   frame = makeFrame(task, candidateSteps, trimmedAssistant)
-  if (Buffer.byteLength(frame) <= maxBytes) return frame
+  if (Buffer.byteLength(frame.text) <= maxBytes) return frame
 
   if (trimmedAssistant.length > 4000) trimmedAssistant = trimmedAssistant.slice(-4000)
   frame = makeFrame(task, candidateSteps, trimmedAssistant)
-  return Buffer.byteLength(frame) <= maxBytes ? frame : undefined
+  return Buffer.byteLength(frame.text) <= maxBytes ? frame : undefined
 }
 
 type Recalled = { entry: Evidence; after: number }
@@ -402,10 +418,14 @@ export async function reflectTurn(
   if (!trace.assistant) return
   const budget = config.maxInputBytes - Buffer.byteLength(postTurnSystem)
   if (budget <= 0) return
-  const input = buildBoundedInput(trace, existingLessons, budget)
+  const observed = new Map<number, string[]>()
+  for (const call of trace.tools) {
+    const files = await call.files
+    if (files?.length) observed.set(call.seq, files.map(file => file.path))
+  }
+  const input = buildBoundedInput(trace, existingLessons, budget, observed)
   if (!input) return
-  await Promise.all(trace.tools.map(call => call.files))
-  const raw = await request(ctx, session, trace.route, postTurnSystem, input, config, signal)
+  const raw = await request(ctx, session, trace.route, postTurnSystem, input.text, config, signal)
   if (raw === undefined) return
   const parsed = reflectionResponse.safeParse(raw)
   if (!parsed.success || parsed.data.decision === 'skip' || !parsed.data.lesson) return
@@ -416,8 +436,9 @@ export async function reflectTurn(
   const cue = lesson.cue?.trim()
   const quote = lesson.quote?.trim()
   if (!cue || !quote || sensitive(cue) || privateInput(cue) || sensitive(quote) || privateInput(quote)) return
-  const start = trace.assistant.text.indexOf(quote)
-  if (start < 0) return
+  const offset = input.assistantText.indexOf(quote)
+  if (offset < 0 || (decision === 'update' && !input.lessons.some(row => row.key === lesson.key))) return
+  const start = trace.assistant.text.length - input.assistantText.length + offset
 
   // Bind each cited outcome to its own call, even when the model cites the result alone.
   const cited = new Set(lesson.evidenceSeqs)
@@ -438,10 +459,10 @@ export async function reflectTurn(
   const evidence: EvidenceAnchor[] = []
   let hasPassingResult = false
   for (const seq of [...cited].sort((a, b) => a - b)) {
-    const observed = trace.tools.find(item => item.seq === seq)
+    const observed = input.steps.find(item => item.seq === seq)
     if (!observed || observed.sensitive) return
     if (observed.type === 'tool/call') continue
-    const call = trace.tools.find(item => item.seq === observed.callSeq)
+    const call = input.steps.find(item => item.seq === observed.callSeq)
     if (!call || call.sensitive || observed.incomplete) return
     pairs.set(call.seq, call)
     pairs.set(seq, observed)
@@ -460,7 +481,7 @@ export async function reflectTurn(
 
   const slotResult = dimension.safeParse(lesson.slot)
   const slot: DevDimension = slotResult.success ? slotResult.data : 'project.pitfalls'
-  const fileRefs = [...files.values()]
+  const fileRefs = selectManifests([...files.values()], lesson.filePaths)
   if (fileRefs.length > MAX_FILE_REFS) return
   const filesUnverified = lesson.filePaths?.some(path =>
     !files.has(path.replace(/^\.\//u, '')))

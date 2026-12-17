@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { widen } from './evidence.ts'
-import { prepareRecall } from './retrieval.ts'
+import { prepareRecall, type RankCache } from './retrieval.ts'
 import { z } from 'zod'
+
+export const DEFAULT_SEMANTIC_MODEL = 'Qwen3-Embedding-0.6B'
 
 const batch = z.object({
   data: z.array(z.object({
@@ -28,7 +30,7 @@ async function post(port: number, endpoint: '/rerank' | '/v1/embeddings', body: 
 }
 
 /** Fetch bounded batches without credentials, redirects or persistent storage. */
-export async function localVectors(port: number, texts: string[], signal: AbortSignal) {
+export async function localVectors(port: number, texts: string[], signal: AbortSignal, model = DEFAULT_SEMANTIC_MODEL) {
   assert(Number.isSafeInteger(port) && port > 0 && port <= 65535)
   const result: number[][] = []
   for (let start = 0; start < texts.length;) {
@@ -43,7 +45,7 @@ export async function localVectors(port: number, texts: string[], signal: AbortS
       start++
     }
     const { data } = batch.parse(await post(port, '/v1/embeddings', {
-      model: 'Qwen3-Embedding-0.6B', input, encoding_format: 'float',
+      model, input, encoding_format: 'float',
     }, signal))
     assert.equal(data.length, input.length)
     for (const [position, row] of data.sort((a, b) => a.index - b.index).entries()) {
@@ -67,14 +69,16 @@ export function createVectorCache(): VectorCache {
 
 const MAX_VECTOR_CACHE = 2048
 
-export async function cachedLocalVectors(port: number, texts: string[], signal: AbortSignal, cache?: VectorCache) {
-  if (!cache) return localVectors(port, texts, signal)
+export async function cachedLocalVectors(
+  port: number, texts: string[], signal: AbortSignal, cache?: VectorCache, model = DEFAULT_SEMANTIC_MODEL,
+) {
+  if (!cache) return localVectors(port, texts, signal, model)
   const keys = new Map<string, string>()
   const missing: string[] = []
   const resolved = new Map<string, number[]>()
   for (const text of texts) {
     if (keys.has(text)) continue
-    const key = port + '\0' + createHash('sha256').update(text).digest('hex')
+    const key = port + '\0' + model + '\0' + createHash('sha256').update(text).digest('hex')
     keys.set(text, key)
     const hit = cache.get(key)
     if (hit) {
@@ -96,11 +100,11 @@ export async function cachedLocalVectors(port: number, texts: string[], signal: 
   const reembedAll = async () => {
     cache.clear()
     const uniqueTexts = [...keys.keys()]
-    const fresh = await localVectors(port, uniqueTexts, signal)
+    const fresh = await localVectors(port, uniqueTexts, signal, model)
     for (const [i, text] of uniqueTexts.entries()) insert(text, fresh[i]!)
   }
   if (missing.length) {
-    const vectors = await localVectors(port, missing, signal)
+    const vectors = await localVectors(port, missing, signal, model)
     const dim = vectors[0]?.length
     const mismatch = dim !== undefined && [...resolved.values()].some(vector => vector.length !== dim)
     if (mismatch) await reembedAll()
@@ -150,14 +154,16 @@ export function commonality(vectors: number[][]) {
 }
 
 /** Score one original row per position. Neighboring turns provide context only, never additional hits. */
-export function prepareSemantic<T extends Source>(entries: T[], vectors: number[][], windows = vectors, compact = false) {
+export function prepareSemantic<T extends Source>(
+  entries: T[], vectors: number[][], windows = vectors, compact = false, rankCache?: RankCache,
+) {
   assert.equal(entries.length, vectors.length)
   assert.equal(entries.length, windows.length)
   const passages = commonality(vectors)
   const exchanges = windows === vectors ? passages : commonality(windows)
   const lexical = prepareRecall(entries.map(({ key, cue, quote, session }, i) => ({
     key: key ?? '', cue: cue ?? quote, quote, session, i,
-  })))
+  })), rankCache)
   const cost = compact ? entries.map(({ quote }) => Math.log(Math.max(60, Buffer.byteLength(quote)) / 60)) : []
   const shortlist = (task: string, query: number[], limit: number) => {
     const bonus = new Float64Array(entries.length)
@@ -209,15 +215,16 @@ export function prepareSemantic<T extends Source>(entries: T[], vectors: number[
 export async function semanticPool<T extends Source>(
   port: number, entries: T[], task: string, limit: number, maxInputBytes: number, signal: AbortSignal,
   rerankPort?: number, compact = false, reviewWidth?: number, cache?: VectorCache,
+  model = DEFAULT_SEMANTIC_MODEL, rankCache?: RankCache,
 ) {
   const texts = [...entries.map(item => item.quote), ...(compact ? [] : pairs(entries)), queryText(task)]
   if (Buffer.byteLength(JSON.stringify(texts)) > maxInputBytes) return
   const unique = [...new Set(texts)]
-  const vectors = await cachedLocalVectors(port, unique, signal, cache)
+  const vectors = await cachedLocalVectors(port, unique, signal, cache, model)
   const byText = new Map(unique.map((text, i) => [text, vectors[i]!]))
   const all = texts.map(text => byText.get(text)!)
   const query = all.pop()!
-  const rank = prepareSemantic(entries, all.slice(0, entries.length), compact ? undefined : all.slice(entries.length), compact)
+  const rank = prepareSemantic(entries, all.slice(0, entries.length), compact ? undefined : all.slice(entries.length), compact, rankCache)
   if (rerankPort) return rank.rerank(task, query, limit, rerankPort, signal)
   const base = rank(task, query, limit)
   return reviewWidth && entries.length > limit ? widen(base, rank(task, query, entries.length), reviewWidth) : base

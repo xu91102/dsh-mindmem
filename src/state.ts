@@ -20,6 +20,10 @@ export const factSchema = z.strictObject({
   slot: dimension.optional(),
   cue: z.string().trim().min(1),
   quote: z.string().trim().min(1),
+  spans: z.array(z.strictObject({
+    start: z.int().nonnegative(),
+    length: z.int().positive(),
+  })).min(2).max(2).optional(),
 })
 
 export const evidenceAnchor = z.strictObject({
@@ -91,9 +95,19 @@ export function isPatch(row: Pick<MindMemEntry, 'sourceKind' | 'key'>) {
 
 /** Memory revisions are independent of the Session format. */
 export const spec = defineDomain({
-  name: 'mindmem', version: 4, compatibleVersions: [1, 2, 3], layout: 'per-record',
-  tables: { projects: domainTable<string, MindMemEntry[]>(z.array(entry)) },
+  name: 'mindmem', version: 5, compatibleVersions: [1, 2, 3, 4], layout: 'per-record',
+  tables: {
+    projects: domainTable<string, MindMemEntry[]>(z.array(entry)),
+    vectors: domainTable<string, number[]>(z.array(z.number().min(-1).max(1)).length(512)),
+    archive: domainTable<string, MindMemEntry[]>(z.array(entry)),
+    // The backend commits one key at a time. Removing this before-image commits a move.
+    undo: domainTable<string, { active: MindMemEntry[]; cold: MindMemEntry[] }>(
+      z.strictObject({ active: z.array(entry), cold: z.array(entry) }),
+    ),
+  },
 })
+
+const MAX_ARCHIVE_PER_BUCKET = 512
 
 /**
  * Ignore attachments, model text, and injected context without filtering credentials.
@@ -120,12 +134,73 @@ export function directText(message: UserMessage): string | undefined {
 export class Projects {
   private tail = Promise.resolve()
   private index: RankCache = {}
+  private cleanupDeferred = false
   constructor(
     private readonly domain: Domain<typeof spec>,
     private readonly limit: number,
     private readonly maxAgeMs: number,
     private readonly encoder: Awaited<ReturnType<typeof loadEncoder>>,
-  ) {}
+    private readonly archiveEvicted = false,
+    private readonly warnCleanup?: () => void,
+  ) {
+    if (domain.table('undo').size || domain.table('vectors').size) {
+      this.tail = this.recover()
+      void this.tail.catch(() => { /* All operations await recovery before serving data. */ })
+    }
+  }
+
+  private async replace(table: 'projects' | 'archive', id: string, rows: MindMemEntry[]) {
+    const bucket = this.domain.table(table)
+    if (rows.length) await bucket.put(id, rows)
+    else await bucket.delete(id)
+  }
+
+  private async recover() {
+    const undo = this.domain.table('undo')
+    for (const [id, { active, cold }] of undo.entries()) {
+      await this.replace('projects', id, active)
+      await this.replace('archive', id, cold)
+      await undo.delete(id)
+    }
+    await this.sweepVectors()
+  }
+
+  /** Cleanup occurs after publication. Retrying it must never undo an accepted edit. */
+  private async removeVectors(keys: string[]) {
+    this.cleanupDeferred = false
+    if (!keys.length) return
+    try {
+      await this.domain.table('vectors').deleteMany(keys)
+    } catch {
+      this.cleanupDeferred = true
+      this.warnCleanup?.()
+    }
+  }
+
+  private async sweepVectors() {
+    const vectors = this.domain.table('vectors')
+    const unused = new Set(vectors.keys())
+    for (const name of ['projects', 'archive'] as const) {
+      for (const [, rows] of this.domain.table(name).entries()) {
+        for (const row of rows) unused.delete(revision(row))
+      }
+    }
+    await this.removeVectors([...unused])
+  }
+
+  private enqueue<T>(job: () => Promise<T>) {
+    const pending = this.tail.then(job)
+    this.tail = pending.then(() => {}, error => {
+      // Never serve a partially restored move. Reopening retries durable recovery.
+      if (this.domain.table('undo').size) throw error
+    })
+    void this.tail.catch(() => { /* Readers and queued writers observe the failure. */ })
+    return pending
+  }
+
+  get rankCache(): RankCache {
+    return this.index
+  }
 
   /**
    * Read after previously scheduled mutations.
@@ -137,11 +212,40 @@ export class Projects {
     return this.snapshot(cwd, Date.now())
   }
 
-  /** Read linked and local eligibility at the same point after pending mutations. */
-  async readTogether(directories: string[]) {
+  /** Read cold-archived entries evicted past the active window when `archiveEvicted` is enabled. */
+  async readArchive(cwd: string): Promise<MindMemEntry[]> {
+    await this.tail
+    return this.coldSnapshot(cwd, Date.now())
+  }
+
+  /** Read both tiers at one point so a concurrent move cannot omit or duplicate an entry. */
+  async readLocal(cwd: string) {
     await this.tail
     const now = Date.now()
-    return new Map(directories.map(cwd => [cwd, this.snapshot(cwd, now)]))
+    return { active: this.snapshot(cwd, now), cold: this.coldSnapshot(cwd, now) }
+  }
+
+  private coldSnapshot(cwd: string, now: number) {
+    if (!this.archiveEvicted) return []
+    const table = this.domain.table('archive')
+    const projects = this.domain.table('projects')
+    return [fingerprint(cwd), 'lesson:' + fingerprint(cwd), 'global'].flatMap(id => {
+      const active = new Set(projects.get(id)?.map(row => row.key))
+      return (table.get(id) ?? []).filter(item => !active.has(item.key) && bucket(cwd, item.key) === id
+        && item.time <= now && now - item.time <= this.maxAgeMs)
+    })
+      .sort((a, b) => b.time - a.time)
+  }
+
+  /** Read linked and local eligibility at the same point after pending mutations. */
+  async readTogether(directories: string[], includeArchiveFor?: string) {
+    await this.tail
+    const now = Date.now()
+    return new Map(directories.map(cwd => {
+      const rows = this.snapshot(cwd, now)
+      if (cwd === includeArchiveFor) rows.push(...this.coldSnapshot(cwd, now))
+      return [cwd, rows] as const
+    }))
   }
 
   private snapshot(cwd: string, now: number) {
@@ -153,11 +257,22 @@ export class Projects {
   }
 
   /** Permit explicit repair/removal by key after a clock rollback or capacity reduction. */
-  async forManagement(cwd: string, key: string): Promise<MindMemEntry | undefined> {
+  async forManagement(cwd: string, key: string, includeCold = true): Promise<MindMemEntry | undefined> {
     await this.tail
-    return this.domain.table('projects').get(bucket(cwd, key))?.find(
-      item => item.key === key && (item.pinned || Date.now() - item.time <= this.maxAgeMs),
+    const id = bucket(cwd, key)
+    const now = Date.now()
+    const active = this.domain.table('projects').get(id)?.find(
+      item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs),
     )
+    if (active || !includeCold) return active
+    return this.domain.table('archive').get(id)?.find(
+      item => item.key === key && now - item.time <= this.maxAgeMs,
+    )
+  }
+
+  /** Resolve the vector under the original source key before aliasing a linked lesson. */
+  vectorFor(row: MindMemEntry) {
+    return row.vector ?? this.domain.table('vectors').get(revision(row))
   }
 
   /**
@@ -173,7 +288,17 @@ export class Projects {
   ): Promise<T[]> {
     const index = this.index
     const query = entries.length ? await this.encoder?.encode(task) : undefined
-    return prepare(entries, index)(task, query, limit)
+    if (!this.encoder || !entries.length) return prepare(entries, index)(task, query, limit)
+    const originals = new WeakMap<T, T>()
+    const hydrated = entries.map((item) => {
+      if (item.vector) return item
+      const stored = this.vectorFor(item)
+      if (!stored) return item
+      const copy = { ...item, vector: stored }
+      originals.set(copy, item)
+      return copy
+    })
+    return prepare(hydrated, index)(task, query, limit).map(row => originals.get(row) ?? row)
   }
 
   /**
@@ -191,58 +316,111 @@ export class Projects {
     unavailable?: ReadonlySet<string>, check?: number | { enrichAt: number },
   ): Promise<boolean> {
     const table = this.domain.table('projects')
+    const archiveTable = this.domain.table('archive')
     const id = bucket(cwd, key)
-    const pending = this.tail.then(async () => {
+    return this.enqueue(async () => {
       const now = Date.now()
       const entries = table.get(id) ?? []
+      const archivedEntries = archiveTable.get(id) ?? []
       const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
-      if (value && !value.manual && current
-        && (current.pinned || current.manual !== false || ((value.sourceKind === 'execution') !== (current.sourceKind === 'execution')))) {
+      const archivedCurrent = !current
+        ? archivedEntries.find(item => item.key === key && now - item.time <= this.maxAgeMs)
+        : undefined
+      const target = current ?? archivedCurrent
+      if (value && !value.manual && target
+        && (target.pinned || target.manual !== false || ((value.sourceKind === 'execution') !== (target.sourceKind === 'execution')))) {
         return false
       }
-      if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
+      if (previous ? (!target || revision(target) !== revision(previous)) : target !== undefined) {
+        return false
+      }
       // Feedback changes independently of revision. A later revalidation wins over slow reflection.
-      if (typeof check === 'number' && current?.feedback && (current.feedback.lastAttemptAt > check
-        || (current.feedback.lastAttemptAt === check && !current.feedback.needsReview))) return false
-      if (typeof check === 'object' && (!current || !isPatch(current) || current.feedback?.needsReview
-        || (current.feedback && current.feedback.lastAttemptAt > check.enrichAt))) return false
+      if (typeof check === 'number' && target?.feedback && (target.feedback.lastAttemptAt > check
+        || (target.feedback.lastAttemptAt === check && !target.feedback.needsReview))) return false
+      if (typeof check === 'object' && (!target || !isPatch(target) || target.feedback?.needsReview
+        || (target.feedback && target.feedback.lastAttemptAt > check.enrichAt))) return false
       const rest = entries.filter(item => item.key !== key && (item.pinned || now - item.time <= this.maxAgeMs))
+      let nextVector: number[] | undefined
       if (value) {
         const { quote, manual, ...row } = value
         const digest = fingerprint(quote)
-        if (!manual && !current && !isPatch(row) && rest.some(item => !isPatch(item) && item.digest === digest && !unavailable?.has(revision(item)))) return true
-        const vector = await this.encoder?.encode(row.cue + '\n' + quote)
+        if (!manual && !target && !isPatch(row)) {
+          const duplicate = (item: MindMemEntry) => !isPatch(item) && item.digest === digest && !unavailable?.has(revision(item))
+          if (rest.some(duplicate) || (this.archiveEvicted && archivedEntries.some(item =>
+            item.time <= now && now - item.time <= this.maxAgeMs && duplicate(item)))) return true
+        }
+        nextVector = await this.encoder?.encode(row.cue + '\n' + quote)
         const pinned = row.pinned ?? current?.pinned
-        const next: MindMemEntry = { ...row, manual, digest, vector }
-        if (typeof check === 'object' && current?.feedback) {
-          next.feedback = current.feedback
-          if (current.verifiedReplays) next.verifiedReplays = current.verifiedReplays
+        const next: MindMemEntry = { ...row, manual, digest }
+        delete next.vector
+        if (typeof check === 'object' && target?.feedback) {
+          next.feedback = target.feedback
+          if (target.verifiedReplays) next.verifiedReplays = target.verifiedReplays
         }
         if (pinned) next.pinned = true
         else delete next.pinned
         rest.unshift(next)
       }
-      if (rest.length) {
-        const nextRows = trimEntries(rest, this.limit)
-        if (value && !nextRows.some(item => item.key === key)) return false
-        await table.put(id, nextRows)
-      } else {
-        await table.delete(id)
-      }
-      this.index = {}
-      return true
+      return this.publish(id, key, now, rest, Boolean(value), nextVector)
     })
-    this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })
-    return pending
+  }
+
+  /** Publish one capacity change, including moves caused by a lower configured limit. */
+  private async publish(
+    id: string, key: string, now: number, rest: MindMemEntry[], requireKey: boolean, nextVector?: number[],
+  ) {
+    const entries = this.domain.table('projects').get(id) ?? []
+    const archivedEntries = this.domain.table('archive').get(id) ?? []
+    const nextRows = rest.length ? trimEntries(rest, this.limit) : []
+    if (requireKey && !nextRows.some(item => item.key === key)) return false
+    const vecTable = this.domain.table('vectors')
+    const nextRev = nextVector && revision(rest[0]!)
+    const keptRevs = new Set(nextRows.map(revision))
+    let nextArchive = archivedEntries.filter(item => item.key !== key && now - item.time <= this.maxAgeMs)
+    if (this.archiveEvicted) {
+      const evicted = rest.filter(item =>
+        !keptRevs.has(revision(item)) && !item.pinned && now - item.time <= this.maxAgeMs
+        && !(isPatch(item) && item.key.startsWith('lesson:rejected-')))
+      if (evicted.length) {
+        const evictedKeys = new Set(evicted.map(item => item.key))
+        nextArchive = [...evicted, ...nextArchive.filter(item => !evictedKeys.has(item.key))]
+          .slice(0, MAX_ARCHIVE_PER_BUCKET)
+      }
+    }
+    const archiveRevs = new Set(nextArchive.map(revision))
+    const coldChanged = nextArchive.length !== archivedEntries.length
+      || nextArchive.some((item, i) => item !== archivedEntries[i])
+    const undo = this.domain.table('undo')
+    if (coldChanged) await undo.put(id, { active: entries, cold: archivedEntries })
+    try {
+      if (nextVector && nextRev && !vecTable.get(nextRev)) await vecTable.put(nextRev, nextVector)
+      if (coldChanged) await this.replace('archive', id, nextArchive)
+      await this.replace('projects', id, nextRows)
+      if (coldChanged) await undo.delete(id)
+    } catch (error) {
+      await this.recover()
+      throw error
+    }
+    this.index = {}
+    if (this.cleanupDeferred) await this.sweepVectors()
+    else if (vecTable.size) {
+      const obsolete = [...entries, ...archivedEntries].map(revision)
+        .filter(key => !keptRevs.has(key) && !archiveRevs.has(key) && vecTable.get(key))
+      await this.removeVectors(obsolete)
+    }
+    return true
   }
 
   /** Serialize a single reuse outcome against the exact version shown to the agent. */
   feedback(cwd: string, seen: MindMemEntry, passed: boolean, time: number, checkedPatch = false): Promise<void> {
-    const pending = this.tail.then(async () => {
-      const table = this.domain.table('projects')
+    return this.enqueue(async () => {
       const id = bucket(cwd, seen.key)
+      const target = revision(seen)
+      const active = this.domain.table('projects')
+      const live = active.get(id) ?? []
+      const table = live.some(row => row.key === seen.key) ? active : this.domain.table('archive')
       const entries = table.get(id) ?? []
-      const current = entries.find(row => revision(row) === revision(seen))
+      const current = entries.find(row => revision(row) === target)
       if (!current || current.sourceKind !== 'execution' || current.manual !== false) return
       const old = current.feedback
       const feedback = {
@@ -261,8 +439,6 @@ export class Projects {
       }
       await table.put(id, entries.map(row => row === current ? next : row))
     })
-    this.tail = pending.catch(() => { /* Caller logs failed feedback. */ })
-    return pending
   }
 
   /**
@@ -276,7 +452,7 @@ export class Projects {
   setPinned(cwd: string, key: string, previous: MindMemEntry, pinned: boolean): Promise<boolean> {
     const table = this.domain.table('projects')
     const id = bucket(cwd, key)
-    const pending = this.tail.then(async () => {
+    return this.enqueue(async () => {
       const now = Date.now()
       const entries = table.get(id) ?? []
       const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
@@ -291,12 +467,8 @@ export class Projects {
           else delete copy.pinned
           return copy
         })
-      await table.put(id, trimEntries(next, this.limit))
-      this.index = {}
-      return true
+      return this.publish(id, key, now, next, pinned)
     })
-    this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })
-    return pending
   }
 
   /**
@@ -310,7 +482,7 @@ export class Projects {
     const [first] = window
     assert(first)
     const id = bucket(cwd, first.key)
-    const pending = this.tail.then(async () => {
+    return this.enqueue(async () => {
       const entries = table.get(id) ?? []
       const revisions = new Map(window.map(item => [item.key, revision(item)]))
       if (window.some(item => !entries.some(row => revision(row) === revision(item)))) return
@@ -329,16 +501,16 @@ export class Projects {
       await table.put(id, next)
       this.index = {}
     })
-    this.tail = pending.catch(() => { /* The background job reports publication failures. */ })
-    await pending
   }
 
   /** Drain accepted writes before releasing the backend. */
   async close(): Promise<void> {
-    await this.tail
-    this.index = {}
-    await this.encoder?.close()
-    await this.domain.close()
+    try {
+      await this.tail
+    } finally {
+      this.index = {}
+      try { await this.encoder?.close() } finally { await this.domain.close() }
+    }
   }
 }
 

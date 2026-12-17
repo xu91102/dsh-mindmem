@@ -2683,3 +2683,182 @@ it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).eac
     const notices = events.filter(e => e.type === 'user/message' && JSON.stringify(e).includes('No successful mindmem_check'))
     expect(notices).toHaveLength(change === 'unchanged' ? 0 : 1)
   })
+
+it.each(['pnpm test', 'pnpm --filter @scope/app test', 'pnpm test -- --coverage.thresholds.lines=80'])(
+  'anchors the workspace manifest and reports changes for %s', async cmd => {
+  const env = await createEnv([])
+  const pkgPath = join(env.dir, 'package.json')
+  writeFileSync(pkgPath, JSON.stringify({ name: 'demo', scripts: { test: 'vitest run' } }))
+  registerShellTool(env.ctx, () => 'tests passed')
+  const quote = 'Run pnpm test in this package.'
+
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (options) {
+    if (options.purpose === 'mindmem') {
+      const block = options.messages[0]!.content[0]!
+      const text = block.type === 'text' ? block.text : ''
+      if (text.includes('toolSteps')) {
+        const steps = (JSON.parse(text) as { toolSteps: { seq: number }[] }).toolSteps
+        yield* textResponse(JSON.stringify({
+          decision: 'store',
+          lesson: {
+            key: 'lesson:bare-pnpm-test',
+            slot: 'project.build_test',
+            cue: 'pnpm test command',
+            quote,
+            evidenceSeqs: steps.map(s => s.seq),
+          },
+        }))
+        return
+      }
+      yield* textResponse(JSON.stringify({ tau: 'Check package.json', S: ['lesson:bare-pnpm-test'], V: [] }))
+      return
+    }
+    const toolCount = options.messages.filter(m => m.role === 'tool').length
+    if (toolCount === 0) { yield* toolCallResponse('b1', 'run_shell', { cmd }); return }
+    yield* textResponse(quote)
+  })
+
+  await env.send('m1', 'Run tests')
+  await vi.waitFor(async () => {
+    const listed = (await env.send('ml-' + Math.random().toString(36).slice(2), 'memory list')).mindmem.join('')
+    expect(listed).toContain(quote)
+    expect(listed).not.toContain('staleFiles')
+  })
+
+  writeFileSync(pkgPath, JSON.stringify({ name: 'demo', scripts: { test: 'node --test' } }))
+  const listedAfter = (await env.send('ml-after', 'memory list')).mindmem.join('')
+  expect(listedAfter).toContain('"staleFiles":["package.json"]')
+})
+
+it('requires an explicit model pick before showing an evicted patch and stops recommending it after failure', async () => {
+  const { adapter, state, submit } = await patchEnv({
+    archiveEvicted: true, reviewPatchRecall: true, maxEntries: 1, consolidateEvery: 1,
+  })
+  const task = 'Trim spaces in parser.py'
+  const first = state.replacement
+  await submit('trim', task)
+  state.replacement = '    return value.lower()'
+  await submit('lower', 'Lowercase parser.py input')
+  state.execute = false
+  let allow = false
+  let offered = false
+  vi.mocked(adapter.stream).mockImplementation(async function* (o) {
+    if (o.purpose === 'mindmem') {
+      const block = o.messages[0]!.content[0]!
+      if (block.type !== 'text') throw Error('Missing menu')
+      const menu = JSON.parse(block.text).menu as { id: number; edit: { patch: { replacement: string } } }[] | undefined
+      const option = menu?.find(item => item.edit.patch.replacement === first)
+      if (option) offered = true
+      return yield* textResponse(JSON.stringify({ picks: allow && option ? [option.id] : [] }))
+    }
+    if (state.execute && !o.messages.some(m => m.role === 'tool')) {
+      return yield* toolCallResponse('edit', 'test_edit', {
+        file: state.file, patch: { first: 2, last: 2, replacement: first },
+      })
+    }
+    yield* textResponse('Done.')
+  })
+  expect(await submit('decline-old', task)).not.toContain('historicalPatch')
+  expect(offered).toBe(true)
+  allow = state.execute = true
+  state.receipt = '[exit code: 1]'
+  expect(await submit('replay-old', task)).toContain(first)
+  state.execute = offered = false
+  expect(await submit('after-failure', task)).not.toContain(first)
+  expect(offered).toBe(false)
+})
+
+it('does not accept assistant evidence removed from the model input by the byte budget', async () => {
+  const { ctx, adapter, send } = await createEnv([], { maxInputBytes: 8000 })
+  registerShellTool(ctx, () => 'tests passed')
+  const quote = 'Use build.py for all tests.'
+  let visible: string | undefined
+  vi.spyOn(adapter, 'stream').mockImplementation(async function* (options) {
+    if (options.purpose === 'mindmem') {
+      const block = options.messages[0]!.content[0]!
+      if (block.type !== 'text') return
+      const frame = JSON.parse(block.text)
+      visible = frame.assistantText
+      yield* textResponse(JSON.stringify({ decision: 'store', lesson: {
+        key: 'lesson:hidden', cue: 'test command', quote, evidenceSeqs: [frame.toolSteps.at(-1).seq],
+      } }))
+    } else if (!options.messages.some(message => message.role === 'tool')) {
+      yield* toolCallResponse('run', 'run_shell', { cmd: 'python build.py' })
+    } else {
+      yield* textResponse(quote + ' repeating details'.repeat(800))
+    }
+  })
+  const { agent } = await send('trimmed', 'Test the package')
+  await memory.whenPublished(agent.session)
+  expect(visible).toHaveLength(4000)
+  expect(visible).not.toContain(quote)
+  expect((await send('list', 'memory list')).mindmem.join('')).not.toContain(quote)
+})
+
+it('uses the source vector before aliasing a linked lesson with no lexical overlap', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'mindmem-linked-vector-'))
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  const from = join(root, 'source')
+  const to = join(root, 'target')
+  for (const dir of [from, to]) mkdirSync(dir)
+  const retrieval = await import('../src/retrieval.ts')
+  const load = vi.spyOn(retrieval, 'loadEncoder').mockResolvedValue({
+    async encode(text: string) {
+      const axis = text.includes('build') || text.includes('构建') ? 1 : 0
+      return Array.from({ length: 512 }, (_, i) => Number(i === axis))
+    },
+    async close() {},
+  })
+  onTestFinished(() => { load.mockRestore() })
+  const env = await createEnv([], { lessonLinks: [{ from, to }], maxCandidates: 1 })
+  const quote = 'Run node build.mjs'
+  registerShellTool(env.ctx, () => 'ok')
+  let learning = true
+  const offered: string[] = []
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (options) {
+    if (options.purpose === 'mindmem') {
+      const frame = JSON.parse((options.messages[0]!.content[0] as { text: string }).text)
+      if (frame.toolSteps) return yield* textResponse(JSON.stringify({ decision: 'store', lesson: {
+        key: 'lesson:build', quote, cue: 'build', evidenceSeqs: [frame.toolSteps.at(-1).seq],
+      } }))
+      offered.push(...frame.candidates.map((c: { quote: string }) => c.quote))
+      return yield* textResponse(JSON.stringify({ tau: 'verify', S: [], V: [frame.candidates[0].id] }))
+    }
+    if (learning && !options.messages.some(m => m.role === 'tool')) {
+      return yield* toolCallResponse('builder', 'run_shell', { cmd: 'node build.mjs' })
+    }
+    yield* textResponse(learning ? quote : 'ok')
+  })
+  await memory.whenPublished((await env.send('train', 'Check build', from)).agent.session)
+  learning = false
+  await env.send('distractor', 'memory set style Format with black', to)
+  const answer = await env.send('ask', '如何构建？', to)
+  expect(offered).toEqual([quote])
+  expect(answer.mindmem.join('')).toContain(quote)
+})
+
+it('keeps the matching call for parallel results when shrinking the reflection input', async () => {
+  const { ctx, send, dir } = await createEnv(['done'])
+  const { agent } = await send('trim-parallel', 'test')
+  const { reflectTurn } = await import('../src/post-turn.ts')
+  const quote = 'Use the parallel verification job'
+  const trace: TurnTrace = {
+    cwd: dir, userPrompt: 'test', route: { provider: 'mock', model: 'mock' }, turn: 0, suppressed: false,
+    assistant: { seq: 13, time: 13, text: quote },
+    tools: Array.from({ length: 12 }, (_, i) => ({
+      seq: i + 1, time: i + 1, type: i < 6 ? 'tool/call' : 'tool/result',
+      callId: String(i % 6), callSeq: i < 6 ? undefined : i - 5, step: 1, name: 'bash',
+      isError: false, sensitive: false, summary: 'x'.repeat(500), digest: 'a'.repeat(64),
+    })),
+  }
+  let visible: number[] = []
+  const request = vi.spyOn(await import('../src/reasoner.ts'), 'request').mockImplementation(async (_ctx, _session, _route, _system, text) => {
+    visible = JSON.parse(text).toolSteps.map((step: { seq: number }) => step.seq)
+    return { decision: 'store', lesson: { key: 'lesson:parallel', cue: 'parallel', quote, evidenceSeqs: [12] } }
+  })
+  try {
+    const result = await reflectTurn(ctx, agent.session, trace, [], { ...baseConfig, maxInputBytes: 5000 }, AbortSignal.timeout(1000))
+    expect(visible).toContain(6)
+    expect(result?.fact.evidence.map(e => e.seq)).toEqual([6, 12])
+  } finally { request.mockRestore() }
+})

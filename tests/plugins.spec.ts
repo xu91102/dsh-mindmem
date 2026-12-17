@@ -112,6 +112,8 @@ it.each(['claude', 'codex'] as const)('uses a literal note search and honors a r
   run(host, 'mindmem set check Run pnpm test')
   expect(run(host, '修好了，帮我验证 pnpm').hookSpecificOutput?.additionalContext).toContain('pnpm test')
   expect(run(host, 'Do not use saved memories to verify the test')).toEqual({})
+  expect(run(host, 'Do not save this to memory. How do I run the test?').hookSpecificOutput?.additionalContext).toContain('pnpm test')
+  expect(run(host, 'Do not save this to memory. Do not use memory for the test.')).toEqual({})
 })
 
 it.each(['claude', 'codex'] as const)('keeps local DSH topic expansion out of %s prompts', host => {
@@ -311,5 +313,107 @@ it('selects requested notes and the first five safe notes within the same privat
     for (const key of ['item2', 'item96', 'expired', 'future', 'missing']) {
       expect(read(db, 'a', now, { key })).toEqual([])
     }
+  } finally { db.close() }
+})
+
+it('matches English inflections via stemmer and supports opt-in sharedStore and archive spillover', async () => {
+  const { run, home, cwd } = isolated()
+  expect(run('claude', 'mindmem set check Run tests before deploying').reason).toContain('Saved')
+  const stemmed = run('claude', 'testing deployed changes').hookSpecificOutput?.additionalContext ?? ''
+  expect(stemmed).toContain('Run tests before deploying')
+
+  // Opt-in sharedStore via owner-only ~/.mindmem/config.json shares notes across clients
+  const { writeFileSync } = await import('node:fs')
+  mkdirSync(join(home, '.mindmem'), { recursive: true })
+  writeFileSync(join(home, '.mindmem', 'config.json'), JSON.stringify({
+    scope: 'all', sharedStore: true, archive: true,
+  }), { mode: 0o600 })
+
+  expect(run('claude', 'mindmem set shared Shared across clients').reason).toContain('Saved')
+  expect(run('codex', 'mindmem show shared').reason).toContain('Shared across clients')
+
+  // Spill past 96 entries into archived_notes, retrieve via search, and remove via forget
+  const sharedDb = new DatabaseSync(join(home, '.mindmem', 'shared.sqlite'))
+  try {
+    const now = Date.now()
+    sharedDb.prepare("UPDATE notes SET time = ? WHERE key = 'shared'").run(now - 100000)
+    const seed = sharedDb.prepare("INSERT INTO notes (project, key, quote, session, time, pinned) SELECT project, ?, ?, session, ?, 0 FROM notes WHERE key = 'shared'")
+    for (let i = 0; i < 95; i++) seed.run('fill' + i, 'Filler note ' + i, now - 1000 - i)
+  } finally { sharedDb.close() }
+  expect(run('codex', 'mindmem set newest Newest filler').reason).toContain('Saved')
+  expect(run('codex', 'mindmem list').reason).not.toContain('Shared across clients')
+  expect(run('codex', 'mindmem search Shared').reason).toContain('"archived":true')
+  // An archived manual note cannot be silently replaced by an auto-learned write
+  const { change: storeChange, open: storeOpen, hash: storeHash } = await import('../plugins/mindmem/store.ts')
+  const prevHome = process.env.HOME
+  process.env.HOME = home
+  try {
+    const db = storeOpen('codex', 'write', { sharedStore: true })!
+    try {
+      const proj = storeHash(realpathSync.native(cwd))
+      const now2 = Date.now()
+      db.prepare('INSERT OR REPLACE INTO archived_notes VALUES (?, ?, ?, ?, ?, NULL)').run(
+        proj, 'manual-arch', 'Manual archived rule', 's-manual', now2 - 1000,
+      )
+      expect(storeChange(db, proj, 's2', { action: 'set', key: 'manual-arch', quote: 'Auto attempt' }, now2, true, { archive: true }))
+        .toBe('Protected note.')
+    } finally { db.close() }
+  } finally { process.env.HOME = prevHome }
+  expect(run('codex', 'mindmem forget shared').reason).toContain('Removed')
+  expect(run('codex', 'mindmem search Shared').reason).toContain('No matching')
+})
+
+it('tracks note_refs fileRefs independently of the 6-column notes table and flags staleFiles', async () => {
+  const { writeFileSync } = await import('node:fs')
+  const { change, hash, initialize, open, memory } = await import('../plugins/mindmem/store.ts')
+  const { run, home, cwd } = isolated()
+  const pkg = join(cwd, 'package.json')
+  writeFileSync(pkg, '{"name":"demo","version":"1.0.0"}')
+  const realCwd = realpathSync.native(cwd)
+  const prevHome = process.env.HOME
+  process.env.HOME = home
+  try {
+    const db = open('codex', 'write')!
+    try {
+      initialize(db)
+      const { resolveClientFileRefs } = await import('../plugins/mindmem/store.ts')
+      const refs = resolveClientFileRefs(realCwd, ['package.json'])
+      expect(refs).toHaveLength(1)
+      change(db, hash(realCwd), 's1', { action: 'set', key: 'pkg', quote: 'Build uses pnpm' }, Date.now(), true, { fileRefs: refs })
+    } finally { db.close() }
+    expect(memory('codex', realCwd, 's2', { action: 'recall', query: 'pnpm' })).not.toContain('staleFiles')
+    writeFileSync(pkg, '{"name":"demo","version":"2.0.0"}')
+    const staleOut = memory('codex', realCwd, 's2', { action: 'recall', query: 'pnpm' })
+    expect(staleOut).toContain('"staleFiles":["package.json"]')
+    expect(staleOut).toContain('Re-verify records listing staleFiles')
+  } finally {
+    process.env.HOME = prevHome
+  }
+  expect(run('codex', 'mindmem status').reason).toBeTruthy()
+})
+
+it('falls back cleanly to default lexical recall when ~/.mindmem/config.json targets a different project', async () => {
+  const { writeFileSync } = await import('node:fs')
+  const { run, home, other } = isolated()
+  mkdirSync(join(home, '.mindmem'), { recursive: true })
+  writeFileSync(join(home, '.mindmem', 'config.json'), JSON.stringify({
+    root: realpathSync.native(other),
+    endpoint: 'https://example.com/v1',
+    model: 'gpt-compatible',
+  }), { mode: 0o600 })
+
+  expect(run('claude', 'mindmem set pkg Always use pnpm test in cwd').reason).toContain('Saved')
+  const recalled = run('claude', 'How should I run pnpm test here?').hookSpecificOutput?.additionalContext ?? ''
+  expect(recalled).toContain('Always use pnpm test in cwd')
+})
+
+it('cleans expired archived notes before checking for protected keys, even after disabling archive', async () => {
+  const { initialize, change } = await import('../plugins/mindmem/store.ts')
+  const db = new DatabaseSync(':memory:')
+  try {
+    initialize(db, { archive: true })
+    db.prepare('INSERT INTO archived_notes VALUES (?, ?, ?, ?, ?, NULL)').run('p', 'auto-rule', 'old manual', 's', 1)
+    expect(change(db, 'p', 's', { action: 'set', key: 'auto-rule', quote: 'new' }, Date.now(), true)).toContain('Saved')
+    expect(db.prepare('SELECT * FROM archived_notes').all()).toEqual([])
   } finally { db.close() }
 })

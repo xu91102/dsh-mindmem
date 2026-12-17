@@ -28,11 +28,11 @@ Memory grants no permission to run commands. DSH isolates projects by directory 
 
 | Client | Recall & extraction capabilities | Storage & sync | Get started |
 |---|---|---|---|
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Model selection and extraction, 10 engineering dimensions, source verification, optional embeddings and [checked Python repairs](docs/repair.md). | `$DSH_HOME/storages/mindmem.sqlite` | [Build and configure](docs/dsh.md) |
-| Claude Code and Codex | Manual notes and lexical recall by default. A private [repair profile](docs/repair.md) adds model selection, checked edits and correction at Stop. | `~/.mindmem/<client>.sqlite` | [Install from the marketplace](plugins/mindmem/README.md) |
-| Cursor | Manual `mindmem set/pin/forget` notes + recent 5 notes at `sessionStart` (cannot filter by prompt). | `~/.mindmem/cursor.sqlite` (isolated) | [Install the local plugin](plugins/mindmem/README.md) |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Model selection and extraction, 10 engineering dimensions, source verification, separated vector/archive tables, optional embeddings and [checked Python repairs](docs/repair.md). | `$DSH_HOME/storages/mindmem.sqlite` | [Build and configure](docs/dsh.md) |
+| Claude Code and Codex | Manual notes with English-stemmed lexical recall by default. A private [universal config](plugins/mindmem/README.md#universal-memory-mode) (`endpoint`/`apiKeyEnv`) adds language-agnostic auto-learning and file staleness checks; an optional [repair profile](docs/repair.md) adds checked edits and correction at Stop. | `~/.mindmem/<client>.sqlite` (or opt-in `shared.sqlite`) | [Install from the marketplace](plugins/mindmem/README.md) |
+| Cursor | Manual `mindmem set/pin/forget` notes + recent 5 notes at `sessionStart` (cannot filter by prompt). | `~/.mindmem/cursor.sqlite` (or opt-in `shared.sqlite`) | [Install the local plugin](plugins/mindmem/README.md) |
 
-Clients keep separate databases and do not sync. Claude Code and Codex save only explicit notes by default. Cursor always requires manual writes. Credential detection checks secret formats and assignments (e.g., `sk-...`, `password: ...`, `api_key=...`) without blocking engineering prose about `JWT token` or `bearer token`. After installation, send `mindmem status` as a chat message to check the hook. Then send `mindmem set check Cobalt requires pnpm verify` to save your first note.
+By default clients keep separate databases and do not sync; opt-in `sharedStore` (`~/.mindmem/shared.sqlite`) shares notes across installed local clients. Claude Code and Codex save only explicit notes by default. Cursor always requires manual writes. Credential detection checks secret formats and assignments (e.g., `sk-...`, `password: ...`, `api_key=...`) without blocking engineering prose about `JWT token` or `bearer token`. After installation, send `mindmem status` as a chat message to check the hook. Then send `mindmem set check Cobalt requires pnpm verify` to save your first note.
 
 <a id="quick-start"></a>
 ## Quick start with DSH
