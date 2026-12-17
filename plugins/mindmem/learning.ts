@@ -52,7 +52,8 @@ const compareAttempts = [
   'Choose remember or skip independently for each. Omit the three explanation fields wherever unsupported.',
 ].join(' ')
 
-async function ask(endpoint: ModelEndpoint, system: string, value: unknown, budget: AbortSignal): Promise<Record<string, unknown>> {
+/** Shared bounded JSON transport for the hooks and the synthetic doctor request. */
+export async function ask(endpoint: ModelEndpoint, system: string, value: unknown, budget: AbortSignal): Promise<Record<string, unknown>> {
   const input = JSON.stringify(value)
   if (Buffer.byteLength(input) > 131072 || !safe(input)) return {}
   const headers: Record<string, string> = { 'content-type': 'application/json' }

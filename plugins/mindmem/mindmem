@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+// Check the runtime before loading native TypeScript or node:sqlite.
+const [major, minor] = process.versions.node.split('.').map(Number)
+if (!(major === 22 && minor >= 19 || major >= 24)) {
+  console.error('FAIL Node.js 22.19+ (22.x) or 24+ required.')
+  process.exitCode = 1
+} else {
+  process.umask(0o077)
+  try {
+    const { main } = await import('./setup.ts')
+    process.exitCode = await main(process.argv.slice(2))
+  } catch {
+    console.error('FAIL MindMem could not start. Check the installation, Node.js and file permissions.')
+    process.exitCode = 1
+  }
+}

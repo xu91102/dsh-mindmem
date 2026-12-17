@@ -65,6 +65,11 @@ function normalizeEndpoint(raw: string): string {
   return url.toString()
 }
 
+/** Only accept the name of an environment variable, never its value. */
+export function validKeyEnv(name: unknown): name is string {
+  return typeof name === 'string' && /^[A-Z_][A-Z0-9_]{0,63}$/u.test(name) && !sensitive(name)
+}
+
 export function defaultConfigPath(): string {
   return join(homedir(), '.mindmem', 'config.json')
 }
@@ -130,7 +135,7 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
     if (typeof raw.model !== 'string' || !raw.model.trim() || raw.model.length > 160) throw Error('Invalid model')
     if ((raw.port !== undefined) === (raw.endpoint !== undefined)) throw Error('Specify either port or endpoint')
     if (raw.disableThinking !== undefined && typeof raw.disableThinking !== 'boolean') throw Error('Invalid disableThinking')
-    if (raw.apiKeyEnv !== undefined && (typeof raw.apiKeyEnv !== 'string' || !/^[A-Z_][A-Z0-9_]{0,63}$/u.test(raw.apiKeyEnv))) {
+    if (raw.apiKeyEnv !== undefined && !validKeyEnv(raw.apiKeyEnv)) {
       throw Error('Invalid apiKeyEnv')
     }
     let url: string

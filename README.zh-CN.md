@@ -4,11 +4,24 @@
 
 # MindMem
 
+[![CI](https://github.com/xu91102/dsh-mindmem/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xu91102/dsh-mindmem/actions/workflows/ci.yml) · [Releases](https://github.com/xu91102/dsh-mindmem/releases)
+
 [English](README.md) · **简体中文**
 
 **给 AI 编程助手的本地项目记忆插件。** 把测试命令、发布流程和踩过的坑留在项目里。下次打开新会话，助手可以找到相关约定，你也能查看原话、纠正旧规则，或让它忘掉某条记忆。
 
 [快速开始](#quick-start) · [支持的客户端](#clients) · [与 Mem0 实测对比](#comparison) · [论文与实现](#paper) · [Apache 2.0](LICENSE)
+
+**[V13 历史基准](#comparison)** · [实测结果](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [证据标注](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v9/tasks.ts#L103-L115)
+
+| 历史版本 | 证据召回率 ↑ | 答案准确率 ↑ | 候选噪音率 ↓ | 检索 p95 ↓ |
+|---|---:|---:|---:|---:|
+| MindMem V13 | 99.43% | 94.8% | 20% | 8.13 ms |
+| Mem0 OSS 3.3.1 | 97.79% | 88.4% | 90% | 310.45 ms |
+
+召回率、答案准确率和检索耗时统计了 500 道题。噪音率只统计其中 300 道合成时间与更新题，每题标注两条证据，双方都找全了 600 条。MindMem 返回的 750 条中有 150 条未被标注，Mem0 返回的 6,000 条中有 5,400 条未被标注。这些额外结果也可能有用。双方都固定返回 20 条时，总体召回率为 **97.56% 和 97.79%**。表中数据来自 V13 历史配置。[代码修复评测](#comparison)暂未显示稳定领先。
+
+**Claude Code、Codex 和 Cursor** 只需 Node.js 即可在终端运行 `mindmem init` 和 `mindmem doctor`，[配置并检查 Hook](plugins/mindmem/README.zh-CN.md#terminal)。
 
 ## 换个会话，接着做同一个项目
 

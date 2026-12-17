@@ -10,6 +10,23 @@ Claude Code 和 Codex 的提交钩子支持中英文任务提示和本次停用�
 
 在一个会话里保存项目约定，新会话可以继续用。此目录包含完整的 Claude Code、Codex 和 Cursor 插件。三个客户端各自读取清单，共用 TypeScript 排序代码，默认各自保存本地记录。需要客户端能在 PATH 找到 Node.js 22.19 及以上的 22.x 或 24 及以上版本，使用内置 TypeScript 和 SQLite。默认模式无需安装 npm 依赖、Python、向量模型或 API Key。
 
+<a id="terminal"></a>
+## 终端初始化与诊断
+
+在 macOS 或 Linux 上，从仓库根目录执行第一行。如果使用[独立发布包](https://github.com/xu91102/dsh-mindmem/releases)，解压 `mindmem-v0.2.0.tar.gz` 后，在解压目录的上一级把第一行换成 `export PATH="$PWD/mindmem:$PATH"`。PATH 仅在当前终端生效。第二行切换到客户端实际打开的项目目录。
+
+```sh
+export PATH="$PWD/plugins/mindmem:$PATH"
+cd /path/to/your/project
+mindmem init
+mindmem doctor
+```
+
+- 直接回车即可在本地使用，也可执行 `mindmem init --local` 跳过交互。启用模型时，依次输入兼容 OpenAI 的 HTTPS 或回环 HTTP 地址、模型名和可选的环境变量名，例如 `OPENAI_API_KEY`。地址中不要带凭据或查询参数。密钥值只在客户端和终端的环境中设置。
+- 初始化仅为当前目录创建权限为 `0600` 的 `~/.mindmem/config.json`，保留已有文件。多个项目共用配置时参见[通用记忆模式](#universal-memory-mode)。命令不会更改客户端安装和信任设置。
+- `mindmem doctor` 检查 Node.js、SQLite、当前配置，并在临时主目录中实际运行三个客户端的内置 Hook。配置模型后还会发送一次可能计费的固定 JSON 测试请求，不含项目内容或记忆。用 `mindmem doctor --offline` 可跳过网络请求。检查失败时返回非零退出码。
+- 安装后，在客户端聊天框单独发送 `mindmem status`，确认客户端确实启用了 Hook。
+
 ## 从本地仓库安装
 
 在包含市场文件的分支上，进入**仓库根目录**，只执行对应客户端的命令。安装会更新该客户端的配置。如果提示审核钩子，先查看脚本再按客户端要求授权。安装后重新加载插件或重启客户端。
