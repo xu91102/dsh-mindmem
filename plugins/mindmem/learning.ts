@@ -384,7 +384,7 @@ export async function learn(client: Client, cwd: string, session: string, event:
       if (outcome && draft && previous.view && originalLines && result) {
         const record = (edit: Edit, check: Check, decision: Record<string, unknown>) => {
           const key = 'check-' + digest(settings + previous.view!.original + (check.candidate ?? JSON.stringify(edit))).slice(0, 32)
-          const prior = read(db, project, Date.now()).find(n => n.key === key)
+          const prior = read(db, project, Date.now(), { key })[0]
           if (prior?.pinned || revision(prior) !== previous.checkRevisions?.[key]) return
           const quote = checkedNote(check, edit, decision, previous.view!.original, settings, profile.file, originalLines, prior)
           if (quote && !sensitiveNote(key, quote)) change(db, project, session, { action: 'set', key, quote }, Date.now(), true)
@@ -409,7 +409,7 @@ export async function learn(client: Client, cwd: string, session: string, event:
       }
       const fact = previous.proposal
       if (fact && !result?.reason && validKey(fact.key) && validText(fact.quote) && safe(fact.quote)) {
-        const prior = read(db, project, Date.now()).find(n => n.key === fact.key)
+        const prior = read(db, project, Date.now(), { key: fact.key })[0]
         if (!prior?.pinned && revision(prior) === fact.expected) change(db, project, session, { action: 'set', key: fact.key, quote: fact.quote }, Date.now(), true)
       }
       return {}

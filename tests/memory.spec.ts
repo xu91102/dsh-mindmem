@@ -1995,3 +1995,44 @@ it('refuses invented withdrawal evidence and honors structured relevance even wi
   expect((await send('recall', 'Which convention?')).join('')).toContain(fact)
   expect((await send('conflict', 'No longer relevant?')).join('')).not.toContain(fact)
 })
+
+it('reads a shared live source once per batch and rechecks it on the next request', async () => {
+  const { ctx, send } = await setup(Array(16).fill('OK'))
+  const { agent } = await ctx.agents.create({
+    sessionId: SessionId('shared-live'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd },
+  })
+  for (const key of ['alpha', 'beta', 'gamma']) {
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'memory set ' + key + ' original ' + key }],
+      source: { kind: 'user' } }))
+    await agent.whenIdle()
+    await memory.whenPublished(agent.session)
+  }
+  const observe = ctx.sessionQuery.observeSession.bind(ctx.sessionQuery)
+  const release = vi.fn()
+  const reads = vi.spyOn(ctx.sessionQuery, 'observeSession').mockImplementation(async (...args) => {
+    const view = await observe(...args)
+    const dispose = view[Symbol.dispose].bind(view)
+    view[Symbol.dispose] = () => { release(); dispose() }
+    return view
+  })
+  const list = (await send('list-live', 'memory list')).join('')
+  for (const key of ['alpha', 'beta', 'gamma']) expect(list).toContain('original ' + key)
+  expect(reads.mock.calls.filter(([id]) => id === agent.session.id)).toHaveLength(1)
+  expect(release).toHaveBeenCalledOnce()
+  reads.mockImplementationOnce(async (...args) => {
+    const view = await observe(...args)
+    return { ...view, header: { ...view.header, cwd: resolve('..') } }
+  })
+  expect((await send('wrong-root', 'memory list')).join('')).toContain('No verified')
+  reads.mockRejectedValueOnce(new Error('Source temporarily unavailable'))
+  expect((await send('missing-batch', 'memory list')).join('')).toContain('No verified')
+  reads.mockImplementationOnce(async (...args) => {
+    const view = await observe(...args)
+    return { ...view, cursor: -1 as const }
+  })
+  expect((await send('outside-cut', 'memory list')).join('')).toContain('No verified')
+  await send('forget-live', 'memory forget beta')
+  const next = (await send('after-forget', 'memory search original')).join('')
+  expect(next).toContain('original gamma')
+  expect(next).not.toContain('original beta')
+})

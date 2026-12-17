@@ -102,16 +102,20 @@ export function change(db: DatabaseSync, project: string, session: string, reque
   return 'MindMem active.'
 }
 
-export function read(db: DatabaseSync, project: string, now: number): Note[] {
+/** Apply selection within the original newest-96 window. Invalid rows cannot fill a start slot. */
+export function read(db: DatabaseSync, project: string, now: number, select?: 'start' | { key: string }): Note[] {
   const query = hasPinnedColumn(db)
     ? 'SELECT key, quote, session, time, pinned FROM notes WHERE project = ? AND (pinned = 1 OR time >= ?) AND time <= ? ORDER BY time DESC, rowid DESC LIMIT 96'
     : 'SELECT key, quote, session, time, 0 AS pinned FROM notes WHERE project = ? AND time BETWEEN ? AND ? ORDER BY time DESC, rowid DESC LIMIT 96'
-  const rows = db.prepare(query).all(project, now - retention, now)
-  return rows.flatMap(({ key, quote, session, time, pinned }) => {
+  const notes: Note[] = []
+  for (const { key, quote, session, time, pinned } of db.prepare(query).iterate(project, now - retention, now)) {
+    if (select && select !== 'start' && key !== select.key) continue
     if (typeof key !== 'string' || typeof quote !== 'string' || typeof session !== 'string' || typeof time !== 'number'
-      || !validKey(key) || !validText(quote) || sensitiveNote(key, quote)) return []
-    return [{ key, quote, session, time, ...(pinned === 1 ? { pinned: true } : {}) }]
-  })
+      || !validKey(key) || !validText(quote) || sensitiveNote(key, quote)) continue
+    notes.push({ key, quote, session, time, ...(pinned === 1 ? { pinned: true } : {}) })
+    if (select && (select !== 'start' || notes.length === 5)) break
+  }
+  return notes
 }
 
 /** Screen the same normalized key and quote on the way into and out of local storage. */
@@ -151,16 +155,16 @@ export function memory(client: Client, cwd: string, session: string, request: Re
       db.exec('COMMIT')
       return result
     }
+    if (action === 'show') return format(read(db, project, now, request), false)
+    if (action === 'start') return format(read(db, project, now, 'start'), true)
+    if (action === 'recall' && optedOut(request.query)) return ''
     const rows = read(db, project, now)
     if (action === 'status') {
       const count = rows.length === 1 ? '1 note.' : rows.length + ' notes.'
       return 'MindMem ' + (paused ? 'paused. ' : 'active. ') + count
     }
-    if (action === 'show') return format(rows.filter(row => row.key === request.key), false)
-    if (action === 'start') return format(rows.slice(0, 5), true)
     if (action === 'search' || action === 'recall') {
       const rank = prepareLinked(rows.map(row => ({ ...row, cue: '' })), term => term, 'matches')
-      if (automatic && optedOut(request.query)) return ''
       const query = request.query
       return format(rank(query, undefined, automatic ? 5 : 20), automatic)
     }

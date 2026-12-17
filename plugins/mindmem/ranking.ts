@@ -1,9 +1,14 @@
 /** Shared lexical and linked ranking, independent of the host and its storage. */
+import { hash } from 'node:crypto'
+
 const segmenter = new Intl.Segmenter('zh', { granularity: 'word' })
 
 function words(text: string) {
-  return new Set(Array.from(segmenter.segment(text.normalize('NFKC').toLowerCase()))
-    .filter(part => part.isWordLike).map(part => part.segment))
+  const unique = new Set<string>()
+  for (const part of segmenter.segment(text.normalize('NFKC').toLowerCase())) {
+    if (part.isWordLike) unique.add(part.segment)
+  }
+  return unique
 }
 
 type RecordText = { key: string; cue: string; vector?: number[] }
@@ -20,7 +25,13 @@ export function terms(text: string, stemmer: (token: string) => string) {
 
 const common = (stemmer: (token: string) => string) => terms('what did does when where why which who how would could should is are was were have has do the a an to of for in and on', stemmer)
 
-function scores<T extends RecordText>(entries: T[], tokens: Set<string>[]) {
+/** At most one index of each kind per owner. Entries, quotes and vectors stay with the current caller. */
+export interface RankCache {
+  search?: { digest: string; data: ReturnType<typeof scores> }
+  linked?: { digest: string; stemmer: (token: string) => string; data: ReturnType<typeof linkedIndex> }
+}
+
+function scores(tokens: Set<string>[]) {
   const postings = new Map<string, number[]>()
   for (const [i, row] of tokens.entries()) {
     for (const word of row) {
@@ -29,7 +40,7 @@ function scores<T extends RecordText>(entries: T[], tokens: Set<string>[]) {
       else postings.set(word, [i])
     }
   }
-  function direct(query: Set<string>, vector: number[] | undefined, limit: number) {
+  function direct<T extends RecordText>(entries: T[], query: Set<string>, vector: number[] | undefined, limit: number) {
     const hits = new Map<number, number>()
     let total = 0
     for (const word of query) {
@@ -54,28 +65,21 @@ function scores<T extends RecordText>(entries: T[], tokens: Set<string>[]) {
 /**
  * Index visible keys and cues for direct search. Input order breaks ties.
  * @param entries - Scope-checked records, newest first.
+ * @param cache - Optional owner-local index of ordered keys and cues.
  * @returns Ranker for the supplied records only.
  */
-export function prepareSearch<T extends RecordText>(entries: T[]) {
-  const { direct } = scores(entries, entries.map(item => words(item.key + ' ' + item.cue)))
+export function prepareSearch<T extends RecordText>(entries: T[], cache?: RankCache) {
+  const digest = cache && hash('sha256', JSON.stringify(entries.map(item => [item.key, item.cue])))
+  const data = digest && cache?.search?.digest === digest ? cache.search.data
+    : scores(entries.map(item => words(item.key + ' ' + item.cue)))
+  if (cache && digest) cache.search = { digest, data }
   return (task: string, vector: number[] | undefined, limit: number) =>
-    direct(words(task), vector, limit).slice(0, limit).map(row => row.item)
+    data.direct(entries, words(task), vector, limit).slice(0, limit).map(row => row.item)
 }
 
-/**
- * Rank verified episodes with one round of support from direct matches.
- * A promoted record cannot propagate its score or outrank its supporting match.
- * @param entries - Verified sources from this request only, newest first.
- * @param stemmer - Host's English term normalizer.
- * @param selection - Use only related results for direct injection. DSH can rerank a wider pool.
- * @returns A fixed-budget ranker. The direct stage exposes the order before linking for comparison.
- */
-export function prepareLinked<T extends Episode>(
-  entries: T[], stemmer: (token: string) => string, selection: 'matches' | 'pool',
-) {
+function linkedIndex(entries: Episode[], stemmer: (token: string) => string) {
   const functionWords = common(stemmer)
   const tokens = entries.map(item => terms(item.key + ' ' + item.cue + ' ' + item.quote, stemmer))
-  const { direct, postings } = scores(entries, tokens)
   const neighbors = entries.map((): number[] => [])
   const last = new Map<string, number>()
   for (const [i, item] of entries.entries()) {
@@ -86,12 +90,31 @@ export function prepareLinked<T extends Episode>(
     }
     last.set(item.session, i)
   }
+  return { ...scores(tokens), tokens, functionWords, neighbors }
+}
 
+/**
+ * Rank verified episodes with one round of support from direct matches.
+ * A promoted record cannot propagate its score or outrank its supporting match.
+ * @param entries - Verified sources from this request only, newest first.
+ * @param stemmer - Host's English term normalizer.
+ * @param selection - Use only related results for direct injection. DSH can rerank a wider pool.
+ * @param cache - Optional owner-local index of ordered, verified inputs.
+ * @returns A fixed-budget ranker. The direct stage exposes the order before linking for comparison.
+ */
+export function prepareLinked<T extends Episode>(
+  entries: T[], stemmer: (token: string) => string, selection: 'matches' | 'pool', cache?: RankCache,
+) {
+  const digest = cache && hash('sha256', JSON.stringify(entries.map(item => [item.key, item.cue, item.quote, item.session])))
+  const data = digest && cache?.linked?.digest === digest && cache.linked.stemmer === stemmer
+    ? cache.linked.data : linkedIndex(entries, stemmer)
+  if (cache && digest) cache.linked = { digest, stemmer, data }
+  const { direct, postings, functionWords, neighbors, tokens } = data
   return (task: string, vector: number[] | undefined, limit: number, stage: 'direct' | 'linked' = 'linked') => {
     const query = terms(task, stemmer)
     const content = new Set([...query].filter(term => !functionWords.has(term)))
     if (!content.size && selection === 'matches') return []
-    const ranked = direct(content.size ? content : query, vector, limit)
+    const ranked = direct(entries, content.size ? content : query, vector, limit)
     const take = () => ranked.filter(row => selection === 'pool' || row.score > 0).slice(0, limit).map(row => row.item)
     if (stage === 'direct') return take()
     const support = new Map<number, number>()

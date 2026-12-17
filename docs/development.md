@@ -49,3 +49,9 @@ npm run build
 ```
 
 See the [V38 instructions](../research/v38/README.md#reproduction) for offline scoring and live extraction. Live runs consume quota. Keep credentials, inputs and per-message records outside the repository.
+
+### Local memory latency
+
+Run `node --experimental-transform-types scripts/bench-local.mjs` at the repository root with Node 24 after `npm ci`. The benchmark uses an isolated home and 96 bilingual notes. It measures DSH ranking, a complete `memory search` turn with a fixed model reply, SQLite operations and a fresh Codex hook process. The two DSH layouts store the notes in one live session or 96 separate live sessions. The benchmark makes no model requests over the network.
+
+For a comparison with an earlier commit, export it into a temporary directory with `git archive`, copy the same benchmark script into its `scripts/` directory and install the locked dependencies. Alternate versions on the same machine. Compare the output digests before comparing median and p95 latency in milliseconds. The digests cover ordered keys for ranking and returned text without timestamps for the other operations. Each case excludes 12 warm-up calls.

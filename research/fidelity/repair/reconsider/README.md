@@ -94,7 +94,7 @@ python3.12 -IB -m unittest discover -s "$R" -p 'test_audit.py'
 
 ### 重新采样
 
-仅在独立副本使用[采样版还原补丁](recorded.patch)。保留上述变量。以下命令会在 macOS 上执行审核过的上游代码并调用模型，需要本机 3425 端口提供相同的免密网关和[48626 端口的嵌入服务](../../../v38/README.md#reproduction)。重新采样结果可能不同。
+先按[归档步骤](../../../README.md#历史归档--archive)导出评测时的完整仓库并进入副本。在副本中保留上述变量，再用[采样版还原补丁](recorded.patch)恢复冻结文件。以下命令会在 macOS 上执行审核过的上游代码并调用模型，需要本机 3425 端口提供相同的免密网关和[48626 端口的嵌入服务](../../../v38/README.md#reproduction)。重新采样结果可能不同。
 
 ```sh
 git apply "$R/recorded.patch"

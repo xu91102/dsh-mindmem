@@ -1,6 +1,27 @@
-# V38 · MindMem 与 Mem0 OSS 3.3.1
+# 评测与复现 / Evaluations
 
-[补丁复查与适用条件 / Patch verification history](fidelity/repair/trust/README.md) · [按需读码与失败诊断 / Model-directed inspection](fidelity/repair/context/README.md) · [失败学习与补丁纠错 / Failure recovery](fidelity/repair/recovery/README.md) · [16 个新项目的补丁复用 / Patch reuse](fidelity/repair/patches/README.md) · [14 个开源项目的缺陷修复 / Python repairs](fidelity/repair/README.md) · [12 个开源项目 / Upstream pytest study](fidelity/oss/README.md) · [PR #10 任务复用 / Task reuse](fidelity/README.md) · [PR #9 三组对照 / Three-arm comparison](v38/pr9.md) · 以下为历史 V38 数据 / Historical V38 results below.
+## 代码修复与复用 / Repair and reuse
+
+[最近一次修复评测及离线复核命令](fidelity/repair/reconsider/README.md)覆盖 16 个开源项目、四组各 96 次修复。结果属于冻结采样版。保留的旧题单用于排除重复项目。部分历史结果供迁移实验选取先前案例，回归测试也会导入此目录中的评分和检索代码。
+
+The [latest study and offline checks](fidelity/repair/reconsider/README.md) cover 16 projects and 96 repairs per arm. Scores refer to the frozen sampling version. The remaining fixtures support project exclusion, transfer inputs, scoring and regression tests.
+
+## 历史归档 / Archive
+
+[历次报告](https://github.com/xu91102/dsh-mindmem/blob/15ebb2246182777e84ae58d27fa7aeeac490410f/README.zh-CN.md#comparison) · [Previous comparisons](https://github.com/xu91102/dsh-mindmem/blob/15ebb2246182777e84ae58d27fa7aeeac490410f/README.md#comparison) · [完整题目、代码与结果 / Full snapshot](https://github.com/xu91102/dsh-mindmem/tree/15ebb2246182777e84ae58d27fa7aeeac490410f/research)
+
+在包含该提交的克隆中，将旧版导出到新的临时目录，按该版本的说明复核。此操作保留当前工作区和本地记忆。
+
+In a clone containing the pinned commit, export the matching sources, scripts and results into a fresh directory. Use the instructions in that copy. The current checkout and user notes stay untouched.
+
+```sh
+snapshot="$(mktemp -d)"
+git archive 15ebb2246182777e84ae58d27fa7aeeac490410f | tar -xf - -C "$snapshot"
+cd "$snapshot"
+npm ci
+```
+
+## V38 · MindMem 与 Mem0 OSS 3.3.1
 
 [盲测报告 / Study](v38/README.md) · [实测汇总 / Results](v38/summary.json) · [复现步骤 / Reproduction](v38/README.md#reproduction)
 

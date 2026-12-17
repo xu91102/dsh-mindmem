@@ -5,7 +5,7 @@ import { defineDomain, domainTable, type Domain } from '@deepseek-ai/dsh-storage
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import { z } from 'zod'
 import { dimension, revision, type Slot } from './slots.ts'
-import { prepareSearch, type loadEncoder } from './retrieval.ts'
+import { prepareSearch, type loadEncoder, type RankCache } from './retrieval.ts'
 import { sensitive } from '../plugins/mindmem/sensitive.ts'
 
 export { sensitive } from '../plugins/mindmem/sensitive.ts'
@@ -119,6 +119,7 @@ export function directText(message: UserMessage): string | undefined {
 /** Serialize read-modify-write operations through durable publication, including across concurrent turns. */
 export class Projects {
   private tail = Promise.resolve()
+  private index: RankCache = {}
   constructor(
     private readonly domain: Domain<typeof spec>,
     private readonly limit: number,
@@ -170,8 +171,9 @@ export class Projects {
   async candidates<T extends MindMemEntry>(
     task: string, entries: T[], limit: number, prepare: typeof prepareSearch<T> = prepareSearch,
   ): Promise<T[]> {
+    const index = this.index
     const query = entries.length ? await this.encoder?.encode(task) : undefined
-    return prepare(entries)(task, query, limit)
+    return prepare(entries, index)(task, query, limit)
   }
 
   /**
@@ -227,6 +229,7 @@ export class Projects {
       } else {
         await table.delete(id)
       }
+      this.index = {}
       return true
     })
     this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })
@@ -289,6 +292,7 @@ export class Projects {
           return copy
         })
       await table.put(id, trimEntries(next, this.limit))
+      this.index = {}
       return true
     })
     this.tail = pending.then(() => {}, () => { /* The initiating caller reports the write failure. */ })
@@ -323,6 +327,7 @@ export class Projects {
         return { ...row, synthesis: { dimension, cue, links } }
       })
       await table.put(id, next)
+      this.index = {}
     })
     this.tail = pending.catch(() => { /* The background job reports publication failures. */ })
     await pending
@@ -331,6 +336,7 @@ export class Projects {
   /** Drain accepted writes before releasing the backend. */
   async close(): Promise<void> {
     await this.tail
+    this.index = {}
     await this.encoder?.close()
     await this.domain.close()
   }
