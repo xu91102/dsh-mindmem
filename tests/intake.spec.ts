@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest'
-import { explicitDeclaration } from '../src/declaration.ts'
-import { declinesMemory, explicitOneOff, isTrivialTurn, privateInput, writeIntent } from '../src/intake.ts'
+import { declinesMemory, privateInput, writeIntent } from '../src/intake.ts'
 import { sensitive } from '../plugins/mindmem/sensitive.ts'
 
 it.each([
@@ -120,27 +119,20 @@ it('guards literal PII disclosures while allowing schema/validation rules', () =
   expect(privateInput('验证码是6位数字')).toBe(false)
 })
 
-it('extracts explicit declarations cleanly', () => {
-  expect(explicitDeclaration('请记住，本项目默认使用 pnpm。只回复收到。')).toEqual({
-    quote: '本项目默认使用 pnpm',
-    tail: '只回复收到。',
-    needsDecision: false,
-  })
-  expect(explicitDeclaration('Remember when we used a different test runner?')).toEqual({
-    quote: '',
-    tail: '',
-    needsDecision: false,
-  })
+it('leaves both multi-sentence instructions and questions available for model interpretation', () => {
+  expect(writeIntent('请记住，本项目默认使用 pnpm。只回复收到。', {}).mayWrite).toBe(true)
+  expect(writeIntent('Remember when we used a different test runner?', {}).mayWrite).toBe(true)
+  expect(writeIntent('Remember my test settings. Never mind!', {}).mayWrite).toBe(false)
 })
 
 it('handles writeIntent across default and autoExtract modes for real developer utterances', () => {
-  const defaultCfg = { autoExtract: false }
+  const defaultCfg = {}
   const autoCfg = { autoExtract: true }
 
   expect(writeIntent('本项目用 pnpm，不要用 npm', defaultCfg).mayWrite).toBe(true)
   expect(writeIntent('刚踩了个坑：Node 22 跑测试要带 --experimental-sqlite', defaultCfg).mayWrite).toBe(true)
 
-  expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', defaultCfg).mayWrite).toBe(false)
+  expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', defaultCfg).mayWrite).toBe(true)
   expect(writeIntent('别改 migration 里的历史 SQL，新增一个版本文件就行', autoCfg).mayWrite).toBe(true)
   expect(writeIntent('构建用 bun', autoCfg).mayWrite).toBe(true)
 
@@ -151,14 +143,12 @@ it('handles writeIntent across default and autoExtract modes for real developer 
     'For now just mock the payment API locally.',
     '仅本次使用 yarn',
   ]) {
-    expect(explicitOneOff(oneOff)).toBe(true)
-    expect(writeIntent(oneOff, defaultCfg).mayWrite).toBe(false)
+    expect(writeIntent(oneOff, defaultCfg).mayWrite).toBe(true)
     expect(writeIntent(oneOff, autoCfg).mayWrite).toBe(true)
   }
 
   for (const trivial of ['怎么运行测试？', 'How do I run tests?', 'ok', '收到', '继续']) {
-    expect(isTrivialTurn(trivial)).toBe(true)
-    expect(writeIntent(trivial, autoCfg).mayWrite).toBe(false)
+    expect(writeIntent(trivial, autoCfg).mayWrite).toBe(true)
   }
 
   for (const substantive of [
@@ -174,7 +164,6 @@ it('handles writeIntent across default and autoExtract modes for real developer 
     '不管怎么改接口，返回体里都要保留 requestId 字段。',
     '发版前确认一下环境变量有没有配齐。',
   ]) {
-    expect(isTrivialTurn(substantive)).toBe(false)
     expect(writeIntent(substantive, autoCfg).mayWrite).toBe(true)
   }
 })

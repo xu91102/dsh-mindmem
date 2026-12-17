@@ -1,0 +1,715 @@
+{
+  "archives": {
+    "pytokens@0.1.4": {
+      "url": "https://files.pythonhosted.org/packages/7f/96/42a81d59fa821245992fca203982555eaa759d2fbc314b09325c188231f2/pytokens-0.1.4.tar.gz",
+      "sha256": "cb03ff5b682232c49ac5a87615625ccc9d5a1112205c406ce43213bb16b1e31b"
+    },
+    "pytokens@0.1.5": {
+      "url": "https://files.pythonhosted.org/packages/95/8b/f5fe70cd4625c1bab5617d61025585c49531438d1df3011bd6db071d38bf/pytokens-0.1.5.tar.gz",
+      "sha256": "5d6025134e820a2a740cec02e9c147ac97e4d852fc1ae24c467658da99a33ba8"
+    },
+    "pydantic-settings@2.12.0": {
+      "url": "https://files.pythonhosted.org/packages/43/4b/ac7e0aae12027748076d72a8764ff1c9d82ca75a7a52622e67ed3f765c54/pydantic_settings-2.12.0.tar.gz",
+      "sha256": "005538ef951e3c2a68e1c08b292b5f2e71490def8589d4221b95dab00dafcfd0"
+    },
+    "pydantic-settings@2.13.0": {
+      "url": "https://files.pythonhosted.org/packages/96/a1/ae859ffac5a3338a66b74c5e29e244fd3a3cc483c89feaf9f56c39898d75/pydantic_settings-2.13.0.tar.gz",
+      "sha256": "95d875514610e8595672800a5c40b073e99e4aae467fa7c8f9c263061ea2e1fe"
+    },
+    "cssselect2@0.8.0": {
+      "url": "https://files.pythonhosted.org/packages/9f/86/fd7f58fc498b3166f3a7e8e0cddb6e620fe1da35b02248b1bd59e95dbaaa/cssselect2-0.8.0.tar.gz",
+      "sha256": "7674ffb954a3b46162392aee2a3a0aedb2e14ecf99fcc28644900f4e6e3e9d3a"
+    },
+    "cssselect2@0.9.0": {
+      "url": "https://files.pythonhosted.org/packages/e0/20/92eaa6b0aec7189fa4b75c890640e076e9e793095721db69c5c81142c2e1/cssselect2-0.9.0.tar.gz",
+      "sha256": "759aa22c216326356f65e62e791d66160a0f9c91d1424e8d8adc5e74dddfc6fb"
+    },
+    "cssselect2@0.7.0": {
+      "url": "https://files.pythonhosted.org/packages/e7/fc/326cb6f988905998f09bb54a3f5d98d4462ba119363c0dfad29750d48c09/cssselect2-0.7.0.tar.gz",
+      "sha256": "1ccd984dab89fc68955043aca4e1b03e0cf29cad9880f6e28e3ba7a74b14aa5a"
+    },
+    "pyflakes@3.0.1": {
+      "url": "https://files.pythonhosted.org/packages/f2/51/506ddcfab10d708e8460554cc1cf37c727a6a2cccbad8dfe57766cfce33c/pyflakes-3.0.1.tar.gz",
+      "sha256": "ec8b276a6b60bd80defed25add7e439881c19e64850afd9b346283d4165fd0fd"
+    },
+    "pyflakes@3.1.0": {
+      "url": "https://files.pythonhosted.org/packages/8b/fb/7251eaec19a055ec6aafb3d1395db7622348130d1b9b763f78567b2aab32/pyflakes-3.1.0.tar.gz",
+      "sha256": "a0aae034c444db0071aa077972ba4768d40c830d9539fd45bf4cd3f8f6992efc"
+    },
+    "pyflakes@3.0.0": {
+      "url": "https://files.pythonhosted.org/packages/4d/e5/e0d83a25b307ae3d75be40faf72e5d2f1c7bff0534c732deb252e3f86479/pyflakes-3.0.0.tar.gz",
+      "sha256": "12da339341ba8b9071e185d4717bef732fdb4f4400b9f4a1d0d6bbc362bf7760"
+    },
+    "feedparser@6.0.9": {
+      "url": "https://files.pythonhosted.org/packages/48/49/216b616d2f3ddb9e56043e6b627a8c3efb423043ca6e991de1d341b0494a/feedparser-6.0.9.tar.gz",
+      "sha256": "dad42e7beaec55f99c08b2b0cf7288bc7cfd24b6f72c8ef85478bcb55648cd42"
+    },
+    "feedparser@6.0.10": {
+      "url": "https://files.pythonhosted.org/packages/63/9a/824e3c036dec4f0adb4e7c36dcf4cbffc9ee317a4985218cb1663c7ab4ad/feedparser-6.0.10.tar.gz",
+      "sha256": "27da485f4637ce7163cdeab13a80312b93b7d0c1b775bef4a47629a3110bca51"
+    },
+    "feedparser@6.0.5": {
+      "url": "https://files.pythonhosted.org/packages/ef/3c/0a02a3b9278236c7ea4e03a9ff5bcaefa4b4268f2bd136ddf97e9dbce4a8/feedparser-6.0.5.tar.gz",
+      "sha256": "cae320004d904a12e33b1b10bd63766bc2823eec94e03b802fbb228d820838d9"
+    },
+    "attrs@24.2.0": {
+      "url": "https://files.pythonhosted.org/packages/fc/0f/aafca9af9315aee06a89ffde799a10a582fe8de76c563ee80bbcdc08b3fb/attrs-24.2.0.tar.gz",
+      "sha256": "5cfb1b9148b5b086569baec03f20d7b6bf3bcacc9a42bebf87ffaaca362f6346"
+    },
+    "attrs@24.3.0": {
+      "url": "https://files.pythonhosted.org/packages/48/c8/6260f8ccc11f0917360fc0da435c5c9c7504e3db174d5a12a1494887b045/attrs-24.3.0.tar.gz",
+      "sha256": "8f5c07333d543103541ba7be0e2ce16eeee8130cb0b3f9238ab904ce1e85baff"
+    },
+    "attrs@24.1.0": {
+      "url": "https://files.pythonhosted.org/packages/39/31/ca3e2de55503d8ad75985865629f69a2c376a44428c5df1450b749d30751/attrs-24.1.0.tar.gz",
+      "sha256": "adbdec84af72d38be7628e353a09b6a6790d15cd71819f6e9d7b0faa8a125745"
+    },
+    "dynaconf@3.3.1": {
+      "url": "https://files.pythonhosted.org/packages/c1/f9/87b0637f470cd517378d0f71b58a755cc853ab5f08822e55e399ecd5bef6/dynaconf-3.3.1.tar.gz",
+      "sha256": "6be6b3970dfe9c3a66647ded973952a8600582a8c55e2c1842e5b21aa12ef5e1"
+    },
+    "dynaconf@3.3.2": {
+      "url": "https://files.pythonhosted.org/packages/2e/fa/351d165f6f9fe493a92a2e155f3097a4379dbe23e731b68543ce9988ee19/dynaconf-3.3.2.tar.gz",
+      "sha256": "3b50232b774142702c3d4623633bcd76bb9951abf8567b7f1340d73a30a80899"
+    },
+    "dynaconf@3.2.11": {
+      "url": "https://files.pythonhosted.org/packages/62/eb/e9d1249ff56b11e63fd8c7d0fcc1f94704e21693c16862bf0ebfb07bd61a/dynaconf-3.2.11.tar.gz",
+      "sha256": "4cfc6a730c533bf1a1d0bf266ae202133a22236bb3227d23eff4b8542d4034a5"
+    },
+    "urllib3@2.7.0": {
+      "url": "https://files.pythonhosted.org/packages/53/0c/06f8b233b8fd13b9e5ee11424ef85419ba0d8ba0b3138bf360be2ff56953/urllib3-2.7.0.tar.gz",
+      "sha256": "231e0ec3b63ceb14667c67be60f2f2c40a518cb38b03af60abc813da26505f4c"
+    },
+    "urllib3@2.8.0": {
+      "url": "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz",
+      "sha256": "63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63"
+    },
+    "urllib3@2.3.0": {
+      "url": "https://files.pythonhosted.org/packages/aa/63/e53da845320b757bf29ef6a9062f5c669fe997973f966045cb019c3f4b66/urllib3-2.3.0.tar.gz",
+      "sha256": "f8c5449b3cf0861679ce7e0503c7b44b5ec981bec0d1d3795a07f1ba96f0204d"
+    },
+    "werkzeug@3.1.8": {
+      "url": "https://files.pythonhosted.org/packages/dd/b2/381be8cfdee792dd117872481b6e378f85c957dd7c5bca38897b08f765fd/werkzeug-3.1.8.tar.gz",
+      "sha256": "9bad61a4268dac112f1c5cd4630a56ede601b6ed420300677a869083d70a4c44"
+    },
+    "werkzeug@3.1.9": {
+      "url": "https://files.pythonhosted.org/packages/a4/34/4dd12fc8bb7d61c91467ec3efe415ffa7d5456f799954b40c5bbaeae470e/werkzeug-3.1.9.tar.gz",
+      "sha256": "55ca7c70a75689be937aa27f8ff4b018f06ff4838fc73045560bf0f5a1291060"
+    },
+    "werkzeug@3.1.1": {
+      "url": "https://files.pythonhosted.org/packages/32/af/d4502dc713b4ccea7175d764718d5183caf8d0867a4f0190d5d4a45cea49/werkzeug-3.1.1.tar.gz",
+      "sha256": "8cd39dfbdfc1e051965f156163e2974e52c210f130810e9ad36858f0fd3edad4"
+    },
+    "requests@2.33.1": {
+      "url": "https://files.pythonhosted.org/packages/5f/a4/98b9c7c6428a668bf7e42ebb7c79d576a1c3c1e3ae2d47e674b468388871/requests-2.33.1.tar.gz",
+      "sha256": "18817f8c57c6263968bc123d237e3b8b08ac046f5456bd1e307ee8f4250d3517"
+    },
+    "requests@2.34.0": {
+      "url": "https://files.pythonhosted.org/packages/43/b8/7a707d60fea4c49094e40262cc0e2ca6c768cca21587e34d3f705afec47e/requests-2.34.0.tar.gz",
+      "sha256": "7d62fe92f50eb82c529b0916bb445afa1531a566fc8f35ffdc64446e771b856a"
+    },
+    "requests@2.32.2": {
+      "url": "https://files.pythonhosted.org/packages/86/ec/535bf6f9bd280de6a4637526602a146a68fde757100ecf8c9333173392db/requests-2.32.2.tar.gz",
+      "sha256": "dd951ff5ecf3e3b3aa26b40703ba77495dab41da839ae72ef3c8e5d8e2433289"
+    },
+    "schema@0.7.4": {
+      "url": "https://files.pythonhosted.org/packages/2b/91/42bc143289fd5f032ab1b01c5da32dc162ae808a585122f27ed5bf67268f/schema-0.7.4.tar.gz",
+      "sha256": "fbb6a52eb2d9facf292f233adcc6008cffd94343c63ccac9a1cb1f3e6de1db17"
+    },
+    "schema@0.7.5": {
+      "url": "https://files.pythonhosted.org/packages/4e/e8/01e1b46d9e04cdaee91c9c736d9117304df53361a191144c8eccda7f0ee9/schema-0.7.5.tar.gz",
+      "sha256": "f06717112c61895cabc4707752b88716e8420a8819d71404501e114f91043197"
+    },
+    "schema@0.7.0": {
+      "url": "https://files.pythonhosted.org/packages/a5/ac/29e4a4d5be1fc8ba1a840853dbec1ab242f6e0bdd09fedb21e8383999fd3/schema-0.7.0.tar.gz",
+      "sha256": "44add3ef9016c85ac4b0291b45286a657d0df309b31528ca8d0a9c6d0aa68186"
+    },
+    "markdown@3.4.4": {
+      "url": "https://files.pythonhosted.org/packages/87/2a/62841f4fb1fef5fa015ded48d02401cd95643ca03b6760b29437b62a04a4/Markdown-3.4.4.tar.gz",
+      "sha256": "225c6123522495d4119a90b3a3ba31a1e87a70369e03f14799ea9c0d7183a3d6"
+    },
+    "markdown@3.5.1": {
+      "url": "https://files.pythonhosted.org/packages/35/14/1ec9742e151f3b06a723a20d9af7201a389ebd3aae8b7d93b521819489dc/Markdown-3.5.1.tar.gz",
+      "sha256": "b65d7beb248dc22f2e8a31fb706d93798093c308dc1aba295aedeb9d41a813bd"
+    },
+    "markdown@3.4.2": {
+      "url": "https://files.pythonhosted.org/packages/66/bf/a7c9e8cc23c105633b74e3280c2b06d13273da0df389e59395188d440017/Markdown-3.4.2.tar.gz",
+      "sha256": "e104be388c28462b4e83bd0ddfc68eff6022305cc4b5ab14caf8d235fae132b9"
+    },
+    "trafaret@2.0.1": {
+      "url": "https://files.pythonhosted.org/packages/3d/34/6999581bfae9b31f259c17ca4f65383941bec7f11ab8d3d967bff521e5c7/trafaret-2.0.1.tar.gz",
+      "sha256": "15f8978777f1ea98158019d8bd7bb141921cafb12991ae6611e8bc28b32208ef"
+    },
+    "trafaret@2.0.2": {
+      "url": "https://files.pythonhosted.org/packages/be/4c/659368a41323a1597b2bc973c8ec5ebe4a0d0b6bd141f081674f0db6e90f/trafaret-2.0.2.tar.gz",
+      "sha256": "61dfc25b574f70bfdf7ee3a808ec423061811c13a10b8d3c9e11ab539b96ab65"
+    },
+    "trafaret@2.0.0": {
+      "url": "https://files.pythonhosted.org/packages/9a/0d/88c33ae3eb64d82600ff731fe63e7c648e8ff0fe538809c06896340c8c28/trafaret-2.0.0.tar.gz",
+      "sha256": "9d83501c6737e7ada0a3d66c3d54cbebbd78cac428d4d366d519256ce9181c49"
+    },
+    "marshmallow-dataclass@8.5.9": {
+      "url": "https://files.pythonhosted.org/packages/8e/57/45c1bc40782aae3d13a73f4bbab5c851dc348b34ccabd377ef8a21781c9d/marshmallow_dataclass-8.5.9.tar.gz",
+      "sha256": "68493f6f8bac0a87043a15d1d702927a61736926043766a92c5da51f19dd8fee"
+    },
+    "marshmallow-dataclass@8.5.10": {
+      "url": "https://files.pythonhosted.org/packages/25/01/d1bc4b05b82f1d2c423f5921780d807d3bb3b694d8884d7a454971614250/marshmallow_dataclass-8.5.10.tar.gz",
+      "sha256": "a7ab243fcb12cf2fe07dce852a0e8d91bfcb02e2447e629eb8752554dd20f106"
+    },
+    "filetype@1.0.7": {
+      "url": "https://files.pythonhosted.org/packages/56/86/1a6b76adf5be0e88ebc084beacb80fa3fb0eab68890ed1030ad50ac83c3a/filetype-1.0.7.tar.gz",
+      "sha256": "da393ece8d98b47edf2dd5a85a2c8733e44b769e32c71af4cd96ed8d38d96aa7"
+    },
+    "filetype@1.0.8": {
+      "url": "https://files.pythonhosted.org/packages/bd/a3/4614adb1f46f43f0da0e2b8ed1544bc63279662794331b32a83f164ffdef/filetype-1.0.8.tar.gz",
+      "sha256": "77df14879b73fd9711b8bd4f465dadf2ecdafff0eac3b22c0bdb0ccba68db316"
+    },
+    "dateparser@1.2.0": {
+      "url": "https://files.pythonhosted.org/packages/1a/b2/f6b29ab17d7959eb1a0a5c64f5011dc85051ad4e25e401cbddcc515db00f/dateparser-1.2.0.tar.gz",
+      "sha256": "7975b43a4222283e0ae15be7b4999d08c9a70e2d378ac87385b1ccf2cffbbb30"
+    },
+    "dateparser@1.2.1": {
+      "url": "https://files.pythonhosted.org/packages/bd/3f/d3207a05f5b6a78c66d86631e60bfba5af163738a599a5b9aa2c2737a09e/dateparser-1.2.1.tar.gz",
+      "sha256": "7e4919aeb48481dbfc01ac9683c8e20bfe95bb715a38c1e9f6af889f4f30ccc3"
+    },
+    "pydocstyle@5.1.0": {
+      "url": "https://files.pythonhosted.org/packages/79/e9/da748aa8fc2e7c1d5312e02318196637fd49e4a285a61d243d73b608dfc7/pydocstyle-5.1.0.tar.gz",
+      "sha256": "4ca3c7736d36f92bb215dd74ef84ac3d6c146edd795c7afc5154c10f1eb1f65a"
+    },
+    "pydocstyle@5.1.1": {
+      "url": "https://files.pythonhosted.org/packages/a9/77/1d835e40656d361bf8bd0add08d2c39dc257fb66ef8e29fe357c33826d5f/pydocstyle-5.1.1.tar.gz",
+      "sha256": "19b86fa8617ed916776a11cd8bc0197e5b9856d5433b777f51a3defe13075325"
+    },
+    "prettyprinter@0.17.0": {
+      "url": "https://files.pythonhosted.org/packages/8e/1f/3952e7f538c9f856f4b3c3b305a4a0b4776b36afc2eedc0a98ab159f92fa/prettyprinter-0.17.0.tar.gz",
+      "sha256": "c1e72c7baae8f82f8e2a4b34ef43a261a191b2c680ed0042030a54ff57247cce"
+    },
+    "prettyprinter@0.18.0": {
+      "url": "https://files.pythonhosted.org/packages/97/41/967b5e033b5b50eebe0b8154a9e9827c517e244b9b612ec3357c40a4a33c/prettyprinter-0.18.0.tar.gz",
+      "sha256": "9fe5da7ec53510881dd35d7a5c677ba45f34cfe6a8e78d1abd20652cf82139a8"
+    },
+    "prettyprinter@0.15.0": {
+      "url": "https://files.pythonhosted.org/packages/99/4b/3767d81de3e44f243c1c4106119dc799e400db7aac1365682e879eef0e9b/prettyprinter-0.15.0.tar.gz",
+      "sha256": "9f098d16a6cd0570bbdb5dcb427fe0bdb6c574dfb503c16836ce924f0101493d"
+    },
+    "pure-eval@0.0.2": {
+      "url": "https://files.pythonhosted.org/packages/72/41/dfa5f90c6f64570dc2c173622e9f39a289468d0cd4f6e9bcdc261ceb0587/pure_eval-0.0.2.tar.gz",
+      "sha256": "9e148137e9198c2b43537ee222bbd9f26007891d87f18687c2bd375e11061ed3"
+    },
+    "pure-eval@0.0.3": {
+      "url": "https://files.pythonhosted.org/packages/1e/a9/76c39472f04febae535a85d0a54bcf0519a20877b986749f30d652e3cdde/pure_eval-0.0.3.tar.gz",
+      "sha256": "207facfb53f183e740be37d3e13f25968e16e7799d7725940b3ee008266903c1"
+    },
+    "pure-eval@0.0.1": {
+      "url": "https://files.pythonhosted.org/packages/a9/5f/8d780012dc270ae07337acce3ebb5fea5a76fe46b8c169248cadff9c038c/pure_eval-0.0.1.tar.gz",
+      "sha256": "10a67dd1cfa2d0d11e22fef33033328d6a68a5d75ac666a18f37236615328248"
+    },
+    "multidict@6.9.1": {
+      "url": "https://files.pythonhosted.org/packages/d6/99/1d4d69c3512d0ddbfa3a1b69cfd9a151012ab2eb4eabbb096201b1f0b7d8/multidict-6.9.1.tar.gz",
+      "sha256": "0f06e60fa190aa7abd0914c2a766736fdc8e9f34878c4346338534b73d1b20e2"
+    },
+    "multidict@7.0.0": {
+      "url": "https://files.pythonhosted.org/packages/c4/64/642465a4827331a98ba4ae29f97658be25d1bdcb868872a2f78f7482b507/multidict-7.0.0.tar.gz",
+      "sha256": "a7fcd089a0af2e0ef053c0d39c22c9ebf2434dddcb91034fd2f59ec99623788e"
+    },
+    "multidict@6.6.2": {
+      "url": "https://files.pythonhosted.org/packages/03/5d/d72502cd6dd64b0c5a5117b1701f05c38e94ffb4a1b4ab65ff0cd9b974e8/multidict-6.6.2.tar.gz",
+      "sha256": "c1e8b8b0523c0361a78ce9b99d9850c51cf25e1fa3c5686030ce75df6fdf2918"
+    }
+  },
+  "cases": [
+    {
+      "id": "25691",
+      "project": "pytokens",
+      "path": "src/pytokens/__init__.py",
+      "title": "The tokenizer splits a hexadecimal number with underscore separators into multiple tokens. Keep the whole literal together, including uppercase prefixes, without consuming the following operator or letters outside the radix.",
+      "test": "from pytokens import tokenize,TokenType\ndef end(text):\n    t=next(iter(tokenize(text)))\n    assert t.type==TokenType.number\n    return t.end_index\nassert end('0x1_f') == 5\nassert end('0X_FF_01+5') == 8\nassert end('0xabcg') == 5\nassert end('0x1+2') == 3",
+      "fixed": "0.1.5",
+      "reference": [
+        478,
+        3
+      ],
+      "targets": [
+        {
+          "version": "0.1.4",
+          "line": 477,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "24498",
+      "project": "pydantic-settings",
+      "path": "pydantic_settings/sources/providers/cli.py",
+      "title": "An implicit boolean option crashes settings parsing when full kebab-case conversion is enabled. Allow toggles alongside hyphenated enum choices, keeping name normalization and defaults working.",
+      "test": "from pydantic_settings import BaseSettings\nfrom enum import Enum\nclass Mode(Enum):\n    safe_mode=1\n    other=2\nclass App(BaseSettings, cli_kebab_case='all', cli_implicit_flags=True):\n    some_flag: bool=False\n    mode: Mode=Mode.other\nassert App(_cli_parse_args=['--some-flag']).some_flag is True\nassert App(_cli_parse_args=['--mode','safe-mode']).mode is Mode.safe_mode\nassert App(_cli_parse_args=[]).some_flag is False",
+      "fixed": "2.13.0",
+      "reference": [
+        564,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.12.0",
+          "line": 549,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "21484",
+      "project": "cssselect2",
+      "path": "cssselect2/tree.py",
+      "title": "HTML elements can have a closing brace inside an ordinary tag name. Accessing their name through the wrapper should preserve the whole unqualified name and keep normal XML namespaces working.",
+      "test": "from cssselect2 import ElementWrapper\nfrom xml.etree.ElementTree import Element\ndef parts(tag):\n    el=ElementWrapper.from_html_root(Element(tag))\n    return el.local_name, el.namespace_url\nassert parts('a}b') == ('a}b','')\nassert parts('{urn:test}x') == ('x','urn:test')\nassert parts('simple') == ('simple','')\nassert parts('x{y}z') == ('x{y}z','')",
+      "fixed": "0.9.0",
+      "reference": [
+        374,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.8.0",
+          "line": 374,
+          "count": 1
+        },
+        {
+          "version": "0.7.0",
+          "line": 403,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "25078",
+      "project": "pyflakes",
+      "path": "pyflakes/reporter.py",
+      "title": "A syntax error from stdin without an available line number crashes the reporter. Render it at the first line and preserve real positions, including the existing handling of zero.",
+      "test": "from pyflakes.reporter import Reporter\nfrom io import StringIO\ndef report(line):\n    out=StringIO()\n    Reporter(out,out).syntaxError('stdin','problem',line,None,None)\n    return out.getvalue()\nassert report(None)=='stdin:1: problem\\n'\nassert report(0)=='stdin:1: problem\\n'\nassert report(29)=='stdin:29: problem\\n'",
+      "fixed": "3.1.0",
+      "reference": [
+        61,
+        1
+      ],
+      "targets": [
+        {
+          "version": "3.0.1",
+          "line": 60,
+          "count": 1
+        },
+        {
+          "version": "3.0.0",
+          "line": 60,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "21727",
+      "project": "feedparser",
+      "path": "feedparser/namespaces/_base.py",
+      "title": "An RSS entry with explicit full content and duplicate descriptions incorrectly gains another content item. Preserve the explicit body and handle feeds with just a description as before.",
+      "test": "import feedparser\ndef read(fields):\n    raw='<rss version=\"2.0\"><channel><title>test</title><item xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">'+fields+'</item></channel></rss>'\n    return feedparser.parse(raw.encode()).entries[0]\nr=read('<description>A</description><content:encoded>B</content:encoded><description>C</description>')\nassert [x.value for x in r.content]==['B']\nassert read('<description>only</description>').summary=='only'",
+      "fixed": "6.0.10",
+      "reference": [
+        392,
+        1
+      ],
+      "targets": [
+        {
+          "version": "6.0.9",
+          "line": 391,
+          "count": 1
+        },
+        {
+          "version": "6.0.5",
+          "line": 391,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "40398",
+      "project": "attrs",
+      "path": "src/attr/_make.py",
+      "title": "A callable converter with a false truth value breaks class generation. Honor it during initialization without changing fields that have no converter or ordinary conversions.",
+      "test": "import attrs\nclass Double:\n    def __bool__(self):\n        return False\n    def __call__(self,n):\n        return n*2\n@attrs.define\nclass Sample:\n    n: int=attrs.field(converter=Double())\n    label: str=attrs.field(converter=str)\n    flag: bool=False\ns=Sample(4,7)\nassert (s.n,s.label,s.flag)==(8,'7',False)",
+      "fixed": "24.3.0",
+      "reference": [
+        2094,
+        1
+      ],
+      "targets": [
+        {
+          "version": "24.2.0",
+          "line": 2026,
+          "count": 1
+        },
+        {
+          "version": "24.1.0",
+          "line": 2040,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "41418",
+      "project": "dynaconf",
+      "path": "dynaconf/utils/__init__.py",
+      "title": "Merging a list into a config entry previously set to null crashes. Keep new items, remove the directive, and retain list order and deduplication for existing entries.",
+      "test": "from dynaconf.utils import object_merge\ndef combine(old,mode):\n    return object_merge({'k':old},{'k':[mode,4,6]})['k']\nassert combine(None,'dynaconf_merge') == [4,6]\nassert combine([8,4],'dynaconf_merge_unique') == [8,4,6]\nassert combine(None,'dynaconf_merge_unique') == [4,6]",
+      "fixed": "3.3.2",
+      "reference": [
+        240,
+        1
+      ],
+      "targets": [
+        {
+          "version": "3.3.1",
+          "line": 240,
+          "count": 1
+        },
+        {
+          "version": "3.2.11",
+          "line": 175,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "44354",
+      "project": "urllib3",
+      "path": "src/urllib3/util/url.py",
+      "title": "Getting the network location of a parsed URL loses a port explicitly set to zero. Keep the delimiter and value while preserving hosts without ports and ordinary nonzero ports.",
+      "test": "from urllib3.util import parse_url\ndef netloc(host):\n    return parse_url('http://'+host+'/foo').netloc\nassert netloc('localhost:0')=='localhost:0'\nassert netloc('localhost')=='localhost'\nassert netloc('[::1]:8012')=='[::1]:8012'\nassert netloc('[::1]:0')=='[::1]:0'",
+      "fixed": "2.8.0",
+      "reference": [
+        207,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.7.0",
+          "line": 157,
+          "count": 1
+        },
+        {
+          "version": "2.3.0",
+          "line": 157,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "44991",
+      "project": "werkzeug",
+      "path": "src/werkzeug/urls.py",
+      "title": "Converting an internationalized address into a URI drops the explicitly supplied zero port. Preserve it alongside Unicode host escaping, IPv6 brackets and ordinary addresses.",
+      "test": "from werkzeug.urls import iri_to_uri\nassert iri_to_uri('http://localhost:0/')=='http://localhost:0/'\nassert iri_to_uri('https://café.test:0/café')=='https://xn--caf-dma.test:0/caf%C3%A9'\nassert iri_to_uri('http://[::1]:8080/')=='http://[::1]:8080/'\nassert iri_to_uri('http://localhost/test')=='http://localhost/test'",
+      "fixed": "3.1.9",
+      "reference": [
+        159,
+        1
+      ],
+      "targets": [
+        {
+          "version": "3.1.8",
+          "line": 153,
+          "count": 1
+        },
+        {
+          "version": "3.1.1",
+          "line": 153,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "43627",
+      "project": "requests",
+      "path": "src/requests/cookies.py",
+      "title": "Retrieving a cookie that was set to an empty string incorrectly reports a missing key. Keep the original value and distinguish it from absence in both indexed and defaulted lookups.",
+      "test": "from requests.cookies import RequestsCookieJar\njar=RequestsCookieJar()\njar.set('region','')\njar.set('format','abc')\nassert jar['region']==''\nassert jar.get('region','fallback')==''\nassert jar.get('absent','fallback')=='fallback'\nassert jar['format']=='abc'\ntry:\n    jar['absent']\nexcept KeyError:\n    pass\nelse:\n    raise AssertionError",
+      "fixed": "2.34.0",
+      "reference": [
+        450,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.33.1",
+          "line": 411,
+          "count": 1
+        },
+        {
+          "version": "2.32.2",
+          "line": 411,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "53698",
+      "project": "schema",
+      "path": "schema.py",
+      "title": "An optional schema key implemented by a subclass loses its default when omitted. Apply defaults to derived optionals too, keeping explicit inputs and ordinary optional keys intact.",
+      "test": "from schema import Schema,Optional\nclass Field(Optional):\n    pass\nmodel=Schema({Field('size',default=3):int,Optional('items',default=list):list,Optional('comment'):str})\nassert model.validate({})=={'size':3,'items':[]}\nassert model.validate({'size':0})=={'size':0,'items':[]}\nassert model.validate({'comment':'abc'})['comment']=='abc'",
+      "fixed": "0.7.5",
+      "reference": [
+        429,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.7.4",
+          "line": 420,
+          "count": 1
+        },
+        {
+          "version": "0.7.0",
+          "line": 379,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "51741",
+      "project": "markdown",
+      "path": "markdown/extensions/admonition.py",
+      "title": "Indented material is consumed as a continuation of an admonition after an unrelated element with the same CSS class. Only a div with the admonition class can own that continuation.",
+      "test": "from markdown.extensions.admonition import AdmonitionProcessor\nfrom markdown import Markdown\nimport xml.etree.ElementTree as ET\ndef accepts(tag,cls):\n    parent=ET.Element('section')\n    sibling=ET.SubElement(parent,tag,{'class':cls})\n    selected,_,_=AdmonitionProcessor(Markdown().parser).parse_content(parent,'    body')\n    return selected is sibling\nassert not accepts('pre','admonition')\nassert accepts('div','admonition note')\nassert not accepts('div','warning')\nassert not accepts('p','admonition note')",
+      "fixed": "3.5.1",
+      "reference": [
+        81,
+        1
+      ],
+      "targets": [
+        {
+          "version": "3.4.4",
+          "line": 72,
+          "count": 1
+        },
+        {
+          "version": "3.4.2",
+          "line": 72,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "53905",
+      "project": "trafaret",
+      "path": "trafaret/constructor.py",
+      "title": "An integer schema declared through the shorthand constructor validates a numeric string but leaves it as text. Produce actual integers, including nested fields, while rejecting invalid numbers.",
+      "test": "import trafaret as t\nfrom trafaret.constructor import construct\nnumber=construct(int)\nassert number.check('123')==123\nassert number.check(-4)==-4\nassert construct({'n':int}).check({'n':'05'})=={'n':5}\ntry:\n    number.check('bad')\nexcept t.DataError:\n    pass\nelse:\n    raise AssertionError",
+      "fixed": "2.0.2",
+      "reference": [
+        49,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.0.1",
+          "line": 49,
+          "count": 1
+        },
+        {
+          "version": "2.0.0",
+          "line": 49,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "51813",
+      "project": "marshmallow-dataclass",
+      "path": "marshmallow_dataclass/__init__.py",
+      "title": "Loading an unparameterized built-in set field returns a list instead of a set. Match the typing spelling, collapse duplicate entries and preserve an ordinary list field.",
+      "test": "from marshmallow_dataclass import class_schema\nfrom dataclasses import dataclass\nfrom typing import Set\n@dataclass\nclass Item:\n    values: set\n    expected: Set\n    order: list\ndata=[1,2,1]\nitem=class_schema(Item)().load({'values':data,'expected':data,'order':data})\nassert item.values=={1,2}\nassert item.expected==item.values\nassert item.order==data",
+      "fixed": "8.5.10",
+      "reference": [
+        481,
+        1
+      ],
+      "targets": [
+        {
+          "version": "8.5.9",
+          "line": 481,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "41432",
+      "project": "filetype",
+      "path": "filetype/types/image.py",
+      "title": "The TIFF matcher incorrectly accepts Canon CR2 RAW headers as ordinary TIFF images. Distinguish the RAW marker at byte offset eight while preserving standard little and big endian TIFF headers.",
+      "test": "from filetype.types.image import Tiff\ndef matches(head):\n    return Tiff().match(head+bytes(30))\nassert not matches(b'II*\\x00\\x10\\x00\\x00\\x00CR\\x02\\x00')\nassert matches(b'II*\\x00\\x08\\x00\\x00\\x00')\nassert matches(b'MM\\x00*\\x00\\x00\\x00\\x08')\nassert not matches(b'other')",
+      "fixed": "1.0.8",
+      "reference": [
+        159,
+        2
+      ],
+      "targets": [
+        {
+          "version": "1.0.7",
+          "line": 159,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "21511",
+      "project": "dateparser",
+      "path": "dateparser/conf.py",
+      "title": "Settings validation rejects a valid date order provided as a subclass of the documented text type. Accept derived values without skipping validation of their contents or allowing unrelated types.",
+      "test": "from dateparser.conf import check_settings,settings,SettingValidationError\nclass Order(str):\n    pass\ndef check(value):\n    return check_settings(settings.replace(mod_settings={'DATE_ORDER':value},DATE_ORDER=value))\ncheck(Order('DMY'))\ncheck('YMD')\nfor invalid in [Order('DDD'),47]:\n    try:\n        check(invalid)\n    except SettingValidationError:\n        pass\n    else:\n        raise AssertionError",
+      "fixed": "1.2.1",
+      "reference": [
+        246,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.2.0",
+          "line": 246,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "60001",
+      "project": "pydocstyle",
+      "path": "src/pydocstyle/checker.py",
+      "title": "Checking multiline docstrings with only continued lines crashes because no indentation samples remain. Report no over- or under-indentation in that case and keep detecting ordinary under-indentation.",
+      "test": "from pydocstyle.checker import ConventionChecker\ndef codes(body):\n    source='def f():\\n    '+chr(34)*3+body+chr(34)*3+'\\n'\n    return {v.code for v in ConventionChecker().check_source(source,'example.py')}\nassert not ({'D207','D208'} & codes('A sentence.'+chr(92)+'\\n    '))\nassert 'D207' in codes('A sentence.\\n  Less indented.\\n    ')",
+      "fixed": "5.1.1",
+      "reference": [
+        287,
+        5
+      ],
+      "targets": [
+        {
+          "version": "5.1.0",
+          "line": 287,
+          "count": 4
+        }
+      ]
+    },
+    {
+      "id": "42917",
+      "project": "prettyprinter",
+      "path": "prettyprinter/pretty_stdlib.py",
+      "title": "Pretty-printing a Counter loses its frequency ordering. List the most common items first, respecting insertion order for ties, and leave the Counter untouched.",
+      "test": "from prettyprinter import pformat\nfrom collections import Counter\nvalues=Counter({'z':1,'b':4,'d':4,'a':2})\ntext=pformat(values)\nassert text.index(\"'b'\")<text.index(\"'d'\")<text.index(\"'a'\")<text.index(\"'z'\")\nassert list(values)==['z','b','d','a']\nassert 'Counter' in pformat(Counter())",
+      "fixed": "0.18.0",
+      "reference": [
+        299,
+        5
+      ],
+      "targets": [
+        {
+          "version": "0.17.0",
+          "line": 299,
+          "count": 1
+        },
+        {
+          "version": "0.15.0",
+          "line": 299,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "42920",
+      "project": "pure-eval",
+      "path": "pure_eval/core.py",
+      "title": "Callers cannot index the grouped expressions returned by the evaluator. Return a concrete list with first-seen group order and keep repeated expression nodes grouped together.",
+      "test": "import ast\nfrom pure_eval.core import group_expressions\na,b,c=[ast.parse(s,mode='eval').body for s in ('n','m','n')]\ngroups=group_expressions([(a,1),(b,2),(c,1)])\nassert isinstance(groups,list)\nassert groups[0]==([a,c],1)\nassert groups[1]==([b],2)\nassert group_expressions([])==[]",
+      "fixed": "0.0.3",
+      "reference": [
+        224,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.0.2",
+          "line": 131,
+          "count": 1
+        },
+        {
+          "version": "0.0.1",
+          "line": 133,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "42774",
+      "project": "multidict",
+      "path": "multidict/_multidict_py.py",
+      "title": "Case-insensitive lookups lose a key when a string subclass returns another subclass with a custom hash from lower(). Make equivalent plain text keys and subclass keys interchangeable and preserve multi-value order.",
+      "test": "from multidict._multidict_py import CIMultiDict\nclass Label(str):\n    def lower(self):\n        return Label(super().lower())\n    def __hash__(self):\n        return 41\nd=CIMultiDict([(Label('X-Mode'),12)])\nassert d.get('x-mode')==12\nd.add('X-MODE',55)\nassert d.getall(Label('x-mode'))==[12,55]\nassert d.getall('x-mode')==[12,55]\nassert d.get('absent') is None",
+      "fixed": "7.0.0",
+      "reference": [
+        676,
+        4
+      ],
+      "targets": [
+        {
+          "version": "6.9.1",
+          "line": 670,
+          "count": 1
+        },
+        {
+          "version": "6.6.2",
+          "line": 452,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "51814",
+      "project": "marshmallow-dataclass",
+      "path": "marshmallow_dataclass/__init__.py",
+      "title": "Generating a schema for an unparameterized built-in frozenset crashes. Load it as an immutable set, including empty input, and preserve a typed immutable set field.",
+      "test": "from marshmallow_dataclass import class_schema\nfrom dataclasses import dataclass\nfrom typing import FrozenSet\n@dataclass\nclass Bag:\n    keys: frozenset\n    extra: FrozenSet[int]\nload=class_schema(Bag)().load\nitem=load({'keys':[1,2,1],'extra':['2']})\nassert isinstance(item.keys,frozenset)\nassert item.keys==frozenset([1,2])\nassert item.extra==frozenset([2])\nassert load({'keys':[],'extra':[]}).keys==frozenset()",
+      "fixed": "8.5.10",
+      "reference": [
+        483,
+        1
+      ],
+      "targets": [
+        {
+          "version": "8.5.9",
+          "line": 483,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "53906",
+      "project": "trafaret",
+      "path": "trafaret/constructor.py",
+      "title": "Shorthand schema creation for a floating point field leaves decimal strings unconverted. Convert valid decimals and numeric exponents to floating point without accepting nonnumeric input.",
+      "test": "import trafaret as t\nfrom trafaret.constructor import construct\nfield=construct(float)\nassert field.check('1.5')==1.5\nassert field.check('2e2')==200.0\nassert field.check(-4.2)==-4.2\ntry:\n    field.check('bad')\nexcept t.DataError:\n    pass\nelse:\n    raise AssertionError",
+      "fixed": "2.0.2",
+      "reference": [
+        51,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.0.1",
+          "line": 51,
+          "count": 1
+        },
+        {
+          "version": "2.0.0",
+          "line": 51,
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

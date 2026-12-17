@@ -11,7 +11,7 @@ import { z } from 'zod'
 import type { Config } from './index.ts'
 import { declinesMemory, privateInput } from './intake.ts'
 import { readPatchReceipt, type PatchProblem } from './repair.ts'
-import { parsePatch, type HistoricalPatch } from './patch.ts'
+import { patchDigest, parsePatch, type HistoricalPatch } from './patch.ts'
 import { request, type Evidence } from './reasoner.ts'
 import { revision, dimension, type DevDimension } from './slots.ts'
 import { fingerprint, keySchema, sensitive, type EvidenceAnchor, type FileRef } from './state.ts'
@@ -37,6 +37,8 @@ export interface ObservedToolEvent {
   files?: Promise<FileRef[] | undefined>
   incomplete?: boolean
   edit?: HistoricalPatch
+  check?: string
+  candidate?: string
   confirmed?: boolean
   reviewed?: true
   diagnosedRetry?: true
@@ -50,6 +52,7 @@ export interface TurnTrace {
   userPrompt: string
   patchRevisions?: Map<string, string>
   patchTaskChanged?: boolean
+  shownRepairs?: Set<string>
   verifiedPatchTools?: string[]
   learnPatchFailures?: boolean
   suppressed: boolean
@@ -258,6 +261,8 @@ export function observeToolEvent(trace: TurnTrace, event: SessionEvent<'tool/cal
   // A malformed retry may still have a reliable rejection, but cannot supply an edit.
   const rejection = receipt && !receipt.verified && outcome === 'failed' ? receipt.reason : undefined
   trace.tools.push({
+    ...(receipt?.candidate ? { candidate: receipt.candidate } : {}),
+    ...(receipt?.check ? { check: receipt.check } : {}),
     ...(rejection ? { rejection } : {}),
     ...(receipt?.review ? { reviewed: true } : {}),
     ...(receipt?.review?.basis.stage === 'rejected' ? { diagnosedRetry: true } : {}),
@@ -375,12 +380,13 @@ export async function patchReplay(trace: TurnTrace, { entry, after }: Recalled, 
   const ref = entry.fileRefs?.[0]
   if (!ref || entry.staleFiles?.length) return
   const calls = new Map(trace.tools.slice(after).filter(call =>
-    call.type === 'tool/call' && call.digest === entry.reuseDigest && !call.sensitive).map(call => [call.seq, call]))
+    call.type === 'tool/call' && call.edit && !call.sensitive).map(call => [call.seq, call]))
   for (const result of trace.tools.toReversed()) {
     if (result.callSeq === undefined || result.sensitive || result.incomplete) continue
     if (!result.confirmed && !(requireReceipt ? result.rejection : result.isError)) continue
     const call = calls.get(result.callSeq)
-    if ((await call?.files)?.some(file => file.path === ref.path && file.digest === ref.digest)) return result
+    if (!call?.name || !call.edit || patchDigest(call.name, call.edit, result.check, result.candidate) !== entry.reuseDigest) continue
+    if ((await call.files)?.some(file => file.path === ref.path && file.digest === ref.digest)) return result
   }
 }
 

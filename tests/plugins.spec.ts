@@ -107,10 +107,10 @@ it.each(clients)('persists, corrects, searches, pauses and forgets in isolated %
   expect(recall()).not.toContain('npm test')
 })
 
-it.each(['claude', 'codex'] as const)('expands verification intent and honors a request opt-out in %s', host => {
+it.each(['claude', 'codex'] as const)('uses a literal note search and honors a request opt-out in %s', host => {
   const { run } = isolated()
   run(host, 'mindmem set check Run pnpm test')
-  expect(run(host, '修好了，帮我验证').hookSpecificOutput?.additionalContext).toContain('pnpm test')
+  expect(run(host, '修好了，帮我验证 pnpm').hookSpecificOutput?.additionalContext).toContain('pnpm test')
   expect(run(host, 'Do not use saved memories to verify the test')).toEqual({})
 })
 

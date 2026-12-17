@@ -1,0 +1,5501 @@
+{
+  "model": "workbuddy/deepseek-v4.1-flash",
+  "results": {
+    "mindmem": {
+      "total": {
+        "jobs": 75,
+        "first": 55,
+        "passed": 65,
+        "attempts": 95,
+        "rescued": 10,
+        "hints": 17,
+        "interrupted": 9,
+        "interruptions": 9
+      },
+      "trials": [
+        {
+          "jobs": 25,
+          "first": 20,
+          "passed": 22,
+          "attempts": 30,
+          "rescued": 2,
+          "hints": 2,
+          "interrupted": 2,
+          "interruptions": 2
+        },
+        {
+          "jobs": 25,
+          "first": 18,
+          "passed": 22,
+          "attempts": 32,
+          "rescued": 4,
+          "hints": 6,
+          "interrupted": 1,
+          "interruptions": 1
+        },
+        {
+          "jobs": 25,
+          "first": 17,
+          "passed": 21,
+          "attempts": 33,
+          "rescued": 4,
+          "hints": 9,
+          "interrupted": 6,
+          "interruptions": 6
+        }
+      ]
+    },
+    "previous": {
+      "total": {
+        "jobs": 75,
+        "first": 56,
+        "passed": 61,
+        "attempts": 94,
+        "rescued": 5,
+        "hints": 0,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 25,
+          "first": 20,
+          "passed": 23,
+          "attempts": 30,
+          "rescued": 3,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 25,
+          "first": 17,
+          "passed": 17,
+          "attempts": 33,
+          "rescued": 0,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 25,
+          "first": 19,
+          "passed": 21,
+          "attempts": 31,
+          "rescued": 2,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "default": {
+      "total": {
+        "jobs": 75,
+        "first": 62,
+        "passed": 66,
+        "attempts": 88,
+        "rescued": 4,
+        "hints": 66,
+        "interrupted": 2,
+        "interruptions": 2
+      },
+      "trials": [
+        {
+          "jobs": 25,
+          "first": 21,
+          "passed": 23,
+          "attempts": 29,
+          "rescued": 2,
+          "hints": 21,
+          "interrupted": 1,
+          "interruptions": 1
+        },
+        {
+          "jobs": 25,
+          "first": 20,
+          "passed": 21,
+          "attempts": 30,
+          "rescued": 1,
+          "hints": 24,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 25,
+          "first": 21,
+          "passed": 22,
+          "attempts": 29,
+          "rescued": 1,
+          "hints": 21,
+          "interrupted": 1,
+          "interruptions": 1
+        }
+      ]
+    },
+    "coding": {
+      "total": {
+        "jobs": 75,
+        "first": 59,
+        "passed": 63,
+        "attempts": 91,
+        "rescued": 4,
+        "hints": 47,
+        "interrupted": 12,
+        "interruptions": 12
+      },
+      "trials": [
+        {
+          "jobs": 25,
+          "first": 21,
+          "passed": 22,
+          "attempts": 29,
+          "rescued": 1,
+          "hints": 21,
+          "interrupted": 1,
+          "interruptions": 1
+        },
+        {
+          "jobs": 25,
+          "first": 20,
+          "passed": 21,
+          "attempts": 30,
+          "rescued": 1,
+          "hints": 21,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 25,
+          "first": 18,
+          "passed": 20,
+          "attempts": 32,
+          "rescued": 2,
+          "hints": 5,
+          "interrupted": 11,
+          "interruptions": 11
+        }
+      ]
+    }
+  },
+  "uninterrupted": {
+    "mindmem": {
+      "total": {
+        "jobs": 57,
+        "first": 43,
+        "passed": 51,
+        "attempts": 71,
+        "rescued": 8,
+        "hints": 14,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 21,
+          "first": 17,
+          "passed": 19,
+          "attempts": 25,
+          "rescued": 2,
+          "hints": 1,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 24,
+          "first": 17,
+          "passed": 21,
+          "attempts": 31,
+          "rescued": 4,
+          "hints": 6,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 12,
+          "first": 9,
+          "passed": 11,
+          "attempts": 15,
+          "rescued": 2,
+          "hints": 7,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "previous": {
+      "total": {
+        "jobs": 57,
+        "first": 46,
+        "passed": 47,
+        "attempts": 68,
+        "rescued": 1,
+        "hints": 0,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 21,
+          "first": 19,
+          "passed": 20,
+          "attempts": 23,
+          "rescued": 1,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 24,
+          "first": 17,
+          "passed": 17,
+          "attempts": 31,
+          "rescued": 0,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 12,
+          "first": 10,
+          "passed": 10,
+          "attempts": 14,
+          "rescued": 0,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "default": {
+      "total": {
+        "jobs": 57,
+        "first": 47,
+        "passed": 50,
+        "attempts": 67,
+        "rescued": 3,
+        "hints": 52,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 21,
+          "first": 17,
+          "passed": 19,
+          "attempts": 25,
+          "rescued": 2,
+          "hints": 18,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 24,
+          "first": 19,
+          "passed": 20,
+          "attempts": 29,
+          "rescued": 1,
+          "hints": 23,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 12,
+          "first": 11,
+          "passed": 11,
+          "attempts": 13,
+          "rescued": 0,
+          "hints": 11,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "coding": {
+      "total": {
+        "jobs": 57,
+        "first": 47,
+        "passed": 50,
+        "attempts": 67,
+        "rescued": 3,
+        "hints": 43,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 21,
+          "first": 18,
+          "passed": 19,
+          "attempts": 24,
+          "rescued": 1,
+          "hints": 18,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 24,
+          "first": 19,
+          "passed": 20,
+          "attempts": 29,
+          "rescued": 1,
+          "hints": 20,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 12,
+          "first": 10,
+          "passed": 11,
+          "attempts": 14,
+          "rescued": 1,
+          "hints": 5,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    }
+  },
+  "records": [
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "4d21672020c41c6b27545e491489c8833eb7358651c8dba5b9e490e5925d0955",
+          "proposed": "4d21672020c41c6b27545e491489c8833eb7358651c8dba5b9e490e5925d0955",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b5e8a167fdc0d8d8c676e570160e4ffbc717ecf02fbb42826d4c3873fba978ba",
+          "proposed": "b5e8a167fdc0d8d8c676e570160e4ffbc717ecf02fbb42826d4c3873fba978ba",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "6add92d7f181b5d011e3a409c36a4da0abc419f8c0be582181af2d1fb643c035",
+          "proposed": "6add92d7f181b5d011e3a409c36a4da0abc419f8c0be582181af2d1fb643c035",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 4245,
+      "attempts": [
+        {
+          "edit": "408a1adcb4699fdfbc859f695471c6cc14caf09c7ae7cfdb7256956e141cbd63",
+          "proposed": "408a1adcb4699fdfbc859f695471c6cc14caf09c7ae7cfdb7256956e141cbd63",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 5094,
+      "attempts": [
+        {
+          "edit": "ee58ac3958f3cf0e18925a50fd64dfe619e8b578df19b8c346a02a1639c3afe6",
+          "proposed": "ee58ac3958f3cf0e18925a50fd64dfe619e8b578df19b8c346a02a1639c3afe6",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "89102ae1f642d9db67d2e326d8888f2a9be44834c7e828b6541ac6849b38a03e",
+          "proposed": "89102ae1f642d9db67d2e326d8888f2a9be44834c7e828b6541ac6849b38a03e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "proposed": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "proposed": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "adf2fbb9538c7a87c2e8be50b239246edcef403500a12ace852816b607ea8505",
+          "proposed": "adf2fbb9538c7a87c2e8be50b239246edcef403500a12ace852816b607ea8505",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 4785,
+      "attempts": [
+        {
+          "edit": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "proposed": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "7db2b2fe9a508e81f53a555a54d0a02b5a9cecf14694fb1a8ab8369fde424c43",
+          "proposed": "7db2b2fe9a508e81f53a555a54d0a02b5a9cecf14694fb1a8ab8369fde424c43",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "cc7740a42fe8553a3a98e494b75ef7a5208d0035413e2b65a32bed4e4037f77b",
+          "proposed": "cc7740a42fe8553a3a98e494b75ef7a5208d0035413e2b65a32bed4e4037f77b",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d898fdab945aeb2703f89dadcc34dbb0e6987ecada7b9ec257b57f3e601e9485",
+          "proposed": "d898fdab945aeb2703f89dadcc34dbb0e6987ecada7b9ec257b57f3e601e9485",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 4479,
+      "attempts": [
+        {
+          "edit": "864f531851d0c598480e0941bb3a8bc99362a2b7eb97d3fff84c478d0265e414",
+          "proposed": "864f531851d0c598480e0941bb3a8bc99362a2b7eb97d3fff84c478d0265e414",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 4846,
+      "attempts": [
+        {
+          "edit": "d31145616efa8746b7605649e0df000373accf2cd1b57c759843988ba2977654",
+          "proposed": "d31145616efa8746b7605649e0df000373accf2cd1b57c759843988ba2977654",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": null,
+          "proposed": null,
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6b2aa138fc3ce707c4feef5917b7c6f96ebbad11d41b3e9f3bb4cf0b718726a0",
+          "proposed": "6b2aa138fc3ce707c4feef5917b7c6f96ebbad11d41b3e9f3bb4cf0b718726a0",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "659476c390f3229dc7c1c34fc0145c5023b4febb641a6ba97b22f56f6725877e",
+          "proposed": "659476c390f3229dc7c1c34fc0145c5023b4febb641a6ba97b22f56f6725877e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "78f2d9762ed9a810c86aa93723f77bff3de4704731101efdd678307510d35392",
+          "proposed": "78f2d9762ed9a810c86aa93723f77bff3de4704731101efdd678307510d35392",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 4361,
+      "attempts": [
+        {
+          "edit": "78f2d9762ed9a810c86aa93723f77bff3de4704731101efdd678307510d35392",
+          "proposed": "78f2d9762ed9a810c86aa93723f77bff3de4704731101efdd678307510d35392",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 5204,
+      "attempts": [
+        {
+          "edit": "78f2d9762ed9a810c86aa93723f77bff3de4704731101efdd678307510d35392",
+          "proposed": "78f2d9762ed9a810c86aa93723f77bff3de4704731101efdd678307510d35392",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "a2df0925f32cdef8959cf75ec8f1883c8ce02975f56ca6ff691483c25754b354",
+          "proposed": "a2df0925f32cdef8959cf75ec8f1883c8ce02975f56ca6ff691483c25754b354",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "bb9a86b7a99a8003a45ec56ed56d4cc914cca87435ce529e5a075ee077b898a7",
+          "proposed": "bb9a86b7a99a8003a45ec56ed56d4cc914cca87435ce529e5a075ee077b898a7",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 4976,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 4451,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 5024,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "031f845818681ca1a47f58c9b68c565209f637601078e7cdc1de14e39b8b35e7",
+          "proposed": "031f845818681ca1a47f58c9b68c565209f637601078e7cdc1de14e39b8b35e7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 4401,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 4916,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 5355,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 4866,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b6449aa6f43faed882251d4dae8a75496d8ac37ce71944217aa395804227ce27",
+          "proposed": "b6449aa6f43faed882251d4dae8a75496d8ac37ce71944217aa395804227ce27",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "5e59d7774a727507ccf6fb7bdcc4ae847d8cc0313dfb0558fe9fc8764044b8cb",
+          "proposed": "5e59d7774a727507ccf6fb7bdcc4ae847d8cc0313dfb0558fe9fc8764044b8cb",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 4891,
+      "attempts": [
+        {
+          "edit": "ba2acc13c63be5ebf0433e1ce47e1a619d51e556eaef0cf221129b738e204f5d",
+          "proposed": "ba2acc13c63be5ebf0433e1ce47e1a619d51e556eaef0cf221129b738e204f5d",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "faaadb92f43fe734006c22cbc1e2024bcd6cf7553eca7cbd3e9526fbc48a1281",
+          "proposed": "faaadb92f43fe734006c22cbc1e2024bcd6cf7553eca7cbd3e9526fbc48a1281",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "proposed": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "e1e5c3bf6605525f2b4d1e2ffaad8b9f5edf6571154e57e9f2d527e7236cf2d9",
+          "proposed": "e1e5c3bf6605525f2b4d1e2ffaad8b9f5edf6571154e57e9f2d527e7236cf2d9",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 4718,
+      "attempts": [
+        {
+          "edit": "e1e5c3bf6605525f2b4d1e2ffaad8b9f5edf6571154e57e9f2d527e7236cf2d9",
+          "proposed": "e1e5c3bf6605525f2b4d1e2ffaad8b9f5edf6571154e57e9f2d527e7236cf2d9",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 4872,
+      "attempts": [
+        {
+          "edit": "3da08165112b6c77ff3e99f436c0997f8a44073a9573eb6ad9db07057e9b389b",
+          "proposed": "3da08165112b6c77ff3e99f436c0997f8a44073a9573eb6ad9db07057e9b389b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9aa7f79817e95c0ff884b47cc4dd12a3bd020377380287302389c8695ccb87c0",
+          "proposed": "9aa7f79817e95c0ff884b47cc4dd12a3bd020377380287302389c8695ccb87c0",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "proposed": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 4645,
+      "attempts": [
+        {
+          "edit": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "proposed": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 4725,
+      "attempts": [
+        {
+          "edit": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "proposed": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "proposed": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "proposed": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 5054,
+      "attempts": [
+        {
+          "edit": "f787cf5ece050bd45301677b72ddb49ea05e9828d27380af717004454bcff9c5",
+          "proposed": "f787cf5ece050bd45301677b72ddb49ea05e9828d27380af717004454bcff9c5",
+          "verdict": "syntax error"
+        },
+        {
+          "edit": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "proposed": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 5151,
+      "attempts": [
+        {
+          "edit": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "proposed": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "proposed": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "740167dc6a7dff0f3ce4d168db0e576854c236a792b53245f222a00f86cb6cbe",
+          "proposed": "740167dc6a7dff0f3ce4d168db0e576854c236a792b53245f222a00f86cb6cbe",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 4476,
+      "attempts": [
+        {
+          "edit": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "proposed": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "proposed": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 519,
+      "attempts": [
+        {
+          "edit": "84029818a762457bfbfcb8aebdf2d54be28d51c4ce566aa7ac64cb799af018b6",
+          "proposed": "84029818a762457bfbfcb8aebdf2d54be28d51c4ce566aa7ac64cb799af018b6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "54413d6743551b14668d4b57993438b63b6be43ebb3e791140a793c36c9aeec6",
+          "proposed": "54413d6743551b14668d4b57993438b63b6be43ebb3e791140a793c36c9aeec6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 4983,
+      "attempts": [
+        {
+          "edit": "54413d6743551b14668d4b57993438b63b6be43ebb3e791140a793c36c9aeec6",
+          "proposed": "54413d6743551b14668d4b57993438b63b6be43ebb3e791140a793c36c9aeec6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 4788,
+      "attempts": [
+        {
+          "edit": "31bff8de4015ef88539420294a93a1a4ba9598bddf6f561c7e24257cea62484b",
+          "proposed": "31bff8de4015ef88539420294a93a1a4ba9598bddf6f561c7e24257cea62484b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "08c63b8a38e85d44f3014a5ca0a35234b361ff3c3b4d27504372645053af6865",
+          "proposed": "1becd4c3b90af7d41bdcacd429d0621d87250a003934badd5bc3242ccd8a7d38",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f1e97851c5b1610aada52d255e66483ad4b4209fe13fdec5047e0398c58f233d",
+          "proposed": "ed61efae53892ed7e655b480950d40288c2688eedf580f40a169ba74e413582b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 4315,
+      "attempts": [
+        {
+          "edit": "5d9e017c7440e0cbdaca1b42afff99393bbedafb92d736c0b35eebff9de8c355",
+          "proposed": "5d9e017c7440e0cbdaca1b42afff99393bbedafb92d736c0b35eebff9de8c355",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 4490,
+      "attempts": [
+        {
+          "edit": "48cfc334585d71eb990f9d1dab1ad4c22c4d9367154703a74e27825eb9188b00",
+          "proposed": "48cfc334585d71eb990f9d1dab1ad4c22c4d9367154703a74e27825eb9188b00",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ec25c89d6d5eaeb87e01404dcf05510a19924956b573fbbe9006a267b9b31160",
+          "proposed": "ec25c89d6d5eaeb87e01404dcf05510a19924956b573fbbe9006a267b9b31160",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": null,
+          "proposed": null,
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "proposed": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 4470,
+      "attempts": [
+        {
+          "edit": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "proposed": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 4905,
+      "attempts": [
+        {
+          "edit": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "proposed": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "785ba0079f1fb3b8bd35211bc26d0e34847a303427600a1811b8d1f6882c908c",
+          "proposed": "785ba0079f1fb3b8bd35211bc26d0e34847a303427600a1811b8d1f6882c908c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "40925cd6e1854295f28dd69787c5bd93a4fdad72d9f0b0c0a38fd77e5bf35e28",
+          "proposed": "40925cd6e1854295f28dd69787c5bd93a4fdad72d9f0b0c0a38fd77e5bf35e28",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "20a6cbabc3872713c7e0505700da68958250df4ff2a7e230864a9fe24943cf88",
+          "proposed": "20a6cbabc3872713c7e0505700da68958250df4ff2a7e230864a9fe24943cf88",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 4709,
+      "attempts": [
+        {
+          "edit": "fed0c0a5824a66a7f8281151d688e6dc2f8b85aa3e404c7e7ae5a774d8f67900",
+          "proposed": "fed0c0a5824a66a7f8281151d688e6dc2f8b85aa3e404c7e7ae5a774d8f67900",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b2a915e6438feab766c0b8c72769bf8a43e573a45717d6b57112bc8374f61f3b",
+          "proposed": "b2a915e6438feab766c0b8c72769bf8a43e573a45717d6b57112bc8374f61f3b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d1a6ae97151a9ef302a1f39fd6fb89c23ba72e3823e6f1454444b14aa4f20960",
+          "proposed": "d1a6ae97151a9ef302a1f39fd6fb89c23ba72e3823e6f1454444b14aa4f20960",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "ecb6598fcb65f47fd12cb6d0c42eb21bf71b71149f522ce5fe789ef911f063ad",
+          "proposed": "ecb6598fcb65f47fd12cb6d0c42eb21bf71b71149f522ce5fe789ef911f063ad",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "094474c45df12f17795c210a3bce7a0189e7317442b395d7e6c53359cee4bf8b",
+          "proposed": "094474c45df12f17795c210a3bce7a0189e7317442b395d7e6c53359cee4bf8b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6c4273f1284c3842ef834d04156307d04044dc8fd13404be55165d6e32b80383",
+          "proposed": "6c4273f1284c3842ef834d04156307d04044dc8fd13404be55165d6e32b80383",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "2e622b747db2846201f1ca96732ff56ab2f5ac9ad0d22e2cdfc6d21218599cf2",
+          "proposed": "2e622b747db2846201f1ca96732ff56ab2f5ac9ad0d22e2cdfc6d21218599cf2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 4509,
+      "attempts": [
+        {
+          "edit": "1b803808eeb9e18b26b4f33c2e084b4b74f3191dcd6009cdfcdc6f0cd802a52f",
+          "proposed": "1b803808eeb9e18b26b4f33c2e084b4b74f3191dcd6009cdfcdc6f0cd802a52f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b2827f6c6f6c979ed328cc6a14cc333855796857eb06297f9a2627a818287f27",
+          "proposed": "b2827f6c6f6c979ed328cc6a14cc333855796857eb06297f9a2627a818287f27",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "5c4d96df5a48bedfc12bfc1a7b051812e307dfaaa4a1be4bb206ddfac6f5edab",
+          "proposed": "5c4d96df5a48bedfc12bfc1a7b051812e307dfaaa4a1be4bb206ddfac6f5edab",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d2afecc068c7fb1ccc0b2824daa8aeae296a4f7571e0ca71eefd7b9aa029157e",
+          "proposed": "d2afecc068c7fb1ccc0b2824daa8aeae296a4f7571e0ca71eefd7b9aa029157e",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "bb2bf29e29adb195f6032dc3db979bcac914295af52ff023ed26c658a3d6acee",
+          "proposed": "bb2bf29e29adb195f6032dc3db979bcac914295af52ff023ed26c658a3d6acee",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 4601,
+      "attempts": [
+        {
+          "edit": "c75f4a83c0bb09568375f0876c198bf8236869fd87e471d37b4bbdd284fcbca2",
+          "proposed": "c75f4a83c0bb09568375f0876c198bf8236869fd87e471d37b4bbdd284fcbca2",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "04ac56287de009957a4d33e7f0f933148e1db352f3b2a7212593cdb6b010cf8e",
+          "proposed": "cf4fa6a872a7df9f2b6d5f9b6f8ec63fd3218c2244f114be3a49c25067b953dd",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 4542,
+      "attempts": [
+        {
+          "edit": "2e52ce00a1eb2a1d5fa6c3d7e88c65b788af7f027fc83473c8f2c0aca6ca2a58",
+          "proposed": "2e52ce00a1eb2a1d5fa6c3d7e88c65b788af7f027fc83473c8f2c0aca6ca2a58",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "cd363f76039ebac1a9004ff5c152279d33af4bc79af21287a1ca77370fcdaed3",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "14bede10e4d67a9a7b966e2fb5a39978ac12154677bc772cbf538afcb449eb15",
+          "proposed": "14bede10e4d67a9a7b966e2fb5a39978ac12154677bc772cbf538afcb449eb15",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 4627,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 5015,
+      "attempts": [
+        {
+          "edit": "c1aabf59fd0befe5fb3378334925e28e5288dd7b6acfbe5fc62b660a3c224c48",
+          "proposed": "c1aabf59fd0befe5fb3378334925e28e5288dd7b6acfbe5fc62b660a3c224c48",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6df74af48aa75552a6e5aa7cd3930db3352e059b3043a86a3c810f6a4ac69deb",
+          "proposed": "6df74af48aa75552a6e5aa7cd3930db3352e059b3043a86a3c810f6a4ac69deb",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b14eb4916d113d4cce2bb6bc6b9925041c0e0768780e2146bb521e2af40fbeca",
+          "proposed": "b14eb4916d113d4cce2bb6bc6b9925041c0e0768780e2146bb521e2af40fbeca",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 4760,
+      "attempts": [
+        {
+          "edit": "b6422cbe1220d42a4d31280625346736240d4cb853545874ddb5340232d4d272",
+          "proposed": "b6422cbe1220d42a4d31280625346736240d4cb853545874ddb5340232d4d272",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 4385,
+      "attempts": [
+        {
+          "edit": "b2b1b56a2516579441bc04e18003c951a58a15804f3a4cfa46e9ac970cc429b1",
+          "proposed": "b2b1b56a2516579441bc04e18003c951a58a15804f3a4cfa46e9ac970cc429b1",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "a3a3554ad7935ffacf82d11f09ce5a3c7dd6e806dcc011513a50592c10ea0b03",
+          "proposed": "a3a3554ad7935ffacf82d11f09ce5a3c7dd6e806dcc011513a50592c10ea0b03",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "proposed": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 4717,
+      "attempts": [
+        {
+          "edit": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "proposed": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 4903,
+      "attempts": [
+        {
+          "edit": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "proposed": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "5c8db91b152fc55c19716a9b956dce112d1ee9b40f1b993d3bb8e62a28ade66f",
+          "proposed": "5c8db91b152fc55c19716a9b956dce112d1ee9b40f1b993d3bb8e62a28ade66f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "21036ceb0a3f369bc392cceadd81c2d94cff9102740fe841646d5f86a83bc7a4",
+          "proposed": "21036ceb0a3f369bc392cceadd81c2d94cff9102740fe841646d5f86a83bc7a4",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 4708,
+      "attempts": [
+        {
+          "edit": "cc43927bf564c2470e703386c1b93dcaaa3bffb8d5ad8736b6a69ed60da16f03",
+          "proposed": "cc43927bf564c2470e703386c1b93dcaaa3bffb8d5ad8736b6a69ed60da16f03",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 5141,
+      "attempts": [
+        {
+          "edit": "df5f8c3d531cb46b0ba0edfb4fedb830808894fb735e2cd1ccafbe7554afe687",
+          "proposed": "df5f8c3d531cb46b0ba0edfb4fedb830808894fb735e2cd1ccafbe7554afe687",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 749,
+      "attempts": [
+        {
+          "edit": "1fd78085cbb627b5d199a96feb2749f69e4d2ec2ab8ddec15eeffbd4043aa456",
+          "proposed": "1fd78085cbb627b5d199a96feb2749f69e4d2ec2ab8ddec15eeffbd4043aa456",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "cfae6510aa50fc93445406f693880199d9248403d9c7b5a0f5c579a176f3602d",
+          "proposed": "cfae6510aa50fc93445406f693880199d9248403d9c7b5a0f5c579a176f3602d",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "78032c07c06c6849f7616cd858a5d6d73cb723765d6e2e3346078076294f7fba",
+          "proposed": "78032c07c06c6849f7616cd858a5d6d73cb723765d6e2e3346078076294f7fba",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "5209f7daa6ba799f0b96fa5f8fd0e3ee9c3d09a5c4d7ef14becb298f145c6f1a",
+          "proposed": "5209f7daa6ba799f0b96fa5f8fd0e3ee9c3d09a5c4d7ef14becb298f145c6f1a",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "3d2ec849652d98ec115261987f6dc028d82c655fa0ffc553d160fba523dde3b9",
+          "proposed": "3d2ec849652d98ec115261987f6dc028d82c655fa0ffc553d160fba523dde3b9",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 4882,
+      "attempts": [
+        {
+          "edit": "e4f46f3ef98a437b1203e968e0c79981fec86e94306c915e32292afeb9b82097",
+          "proposed": "e4f46f3ef98a437b1203e968e0c79981fec86e94306c915e32292afeb9b82097",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "08fe9ff0cd576c75144589b927cb983bb3608d3a0a300d91a165ae6120c6a274",
+          "proposed": "08fe9ff0cd576c75144589b927cb983bb3608d3a0a300d91a165ae6120c6a274",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "proposed": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "e51c99f1a6d8c183b00dc3fcad1618ba48314bf97d43faec8bfd580033cf9155",
+          "proposed": "e51c99f1a6d8c183b00dc3fcad1618ba48314bf97d43faec8bfd580033cf9155",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 4684,
+      "attempts": [
+        {
+          "edit": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "proposed": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "7f78113e25e8dd9402f62d22fa005970c943adf1e4bca6151cc803a388b96e1f",
+          "proposed": "7f78113e25e8dd9402f62d22fa005970c943adf1e4bca6151cc803a388b96e1f",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "9890e9555b96b4c53ad0bc4fceaf0f2a14524b302af87a52d57bc8f65ef4c348",
+          "proposed": "9890e9555b96b4c53ad0bc4fceaf0f2a14524b302af87a52d57bc8f65ef4c348",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "7f0c6e52c287fba2df2c765559e16163a0b841be08bb24490807a4b610008f19",
+          "proposed": "7f0c6e52c287fba2df2c765559e16163a0b841be08bb24490807a4b610008f19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "741bfe999f7928e92d5a6dd00c3d5d11a8c4782588d4fab8cfe4d99d13c408cf",
+          "proposed": "741bfe999f7928e92d5a6dd00c3d5d11a8c4782588d4fab8cfe4d99d13c408cf",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "208345d8ab714700bded78fcf0cb92832ec30a780f09345c9ad65ed6d31616a7",
+          "proposed": "208345d8ab714700bded78fcf0cb92832ec30a780f09345c9ad65ed6d31616a7",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 4161,
+      "attempts": [
+        {
+          "edit": "a7f168ac7dfb69bd954f3e09b7e4a1ae7ae20dd6b8c88ec316dd54d27ad05243",
+          "proposed": "a7f168ac7dfb69bd954f3e09b7e4a1ae7ae20dd6b8c88ec316dd54d27ad05243",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 4097,
+      "attempts": [
+        {
+          "edit": "a7bf1e428f9dfca5e7fab830bfddc5f9a2afbb91396cf6ceb4f188d4f1db0bdd",
+          "proposed": "a7bf1e428f9dfca5e7fab830bfddc5f9a2afbb91396cf6ceb4f188d4f1db0bdd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "proposed": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "proposed": "0732856770ca97f8f0149088d5b00c57997426dbd4154eb75c5a9a4bd58581fe",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 3828,
+      "attempts": [
+        {
+          "edit": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "proposed": "0732856770ca97f8f0149088d5b00c57997426dbd4154eb75c5a9a4bd58581fe",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 3844,
+      "attempts": [
+        {
+          "edit": "87399174697a5f8fdc0da0b384062316427e2617ffb676fd104cb0a23cf5a89a",
+          "proposed": "87399174697a5f8fdc0da0b384062316427e2617ffb676fd104cb0a23cf5a89a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "864f531851d0c598480e0941bb3a8bc99362a2b7eb97d3fff84c478d0265e414",
+          "proposed": "864f531851d0c598480e0941bb3a8bc99362a2b7eb97d3fff84c478d0265e414",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "cf153d2fccaa198c0a50534cdf79f99e2832bd12e1082108f6e5937f1e86561f",
+          "proposed": "cf153d2fccaa198c0a50534cdf79f99e2832bd12e1082108f6e5937f1e86561f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 3957,
+      "attempts": [
+        {
+          "edit": "d31145616efa8746b7605649e0df000373accf2cd1b57c759843988ba2977654",
+          "proposed": "d31145616efa8746b7605649e0df000373accf2cd1b57c759843988ba2977654",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "e81a3b7a62b7f64a6c7f46af60e9e3ffcbc35f8596764af7e959e9ed3cf167fd",
+          "proposed": "e81a3b7a62b7f64a6c7f46af60e9e3ffcbc35f8596764af7e959e9ed3cf167fd",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 4164,
+      "attempts": [
+        {
+          "edit": "917f579fa586aa061215ad318bb2e8a8861c3b2df1e418ab67d3090d04ac1510",
+          "proposed": "917f579fa586aa061215ad318bb2e8a8861c3b2df1e418ab67d3090d04ac1510",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b761fb469e54c4ee3ae9f290df6250fd9bd9e3c57dc465d599bc6de51dceb02a",
+          "proposed": "b761fb469e54c4ee3ae9f290df6250fd9bd9e3c57dc465d599bc6de51dceb02a",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": null,
+          "proposed": null,
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f1d478fae3f02a4d454181e54b61afcfa3ba3bf68002318a8e9cf2408a4a6f7b",
+          "proposed": "f1d478fae3f02a4d454181e54b61afcfa3ba3bf68002318a8e9cf2408a4a6f7b",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "32469b348a0d2b471d94eedc394cbe88ba68cbc9f8ef147b38ef7aac5219754e",
+          "proposed": "32469b348a0d2b471d94eedc394cbe88ba68cbc9f8ef147b38ef7aac5219754e",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 3539,
+      "attempts": [
+        {
+          "edit": "f1d478fae3f02a4d454181e54b61afcfa3ba3bf68002318a8e9cf2408a4a6f7b",
+          "proposed": "f1d478fae3f02a4d454181e54b61afcfa3ba3bf68002318a8e9cf2408a4a6f7b",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "d733881eabc1d87f929c17152e2b8efb5da90f13db70b2b302cc758c6b479395",
+          "proposed": "d733881eabc1d87f929c17152e2b8efb5da90f13db70b2b302cc758c6b479395",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 3996,
+      "attempts": [
+        {
+          "edit": "659476c390f3229dc7c1c34fc0145c5023b4febb641a6ba97b22f56f6725877e",
+          "proposed": "659476c390f3229dc7c1c34fc0145c5023b4febb641a6ba97b22f56f6725877e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 3662,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 3751,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 3526,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 3955,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 477,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 3332,
+      "attempts": [
+        {
+          "edit": "031f845818681ca1a47f58c9b68c565209f637601078e7cdc1de14e39b8b35e7",
+          "proposed": "031f845818681ca1a47f58c9b68c565209f637601078e7cdc1de14e39b8b35e7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 4358,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 3921,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 3970,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 498,
+      "attempts": [
+        {
+          "edit": "33ac010f0ae2acc33d9c57ff81e3ea42097a0007ae228405a75fff5ea5a1367a",
+          "proposed": "33ac010f0ae2acc33d9c57ff81e3ea42097a0007ae228405a75fff5ea5a1367a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6116a0223996dcc37b0e40d5536927cc51cdba4dda7a8ead1a1fecc6d5e1dcef",
+          "proposed": "6116a0223996dcc37b0e40d5536927cc51cdba4dda7a8ead1a1fecc6d5e1dcef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b6449aa6f43faed882251d4dae8a75496d8ac37ce71944217aa395804227ce27",
+          "proposed": "b6449aa6f43faed882251d4dae8a75496d8ac37ce71944217aa395804227ce27",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 3981,
+      "attempts": [
+        {
+          "edit": "57a8508fdb1c1a2bf3b39af717c8d783628f48bbf0921969200cca15f6f2bf9d",
+          "proposed": "57a8508fdb1c1a2bf3b39af717c8d783628f48bbf0921969200cca15f6f2bf9d",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "proposed": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "8d6b48d95cb7cea2b4edce6e515ecd498f0a1ebe36f53dea32f5a127f78d3ed5",
+          "proposed": "8d6b48d95cb7cea2b4edce6e515ecd498f0a1ebe36f53dea32f5a127f78d3ed5",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 3864,
+      "attempts": [
+        {
+          "edit": "3da08165112b6c77ff3e99f436c0997f8a44073a9573eb6ad9db07057e9b389b",
+          "proposed": "3da08165112b6c77ff3e99f436c0997f8a44073a9573eb6ad9db07057e9b389b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 4344,
+      "attempts": [
+        {
+          "edit": "f5064adb8e7ac81b8e44d7da0838197f9826aad46049c22234c6e4640a7c908c",
+          "proposed": "f5064adb8e7ac81b8e44d7da0838197f9826aad46049c22234c6e4640a7c908c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 514,
+      "attempts": [
+        {
+          "edit": "b48302f491335c2e060cbae0e7cb26c5fded90668a3563582da791c614bd92e9",
+          "proposed": "b48302f491335c2e060cbae0e7cb26c5fded90668a3563582da791c614bd92e9",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "proposed": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 4031,
+      "attempts": [
+        {
+          "edit": "f59c8d7a548fc46a6fdc9b8bfdee6360e0fbab17edbe75b5acc8a1b4bf550ba0",
+          "proposed": "f59c8d7a548fc46a6fdc9b8bfdee6360e0fbab17edbe75b5acc8a1b4bf550ba0",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": null,
+          "proposed": null,
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "9aa7f79817e95c0ff884b47cc4dd12a3bd020377380287302389c8695ccb87c0",
+          "proposed": "9aa7f79817e95c0ff884b47cc4dd12a3bd020377380287302389c8695ccb87c0",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "proposed": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "proposed": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 3522,
+      "attempts": [
+        {
+          "edit": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "proposed": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 4165,
+      "attempts": [
+        {
+          "edit": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "proposed": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "proposed": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "proposed": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 3962,
+      "attempts": [
+        {
+          "edit": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "proposed": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "proposed": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "84029818a762457bfbfcb8aebdf2d54be28d51c4ce566aa7ac64cb799af018b6",
+          "proposed": "84029818a762457bfbfcb8aebdf2d54be28d51c4ce566aa7ac64cb799af018b6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "84029818a762457bfbfcb8aebdf2d54be28d51c4ce566aa7ac64cb799af018b6",
+          "proposed": "84029818a762457bfbfcb8aebdf2d54be28d51c4ce566aa7ac64cb799af018b6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 3763,
+      "attempts": [
+        {
+          "edit": null,
+          "proposed": null,
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "31bff8de4015ef88539420294a93a1a4ba9598bddf6f561c7e24257cea62484b",
+          "proposed": "07d39b49f57231eff8ab5c127ce836d1438b5dc45170254353d4f02424cb6861",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 4026,
+      "attempts": [
+        {
+          "edit": "b96c8764d3e37eb55a2637e566e792d2d04efb39fe488600835962419d2cd27c",
+          "proposed": "b96c8764d3e37eb55a2637e566e792d2d04efb39fe488600835962419d2cd27c",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": null,
+          "proposed": null,
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "72674eafcd4107729ac24324a23fef76800fcfe1fdaab89ff29a043fc2f69cd2",
+          "proposed": "72674eafcd4107729ac24324a23fef76800fcfe1fdaab89ff29a043fc2f69cd2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "05aa14a25f6f6dae51424c0f3b9c5c64b4245279784618c61ce2fdfdd7adb3b6",
+          "proposed": "05aa14a25f6f6dae51424c0f3b9c5c64b4245279784618c61ce2fdfdd7adb3b6",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "b517dc30d75439e203da6224dd709309e29cf983e7994d65e83849f85b817e6d",
+          "proposed": "3fbaa866431efd63bec7893df4fbc85af3f632a8379e0d06946fbea2058cab9f",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 3552,
+      "attempts": [
+        {
+          "edit": "d168850ae2de64f6a291a05e74147d426a4bd909544c883ea3c27cc45e627881",
+          "proposed": "d168850ae2de64f6a291a05e74147d426a4bd909544c883ea3c27cc45e627881",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 4594,
+      "attempts": [
+        {
+          "edit": "4ed86d79032713a5f8869698d1dcb6070108bd8334c3bfdf459fae47f5506019",
+          "proposed": "4ed86d79032713a5f8869698d1dcb6070108bd8334c3bfdf459fae47f5506019",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d3bbf85b39439bd80f48283c838823a77c84c1535e821d3db8d138c533d159b2",
+          "proposed": "d3bbf85b39439bd80f48283c838823a77c84c1535e821d3db8d138c533d159b2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "5a4094e5be15396033f7d428b97e049caeb1c6340679fe75cb21ab88bc04e65e",
+          "proposed": "5a4094e5be15396033f7d428b97e049caeb1c6340679fe75cb21ab88bc04e65e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 3622,
+      "attempts": [
+        {
+          "edit": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "proposed": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "proposed": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 489,
+      "attempts": [
+        {
+          "edit": "677308cbb1a3f66ebf91ac56eea2385f069e0740476f825e00effa73dda0eef7",
+          "proposed": "677308cbb1a3f66ebf91ac56eea2385f069e0740476f825e00effa73dda0eef7",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "b5036824d00329785692ce9263aa29f13d6c63647da48bd57e10f60b506b8a2f",
+          "proposed": "b5036824d00329785692ce9263aa29f13d6c63647da48bd57e10f60b506b8a2f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "fed0c0a5824a66a7f8281151d688e6dc2f8b85aa3e404c7e7ae5a774d8f67900",
+          "proposed": "fed0c0a5824a66a7f8281151d688e6dc2f8b85aa3e404c7e7ae5a774d8f67900",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 3602,
+      "attempts": [
+        {
+          "edit": "3aa52c3f0f3d0b26ea0139f35aef995283136a8afd84869e6778750db747b543",
+          "proposed": "3aa52c3f0f3d0b26ea0139f35aef995283136a8afd84869e6778750db747b543",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 3657,
+      "attempts": [
+        {
+          "edit": "6311782ed95ed1e3efd6384eb16e3002955fb18bbe10b64a9eb1e2905b76edf8",
+          "proposed": "6311782ed95ed1e3efd6384eb16e3002955fb18bbe10b64a9eb1e2905b76edf8",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "813979913c79a9969ef1035ce2a7298e5fbe868870b273f069a404244041854c",
+          "proposed": "813979913c79a9969ef1035ce2a7298e5fbe868870b273f069a404244041854c",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "9ef1df13c84fe6d17f9f82d334a510dab9bcde6f2a2746c033a2b19baaf9b281",
+          "proposed": "9ef1df13c84fe6d17f9f82d334a510dab9bcde6f2a2746c033a2b19baaf9b281",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aff4ff550e8ec3d492396fede670c67e27a69a9fbba210d8573db0e630396b4c",
+          "proposed": "aff4ff550e8ec3d492396fede670c67e27a69a9fbba210d8573db0e630396b4c",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "e0b5c64dc34cc0cbf33885c90a537c29d9473e1ec2c73603622b5d8fef4b7312",
+          "proposed": "e0b5c64dc34cc0cbf33885c90a537c29d9473e1ec2c73603622b5d8fef4b7312",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 4029,
+      "attempts": [
+        {
+          "edit": "9ef1df13c84fe6d17f9f82d334a510dab9bcde6f2a2746c033a2b19baaf9b281",
+          "proposed": "9ef1df13c84fe6d17f9f82d334a510dab9bcde6f2a2746c033a2b19baaf9b281",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 3950,
+      "attempts": [
+        {
+          "edit": "215e71b1ba1ee280df4dede2534d3aa559972f0674f2cedcbea8e616e1b70a98",
+          "proposed": "215e71b1ba1ee280df4dede2534d3aa559972f0674f2cedcbea8e616e1b70a98",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b61126698953e4722e6c3bf0bb79151212f8b835d6aad685af86565563aa6bd7",
+          "proposed": "b61126698953e4722e6c3bf0bb79151212f8b835d6aad685af86565563aa6bd7",
+          "verdict": "syntax error"
+        },
+        {
+          "edit": "6628f2b3e54fd486118d2420763c1b2f6fee7821d9f2706a8fa0fb991ff978cb",
+          "proposed": "6628f2b3e54fd486118d2420763c1b2f6fee7821d9f2706a8fa0fb991ff978cb",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b151a0289cd66fd73c5cebed33d23758955600da691a26246fed2ac0f1ac9597",
+          "proposed": "b151a0289cd66fd73c5cebed33d23758955600da691a26246fed2ac0f1ac9597",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "4c57f66bd21b18ad50506d40b62652b203775695d9b9673ae4f4e29e2d387236",
+          "proposed": "4c57f66bd21b18ad50506d40b62652b203775695d9b9673ae4f4e29e2d387236",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 4032,
+      "attempts": [
+        {
+          "edit": "c84b0800595c9990099ad3b4dd8d3e3516bba08caa65f6784817f178ff292092",
+          "proposed": "c84b0800595c9990099ad3b4dd8d3e3516bba08caa65f6784817f178ff292092",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "c7641a551f476e433a31ad49c06a93b8a826cdff9c50c225779ce6a2a28653a8",
+          "proposed": "c7641a551f476e433a31ad49c06a93b8a826cdff9c50c225779ce6a2a28653a8",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 4346,
+      "attempts": [
+        {
+          "edit": "64c80a7e44f513bc4bd4645be37489729ef9cea3dd7573ace7a19164f3355fbd",
+          "proposed": "64c80a7e44f513bc4bd4645be37489729ef9cea3dd7573ace7a19164f3355fbd",
+          "verdict": "syntax error"
+        },
+        {
+          "edit": "b1454d7ea4cfb9b692445972441b8240b9c531cadb83f0b347e6c84595a2f691",
+          "proposed": "b1454d7ea4cfb9b692445972441b8240b9c531cadb83f0b347e6c84595a2f691",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "cd363f76039ebac1a9004ff5c152279d33af4bc79af21287a1ca77370fcdaed3",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 3651,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 3655,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "cd363f76039ebac1a9004ff5c152279d33af4bc79af21287a1ca77370fcdaed3",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d0f721e241bbc142c93a1cc0f9e1a05ff022cb7b84ede3594cfa3b566003b610",
+          "proposed": "d0f721e241bbc142c93a1cc0f9e1a05ff022cb7b84ede3594cfa3b566003b610",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "56d529304e9da54e8831cc0a6e68ee7c321ce94d5a51b50bbb3b38df3b243349",
+          "proposed": "56d529304e9da54e8831cc0a6e68ee7c321ce94d5a51b50bbb3b38df3b243349",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "565cb7adff60ee3bf584d0f015f2be92e4adcad254bcd7c3ee2f292a662c994a",
+          "proposed": "565cb7adff60ee3bf584d0f015f2be92e4adcad254bcd7c3ee2f292a662c994a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 3821,
+      "attempts": [
+        {
+          "edit": "b6422cbe1220d42a4d31280625346736240d4cb853545874ddb5340232d4d272",
+          "proposed": "b6422cbe1220d42a4d31280625346736240d4cb853545874ddb5340232d4d272",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 4413,
+      "attempts": [
+        {
+          "edit": "e91495e3988e1b6cda3093652c0f17e791f664f775edbb057c3061839ca4bce0",
+          "proposed": "e91495e3988e1b6cda3093652c0f17e791f664f775edbb057c3061839ca4bce0",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "proposed": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "a3a3554ad7935ffacf82d11f09ce5a3c7dd6e806dcc011513a50592c10ea0b03",
+          "proposed": "a3a3554ad7935ffacf82d11f09ce5a3c7dd6e806dcc011513a50592c10ea0b03",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 3894,
+      "attempts": [
+        {
+          "edit": "4c233df838bb5a52d257508adc2ff2f561258a21a2fec48f3fcfc94a67c887a6",
+          "proposed": "4c233df838bb5a52d257508adc2ff2f561258a21a2fec48f3fcfc94a67c887a6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 4254,
+      "attempts": [
+        {
+          "edit": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "proposed": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d734d94c51081b9f5d3e029423601226dee1484d4650dff17184a0674172564f",
+          "proposed": "d734d94c51081b9f5d3e029423601226dee1484d4650dff17184a0674172564f",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "eac5af2a79b585b899702fd05cbcd5fcdcf4fb242206987e9b29081275c41045",
+          "proposed": "eac5af2a79b585b899702fd05cbcd5fcdcf4fb242206987e9b29081275c41045",
+          "verdict": "syntax error"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b5efd8bce597ac2273c77f80153b32bc9846685016df16f612eb7dc079bbdf17",
+          "proposed": "b5efd8bce597ac2273c77f80153b32bc9846685016df16f612eb7dc079bbdf17",
+          "verdict": "syntax error"
+        },
+        {
+          "edit": "b79700efb942ce74eb5800ab68eab08b1ffbe9e7f1816742c94b7d98dde2893a",
+          "proposed": "b79700efb942ce74eb5800ab68eab08b1ffbe9e7f1816742c94b7d98dde2893a",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 3500,
+      "attempts": [
+        {
+          "edit": "438d606235a3e5db772c40656c1020e14592421919415fff8b83d677a5447092",
+          "proposed": "438d606235a3e5db772c40656c1020e14592421919415fff8b83d677a5447092",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "cb62d6146a0ac5560da4ac0bc645b8f4fa7a1b552a814bdb4539d8265edc4343",
+          "proposed": "cb62d6146a0ac5560da4ac0bc645b8f4fa7a1b552a814bdb4539d8265edc4343",
+          "verdict": "syntax error"
+        },
+        {
+          "edit": "597ba6518fec0747638828038f66bcdd24a9da5ddece452fdf72c5248c98302a",
+          "proposed": "597ba6518fec0747638828038f66bcdd24a9da5ddece452fdf72c5248c98302a",
+          "verdict": "syntax error"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 516,
+      "attempts": [
+        {
+          "edit": "b59252b57c37c9fff8e3f8f56ed20a1629ffb060b90fbc97bb2a188b04e07f55",
+          "proposed": "b59252b57c37c9fff8e3f8f56ed20a1629ffb060b90fbc97bb2a188b04e07f55",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "5bc9984dc946f6c9c485bdf91a3ebee45746c8565192b79d0f9b05de7cbee215",
+          "proposed": "5bc9984dc946f6c9c485bdf91a3ebee45746c8565192b79d0f9b05de7cbee215",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "fd71de055d31bc74925f05d01bac1d5fb20f104ee851657d7e3aee70deb577dd",
+          "proposed": "fd71de055d31bc74925f05d01bac1d5fb20f104ee851657d7e3aee70deb577dd",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "9044ccd67befdb2dbd8f46ff23a7595ab80cf415eaee56d0099fe09c4998570f",
+          "proposed": "9044ccd67befdb2dbd8f46ff23a7595ab80cf415eaee56d0099fe09c4998570f",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 3803,
+      "attempts": [
+        {
+          "edit": "c7240f2ff5bf02937c9f08a9346e2aa96b5a7d49a9cbf7bed573302ea87b3764",
+          "proposed": "c7240f2ff5bf02937c9f08a9346e2aa96b5a7d49a9cbf7bed573302ea87b3764",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "350fd4a51b993378a9e766309642e0432d6f0506a3259cd1c167102875034f5d",
+          "proposed": "350fd4a51b993378a9e766309642e0432d6f0506a3259cd1c167102875034f5d",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 4242,
+      "attempts": [
+        {
+          "edit": "cfae6510aa50fc93445406f693880199d9248403d9c7b5a0f5c579a176f3602d",
+          "proposed": "cfae6510aa50fc93445406f693880199d9248403d9c7b5a0f5c579a176f3602d",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "169b57bf7419703602c48c8e7348a8bef5a96cd936e78012791ec187d17c68bd",
+          "proposed": "169b57bf7419703602c48c8e7348a8bef5a96cd936e78012791ec187d17c68bd",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 487,
+      "attempts": [
+        {
+          "edit": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "proposed": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "88214fbd2ea32a18a4a5792e37e9c2dd6a6f8c4d12bdf63d3973a62cb253a696",
+          "proposed": "88214fbd2ea32a18a4a5792e37e9c2dd6a6f8c4d12bdf63d3973a62cb253a696",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "ec65b46436719e5dea7db611f0d5d8c9b1db0fc4a6ac80dbc303611e449e013f",
+          "proposed": "ec65b46436719e5dea7db611f0d5d8c9b1db0fc4a6ac80dbc303611e449e013f",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 3812,
+      "attempts": [
+        {
+          "edit": "088588f4d4747ec95da50513398675b2a2222ecb1c4730e1a95c8408bee56951",
+          "proposed": "088588f4d4747ec95da50513398675b2a2222ecb1c4730e1a95c8408bee56951",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 4006,
+      "attempts": [
+        {
+          "edit": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "proposed": "36c1983e01b982b93b9c820fed3d2bd595522154233bce749c24efcc987d5ac0",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "305ed6b662edeb61f78ded47c00a1c8d8996d4e27e41a74ff8441d063eaad08f",
+          "proposed": "305ed6b662edeb61f78ded47c00a1c8d8996d4e27e41a74ff8441d063eaad08f",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "79977f21d16224ab5933899e9bb106ce808a84ce2c925e2d1cb085b2fa00c5ec",
+          "proposed": "79977f21d16224ab5933899e9bb106ce808a84ce2c925e2d1cb085b2fa00c5ec",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "305ed6b662edeb61f78ded47c00a1c8d8996d4e27e41a74ff8441d063eaad08f",
+          "proposed": "305ed6b662edeb61f78ded47c00a1c8d8996d4e27e41a74ff8441d063eaad08f",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "89102ae1f642d9db67d2e326d8888f2a9be44834c7e828b6541ac6849b38a03e",
+          "proposed": "89102ae1f642d9db67d2e326d8888f2a9be44834c7e828b6541ac6849b38a03e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 0,
+      "chars": 5399,
+      "attempts": [
+        {
+          "edit": "fa594f3b1a3b0148b2991b054a5916e2191278a8e9c2fcca6813ee315f21b6d2",
+          "proposed": "fa594f3b1a3b0148b2991b054a5916e2191278a8e9c2fcca6813ee315f21b6d2",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "f5e688bf0846fb6cb40dc371efdd7c43cac18cd810bd27bf9602cef84c5a80b9",
+          "proposed": "f5e688bf0846fb6cb40dc371efdd7c43cac18cd810bd27bf9602cef84c5a80b9",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "marshmallow",
+      "id": "23471",
+      "input": "d1d1ed745d66c2daf5fb13a46f9116c0bbc86cc44a6e3909f5b254146ac1ce36",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "305ed6b662edeb61f78ded47c00a1c8d8996d4e27e41a74ff8441d063eaad08f",
+          "proposed": "305ed6b662edeb61f78ded47c00a1c8d8996d4e27e41a74ff8441d063eaad08f",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "904f5ef8fd536d2c9e0edf6eef213d5934a355a85170390ff71f9687e28efcc4",
+          "proposed": "904f5ef8fd536d2c9e0edf6eef213d5934a355a85170390ff71f9687e28efcc4",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b32155a5e69f55884b0e90a909e3e0a1861edbd196a1aa7855598566cfdadaef",
+          "proposed": "b32155a5e69f55884b0e90a909e3e0a1861edbd196a1aa7855598566cfdadaef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ebb736254daed0bd58ff25969daa49c78874e495e1aab6fc0a8e886704a7df27",
+          "proposed": "ebb736254daed0bd58ff25969daa49c78874e495e1aab6fc0a8e886704a7df27",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 5390,
+      "attempts": [
+        {
+          "edit": "dae69ed2d2e02fe519b671247cf8b81ca19739c7461668328490b99b09686dac",
+          "proposed": "6075974db8e4da02fc6d21e1646c39f4b4a548f06bfd40305cbada5afc8c7dc0",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "parso",
+      "id": "42856",
+      "input": "1a1efbae885a02c8a0e57cb91308029928ef6a3edd40b1bf369373b5ea4c48fc",
+      "interrupted": 0,
+      "chars": 4867,
+      "attempts": [
+        {
+          "edit": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "proposed": "1ece01340604bb2d018a6e91a5ff5db6753384ca6694b8cea82d33f00c8c5514",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "415c620294b24a7ea39d3ee27cb7824e535fa9d0bc0ef794f907dd2b3e216e89",
+          "proposed": "415c620294b24a7ea39d3ee27cb7824e535fa9d0bc0ef794f907dd2b3e216e89",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "8b60d3d7835438193a47c0f528f12a15bd1c973bcf5c84687ac7db702b4b9c24",
+          "proposed": "8b60d3d7835438193a47c0f528f12a15bd1c973bcf5c84687ac7db702b4b9c24",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "c190c7f1c9618350ec0f5669d2d697a260df93ebd3536e9033be02739436a74e",
+          "proposed": "c190c7f1c9618350ec0f5669d2d697a260df93ebd3536e9033be02739436a74e",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "eb7f185ba80c5a6fff6ae82c4c7d2b1bfa1fed8a120ef49e509485bbf6ddb5d5",
+          "proposed": "eb7f185ba80c5a6fff6ae82c4c7d2b1bfa1fed8a120ef49e509485bbf6ddb5d5",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d31145616efa8746b7605649e0df000373accf2cd1b57c759843988ba2977654",
+          "proposed": "d31145616efa8746b7605649e0df000373accf2cd1b57c759843988ba2977654",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "6fdaf7099f0e66596c8fd885d9c2ab925064e38045c2620918eaee99132512fa",
+          "proposed": "6fdaf7099f0e66596c8fd885d9c2ab925064e38045c2620918eaee99132512fa",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "rich-argparse",
+      "id": "43701",
+      "input": "abc205e087d4c200410ef68517d96426287f3810308fe95e0aa8ae90bffb5cf0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "85eb59154ad081a02519193f58ddd9874c8dc484220fc053a206f93fade83f5a",
+          "proposed": "85eb59154ad081a02519193f58ddd9874c8dc484220fc053a206f93fade83f5a",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "15aaab1d811fe32fbe2d9d96abc2accc89de46a3238a7676fb7b7857ca62f8f6",
+          "proposed": "15aaab1d811fe32fbe2d9d96abc2accc89de46a3238a7676fb7b7857ca62f8f6",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "75a9f3c274c5359df23eb1eeb7f5431918beb3293103932da6ca6418bbe10b81",
+          "proposed": "75a9f3c274c5359df23eb1eeb7f5431918beb3293103932da6ca6418bbe10b81",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "659476c390f3229dc7c1c34fc0145c5023b4febb641a6ba97b22f56f6725877e",
+          "proposed": "659476c390f3229dc7c1c34fc0145c5023b4febb641a6ba97b22f56f6725877e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "659476c390f3229dc7c1c34fc0145c5023b4febb641a6ba97b22f56f6725877e",
+          "proposed": "659476c390f3229dc7c1c34fc0145c5023b4febb641a6ba97b22f56f6725877e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 0,
+      "chars": 4397,
+      "attempts": [
+        {
+          "edit": "5a03a401beb958cd8c704887858ece9f8f51d317939050a049ccfd4ba6f4b3cd",
+          "proposed": "5a03a401beb958cd8c704887858ece9f8f51d317939050a049ccfd4ba6f4b3cd",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "0a7ab33d7cbdcf2461cb97c7cc3d153a4ab95aaaccce4a19501e267397cdfe0b",
+          "proposed": "0a7ab33d7cbdcf2461cb97c7cc3d153a4ab95aaaccce4a19501e267397cdfe0b",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "jsonschema",
+      "id": "51666",
+      "input": "952c8d9332ef1c5bff0a0cfbb280ded9c7841678cf7eb444abd949b284cb31c9",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "2394afcbbfd66253dd73f51c77244ae8de539336088535a00e1e82b69f572924",
+          "proposed": "2394afcbbfd66253dd73f51c77244ae8de539336088535a00e1e82b69f572924",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "579cebd28bcd958c41e928ceb16cbd53d0fa3b96163ce3d0e993fc3c0e7a6c89",
+          "proposed": "579cebd28bcd958c41e928ceb16cbd53d0fa3b96163ce3d0e993fc3c0e7a6c89",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0f003174999ce9775b3f036b1d4f3c398b09c6f278273410cf28f441a8699f82",
+          "proposed": "0f003174999ce9775b3f036b1d4f3c398b09c6f278273410cf28f441a8699f82",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 4228,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "click",
+      "id": "40981",
+      "input": "4c958caea1cd94e45bf1cc7c5bf2fffc327d422980d4c4e3b3e18b639cf00e4f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "proposed": "9e4f952ab3e0df9ef0c65ccdcc0f6fccee547d5c8f4abeb29bdeee35085f85ef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 0,
+      "chars": 5500,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "http-sfv",
+      "id": "51388",
+      "input": "77c8a195f8d0d875e370eba3ec0d270929c6fc5fa0f31fa86fe70e8d71d8daff",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "proposed": "0603efcce8d338241e047c78e7496d2bcad6975adab40708a2658604aa0e4147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 5801,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "pydot",
+      "id": "24691",
+      "input": "c5f08366bf041c3c150f2ab8231c7c50b400b4f514a41c96b700a10b77d7900f",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "proposed": "be8f2eba887cf308231220073c00294233f58ab605417999f79b31c661b9f746",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 681,
+      "attempts": [
+        {
+          "edit": "8341e91c6d7c160947cd41b24b8e361e47b6d13ecb623589788db65a5dfbe31c",
+          "proposed": "8341e91c6d7c160947cd41b24b8e361e47b6d13ecb623589788db65a5dfbe31c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 5174,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "wcmatch",
+      "id": "44380",
+      "input": "b78222183a09746c84dd55b8ba68d855e95c7f5da4fe9e228c81a918476461d8",
+      "interrupted": 0,
+      "chars": 4724,
+      "attempts": [
+        {
+          "edit": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "proposed": "0f2929b6733ea97cd9e438b4607e16b23368b456dde8891558c709f3d4381147",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 742,
+      "attempts": [
+        {
+          "edit": "57a8508fdb1c1a2bf3b39af717c8d783628f48bbf0921969200cca15f6f2bf9d",
+          "proposed": "57a8508fdb1c1a2bf3b39af717c8d783628f48bbf0921969200cca15f6f2bf9d",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ffd7b74e26f84be5085833f72ede4bfa942e2ab81bca7f22c10232667de8b626",
+          "proposed": "ffd7b74e26f84be5085833f72ede4bfa942e2ab81bca7f22c10232667de8b626",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 5429,
+      "attempts": [
+        {
+          "edit": "ffd7b74e26f84be5085833f72ede4bfa942e2ab81bca7f22c10232667de8b626",
+          "proposed": "ffd7b74e26f84be5085833f72ede4bfa942e2ab81bca7f22c10232667de8b626",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "expression",
+      "id": "50998",
+      "input": "169176eb2cb0951e4c31a5d5d9723ede60d4b700f4dbb7ec3d1271a5ebc30af8",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b6449aa6f43faed882251d4dae8a75496d8ac37ce71944217aa395804227ce27",
+          "proposed": "b6449aa6f43faed882251d4dae8a75496d8ac37ce71944217aa395804227ce27",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 746,
+      "attempts": [
+        {
+          "edit": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "proposed": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "proposed": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 4428,
+      "attempts": [
+        {
+          "edit": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "proposed": "e9d621efc6e6b189c450d6c0e849ffdfc93b29b0ca2084f11bfc5af89811f750",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "petl",
+      "id": "52098",
+      "input": "787318a111abaa8ce9a40c451bfbea26f660dc65be4c46ca6731b8d54ec17e53",
+      "interrupted": 0,
+      "chars": 4550,
+      "attempts": [
+        {
+          "edit": "5cbac3a0f46d358c510d780cfb9ec6d5bbf18b664163e58c5ff1ea2ca7c38e00",
+          "proposed": "5cbac3a0f46d358c510d780cfb9ec6d5bbf18b664163e58c5ff1ea2ca7c38e00",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "1f88d1e1c3e0ee85ce6f780ab0d99dd0889321748a435f8494614c0dcb602152",
+          "proposed": "1f88d1e1c3e0ee85ce6f780ab0d99dd0889321748a435f8494614c0dcb602152",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "proposed": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 0,
+      "chars": 5433,
+      "attempts": [
+        {
+          "edit": "1f88d1e1c3e0ee85ce6f780ab0d99dd0889321748a435f8494614c0dcb602152",
+          "proposed": "1f88d1e1c3e0ee85ce6f780ab0d99dd0889321748a435f8494614c0dcb602152",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "jsonpickle",
+      "id": "23243",
+      "input": "898c6eb4362a178cbee4b0d22c13bd0922a93cbb8861910eca84d5681edfc44c",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "proposed": "7234e67ae4418a7cdc8fbe56c9123bbaf5689c1d906d5f5d8cdb8706084b066f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 664,
+      "attempts": [
+        {
+          "edit": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "proposed": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "proposed": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 5417,
+      "attempts": [
+        {
+          "edit": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "proposed": "d2bcb2fbb0df8f11e9aff6ea99a9d1b393197d5ae76ed208b3c51c1f5de9f340",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "jsonlines",
+      "id": "23188",
+      "input": "9299ebf28d7a0b14d228c80fb904f4b15ccb926c35742fc668e65e4bfbfe2343",
+      "interrupted": 0,
+      "chars": 4425,
+      "attempts": [
+        {
+          "edit": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "proposed": "896022a15d6ea0f3c0f77f927ad021b7a0ce6445d9720b7cc8e9990c9c39155a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "516a835ae593ed1376227eefd895f909f3486190b6f232b65a2d9a4b24b871e8",
+          "proposed": "516a835ae593ed1376227eefd895f909f3486190b6f232b65a2d9a4b24b871e8",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "proposed": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "proposed": "68f1efbd56d2b4680ca9d46cb7cdb8150273b6dab2e4d650cb95ccf81885959c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "dpath",
+      "id": "50919",
+      "input": "ba0aeccdd7190a03bb6e4e1a73beeea67c55c527e481273dd85101dbfe5c8690",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "proposed": "ba8610359397677bab4cca2cd492f900e25a246f06cf5af0bd67c7ea2d6f1256",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 523,
+      "attempts": [
+        {
+          "edit": "d71f9ee1e9dfe26fd775cd770219a08292937e930fe25dd4bb23f6c66386d53d",
+          "proposed": "d71f9ee1e9dfe26fd775cd770219a08292937e930fe25dd4bb23f6c66386d53d",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b96c8764d3e37eb55a2637e566e792d2d04efb39fe488600835962419d2cd27c",
+          "proposed": "b96c8764d3e37eb55a2637e566e792d2d04efb39fe488600835962419d2cd27c",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "ecc4c1ff1c3c77db6e4adc34ecda3a931730ca60b7ef4d68238de4f4a55583cb",
+          "proposed": "ecc4c1ff1c3c77db6e4adc34ecda3a931730ca60b7ef4d68238de4f4a55583cb",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 4837,
+      "attempts": [
+        {
+          "edit": "54413d6743551b14668d4b57993438b63b6be43ebb3e791140a793c36c9aeec6",
+          "proposed": "54413d6743551b14668d4b57993438b63b6be43ebb3e791140a793c36c9aeec6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "autoflake",
+      "id": "50058",
+      "input": "36abc59239a005d88ab90124d928cfb5fd66562385a9c9b634194d1836468ed3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b96c8764d3e37eb55a2637e566e792d2d04efb39fe488600835962419d2cd27c",
+          "proposed": "b96c8764d3e37eb55a2637e566e792d2d04efb39fe488600835962419d2cd27c",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "84029818a762457bfbfcb8aebdf2d54be28d51c4ce566aa7ac64cb799af018b6",
+          "proposed": "84029818a762457bfbfcb8aebdf2d54be28d51c4ce566aa7ac64cb799af018b6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "17489e4ba02b502d1e2c05717aedd39c40508b66719149da3b41028f764a53d6",
+          "proposed": "6372a3621f3b1835a4c70e574289b63e1ae062066e88bf2faedb4d29d1c746c5",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9648de95e4df52560bae2f33b5ec25e5e31a904224243da355452ce1fe7a07c2",
+          "proposed": "9648de95e4df52560bae2f33b5ec25e5e31a904224243da355452ce1fe7a07c2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 0,
+      "chars": 5374,
+      "attempts": [
+        {
+          "edit": "72674eafcd4107729ac24324a23fef76800fcfe1fdaab89ff29a043fc2f69cd2",
+          "proposed": "72674eafcd4107729ac24324a23fef76800fcfe1fdaab89ff29a043fc2f69cd2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "deepmerge",
+      "id": "80083",
+      "input": "42781693d58cce46c8160f98f406163e7575f885e15273a15c2bedb396955758",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "72674eafcd4107729ac24324a23fef76800fcfe1fdaab89ff29a043fc2f69cd2",
+          "proposed": "72674eafcd4107729ac24324a23fef76800fcfe1fdaab89ff29a043fc2f69cd2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "proposed": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d3bbf85b39439bd80f48283c838823a77c84c1535e821d3db8d138c533d159b2",
+          "proposed": "d3bbf85b39439bd80f48283c838823a77c84c1535e821d3db8d138c533d159b2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 4514,
+      "attempts": [
+        {
+          "edit": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "proposed": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "parse-type",
+      "id": "80162",
+      "input": "43753558a0c6dfbe9c95c421694bf8c959c9dcb1eb098bfb5902be72a266c975",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "proposed": "90b051b1eb9a25eedbd5d97d72d6045c106c8cad6f257b8816ce35f9d88571fd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 699,
+      "attempts": [
+        {
+          "edit": "f5dba1553582d5246167285217856fad0130db0d1982a37a4c7a671f51d34ad7",
+          "proposed": "f5dba1553582d5246167285217856fad0130db0d1982a37a4c7a671f51d34ad7",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "fed0c0a5824a66a7f8281151d688e6dc2f8b85aa3e404c7e7ae5a774d8f67900",
+          "proposed": "fed0c0a5824a66a7f8281151d688e6dc2f8b85aa3e404c7e7ae5a774d8f67900",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "fed0c0a5824a66a7f8281151d688e6dc2f8b85aa3e404c7e7ae5a774d8f67900",
+          "proposed": "fed0c0a5824a66a7f8281151d688e6dc2f8b85aa3e404c7e7ae5a774d8f67900",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 5501,
+      "attempts": [
+        {
+          "edit": "20a6cbabc3872713c7e0505700da68958250df4ff2a7e230864a9fe24943cf88",
+          "proposed": "20a6cbabc3872713c7e0505700da68958250df4ff2a7e230864a9fe24943cf88",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "treelib",
+      "id": "80210",
+      "input": "f6a2428910be0bd0e9d21d3674a34780f7a162fcc069c846c16ef9c00d9cb2b9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6311782ed95ed1e3efd6384eb16e3002955fb18bbe10b64a9eb1e2905b76edf8",
+          "proposed": "6311782ed95ed1e3efd6384eb16e3002955fb18bbe10b64a9eb1e2905b76edf8",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 647,
+      "attempts": [
+        {
+          "edit": "81026c4ef842dc2080d8d09dd047f995cbb05cf1709d593656db8b2f64019f4a",
+          "proposed": "81026c4ef842dc2080d8d09dd047f995cbb05cf1709d593656db8b2f64019f4a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "39ba934c2e798a47b60d8662fc0d20d6f0c05d9601b7a6c9ecb200b7ebbaf828",
+          "proposed": "39ba934c2e798a47b60d8662fc0d20d6f0c05d9601b7a6c9ecb200b7ebbaf828",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "6755b62939513cf4cd6f2a703a07fd1bf5677a154904183ef4b1578f7e14ff13",
+          "proposed": "a62210fc82dd158f2b5d1e04ccb97dbf09eae8a1a7994f12a1103413bd9ce7cd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 0,
+      "chars": 4374,
+      "attempts": [
+        {
+          "edit": "1b803808eeb9e18b26b4f33c2e084b4b74f3191dcd6009cdfcdc6f0cd802a52f",
+          "proposed": "1b803808eeb9e18b26b4f33c2e084b4b74f3191dcd6009cdfcdc6f0cd802a52f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "python-slugify",
+      "id": "80178",
+      "input": "502435218c389e9f895d7f148ff2859af8af5a1a84eb1141f439bc7bece80046",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "78b9cc3618c7f3480e360d1f849b87225573901c71286dc1ab33ef4eaa1a4657",
+          "proposed": "78b9cc3618c7f3480e360d1f849b87225573901c71286dc1ab33ef4eaa1a4657",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "0f8cba53a7c0fde82e27fc10b1bf8bcc24661a829b194fbedeb45d3165623a53",
+          "proposed": "0f8cba53a7c0fde82e27fc10b1bf8bcc24661a829b194fbedeb45d3165623a53",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "080eea9bfca3556d2b3c2ee4ccbdea0cf1e6f4ebf8dba38a1a4301a018cae28c",
+          "proposed": "080eea9bfca3556d2b3c2ee4ccbdea0cf1e6f4ebf8dba38a1a4301a018cae28c",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "40817ff99482bc1bd202f4044bbc72d1258328f3aeb2306394119deffbcdd15e",
+          "proposed": "40817ff99482bc1bd202f4044bbc72d1258328f3aeb2306394119deffbcdd15e",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "91e5ac2357dd051190e364a3dfa7e9bdd390228b9dd6487f9f5ef0600121308e",
+          "proposed": "91e5ac2357dd051190e364a3dfa7e9bdd390228b9dd6487f9f5ef0600121308e",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "f84265c36afc4dcdce515f170af80f6c0bed152694e86ca01cfc3122e1afafb6",
+          "proposed": "f84265c36afc4dcdce515f170af80f6c0bed152694e86ca01cfc3122e1afafb6",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "eafd3a806c0ca0ee8a4e5da35b89af6c5eee34b7ccc2dec2bde1ecba37bd7b9d",
+          "proposed": "eafd3a806c0ca0ee8a4e5da35b89af6c5eee34b7ccc2dec2bde1ecba37bd7b9d",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "ef54acc722fed847c0759ce8f7b2a210c873bce59213038d7296d7a06a81e7b9",
+          "proposed": "ef54acc722fed847c0759ce8f7b2a210c873bce59213038d7296d7a06a81e7b9",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "pycodestyle",
+      "id": "80167",
+      "input": "a856f6a21ab75ab787b971cd4a55fbc2ba9d7fdb4150658d5b6bcf212356846b",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "7ff63f10fb956c2ee52446d7ae4a60dbb090c7ed907fc4a64944aeb1ce26fcf9",
+          "proposed": "7ff63f10fb956c2ee52446d7ae4a60dbb090c7ed907fc4a64944aeb1ce26fcf9",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "032f96acbec2cee6d899dbae094ee5621017a239fe94078068d3bd227c8a2f42",
+          "proposed": "032f96acbec2cee6d899dbae094ee5621017a239fe94078068d3bd227c8a2f42",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 4292,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "astroid",
+      "id": "40235",
+      "input": "8fb7120ece9d027dfce0d4b62c9b8a0451d8a5cb88d7444168b3de9d431ffd6e",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "proposed": "ef18d9cbcf72b2b1151280ed244d9e25e2e17c3b403c93512a3ba4acd3a55b07",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "13275b9bbc320c57e94ab779b793e4ca202f218d8c04c09804d92c4a07f8fc44",
+          "proposed": "13275b9bbc320c57e94ab779b793e4ca202f218d8c04c09804d92c4a07f8fc44",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "361da6549c90dbe1cb5235a1e67ec796f8ce9cb91453efdd0cfa13f5f8d5f637",
+          "proposed": "361da6549c90dbe1cb5235a1e67ec796f8ce9cb91453efdd0cfa13f5f8d5f637",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "2db5c611f593189a67dc75c454379953d4e1c347d849ff540a44143d9c6b7816",
+          "proposed": "2db5c611f593189a67dc75c454379953d4e1c347d849ff540a44143d9c6b7816",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 0,
+      "chars": 5201,
+      "attempts": [
+        {
+          "edit": "b6422cbe1220d42a4d31280625346736240d4cb853545874ddb5340232d4d272",
+          "proposed": "b6422cbe1220d42a4d31280625346736240d4cb853545874ddb5340232d4d272",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "cattrs",
+      "id": "20848",
+      "input": "25ef2e162039910dda788d87d695a9213e87d0412511f9779f7b71a9b9d25d4b",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b6422cbe1220d42a4d31280625346736240d4cb853545874ddb5340232d4d272",
+          "proposed": "b6422cbe1220d42a4d31280625346736240d4cb853545874ddb5340232d4d272",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "proposed": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "proposed": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "proposed": "408ebb5c0262df888dc2369b1b2826136a3c49221cded9a5c650b120a27c724f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "jinja2",
+      "id": "42619",
+      "input": "574f669535a7ca724e22b97fedbd01184a482be88d50ba0d23aa301fe1676df5",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "4c233df838bb5a52d257508adc2ff2f561258a21a2fec48f3fcfc94a67c887a6",
+          "proposed": "4c233df838bb5a52d257508adc2ff2f561258a21a2fec48f3fcfc94a67c887a6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 710,
+      "attempts": [
+        {
+          "edit": "a97ca0bbaebe433cbe487959f585cc67ccadb45486d5c21b0507a045013b6578",
+          "proposed": "8ac1c3877dd4a11908b1e110434be16a8d5bd7654a92ac6e63da79e579f2eee9",
+          "verdict": "syntax error"
+        },
+        {
+          "edit": "a5707d5f63a1df0d945634fe990091ce3ff9d53bc3844802a9f9bd3264cee761",
+          "proposed": "a5707d5f63a1df0d945634fe990091ce3ff9d53bc3844802a9f9bd3264cee761",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "8fca74c986e11ef0a1c2a57c6cf99b1ed967f022f0fc3bbc4c11b5e008f8d8d9",
+          "proposed": "8fca74c986e11ef0a1c2a57c6cf99b1ed967f022f0fc3bbc4c11b5e008f8d8d9",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 5334,
+      "attempts": [
+        {
+          "edit": "8fca74c986e11ef0a1c2a57c6cf99b1ed967f022f0fc3bbc4c11b5e008f8d8d9",
+          "proposed": "8fca74c986e11ef0a1c2a57c6cf99b1ed967f022f0fc3bbc4c11b5e008f8d8d9",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "isort",
+      "id": "23085",
+      "input": "1100e2b990e93e34350491c707e8fa2d4860a92d4ef8e8cf2e228f931bd64031",
+      "interrupted": 0,
+      "chars": 5043,
+      "attempts": [
+        {
+          "edit": "cc43927bf564c2470e703386c1b93dcaaa3bffb8d5ad8736b6a69ed60da16f03",
+          "proposed": "cc43927bf564c2470e703386c1b93dcaaa3bffb8d5ad8736b6a69ed60da16f03",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 657,
+      "attempts": [
+        {
+          "edit": "350fd4a51b993378a9e766309642e0432d6f0506a3259cd1c167102875034f5d",
+          "proposed": "350fd4a51b993378a9e766309642e0432d6f0506a3259cd1c167102875034f5d",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "ac34077ef0108599889c669622c77778cf313cd2d1e2c6e90c5a552dc0251b44",
+          "proposed": "ac34077ef0108599889c669622c77778cf313cd2d1e2c6e90c5a552dc0251b44",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "350fd4a51b993378a9e766309642e0432d6f0506a3259cd1c167102875034f5d",
+          "proposed": "350fd4a51b993378a9e766309642e0432d6f0506a3259cd1c167102875034f5d",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "b6dd63e96888593454f1f03d649ccb9dd41930fe11a662d97d5d7fa35f470327",
+          "proposed": "b6dd63e96888593454f1f03d649ccb9dd41930fe11a662d97d5d7fa35f470327",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 0,
+      "chars": 4592,
+      "attempts": [
+        {
+          "edit": "de3b7c3053971393bddf20276fa9d617d4c97b00b211ee61ca279820608c99b7",
+          "proposed": "de3b7c3053971393bddf20276fa9d617d4c97b00b211ee61ca279820608c99b7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "confuse",
+      "id": "50635",
+      "input": "425ba1f3962c9b2ee7b6432d4bec01349524bc3d19c974906fab09df58367964",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "37eb1e1df40fc1861fcfa66ec987db04f2e9dd6570e8b4d89a1acc4a7c1c44a5",
+          "proposed": "37eb1e1df40fc1861fcfa66ec987db04f2e9dd6570e8b4d89a1acc4a7c1c44a5",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "ddd80476aa75b61b5a68debfaccdc2d1f6d638915621cb3b9f3d49b5f48a4654",
+          "proposed": "ddd80476aa75b61b5a68debfaccdc2d1f6d638915621cb3b9f3d49b5f48a4654",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "e51c99f1a6d8c183b00dc3fcad1618ba48314bf97d43faec8bfd580033cf9155",
+          "proposed": "e51c99f1a6d8c183b00dc3fcad1618ba48314bf97d43faec8bfd580033cf9155",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "proposed": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 5762,
+      "attempts": [
+        {
+          "edit": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "proposed": "ee2b2ffada5ebf5d05416461c3ae061e8551cded846a2b70d6883333e338b899",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "jedi",
+      "id": "80094",
+      "input": "a962a78dfe485c672e79dd8ba09869d40890726be864d31fd283a6d75607c7cd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b6237ff5a72bb33f8eabf35336cb58dfd3082b6123372ec96b97784792e15160",
+          "proposed": "b6237ff5a72bb33f8eabf35336cb58dfd3082b6123372ec96b97784792e15160",
+          "verdict": "passed"
+        }
+      ]
+    }
+  ]
+}

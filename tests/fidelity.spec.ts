@@ -148,11 +148,11 @@ it('achieves 100% verbatim exactness across multi-turn parameter updates and fla
       }
       const turn = sc.turns[step++]!
       yield* textResponse(JSON.stringify({
-        decision: turn.isUpdate ? 'update' : 'store',
+        scope: 'durable', decision: turn.isUpdate ? 'update' : 'store',
         tau: 'No applicable memory',
         S: [],
         V: [],
-        remember: { key: turn.key, kind: turn.isUpdate ? 'decision' : 'project', slot: 'project.build_test', cue: turn.cue },
+        remember: { key: turn.key, kind: turn.isUpdate ? 'decision' : 'project', slot: 'project.build_test', cue: turn.cue, quote: turn.text },
       }))
     })
     for (const [i, turn] of sc.turns.entries()) await env.send(`p-${i}`, turn.text)
@@ -186,7 +186,7 @@ it('achieves 100% temporary override isolation and standing-rule recovery', asyn
       }
       if (prompt.includes(sc.standingText)) {
         yield* textResponse(JSON.stringify({
-          decision: 'store', remember: { key: sc.standingKey, kind: 'project', slot: 'project.conventions', cue: 'standing rule' },
+          decision: 'store', scope: 'durable', remember: { key: sc.standingKey, kind: 'project', slot: 'project.conventions', cue: 'standing rule', quote: sc.standingText },
         }))
         return
       }

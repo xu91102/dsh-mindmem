@@ -1,0 +1,118 @@
+diff --git a/research/fidelity/repair/run.ts b/research/fidelity/repair/run.ts
+--- a/research/fidelity/repair/run.ts
++++ b/research/fidelity/repair/run.ts
+@@ -86,7 +86,6 @@
+ const emptyAudit = () => ({ cases: 0, otherVersion: 0, issued: false, delivered: false, previews: 0, sameRejected: 0 })
+ let observed = emptyAudit()
+ let retryAudit: ReturnType<typeof emptyAudit> | undefined
+-let retryInput: string | undefined
+ let direct = ''
+ const checkPath = join(prefix, 'profile.json')
+ if (observedStudy) process.env.MINDMEM_AGENT_PROFILE = checkPath
+@@ -257,7 +256,6 @@
+           retryAudit.delivered = true
+         }
+       }
+-      retryInput = retryMemory?.slice(0, 8000)
+       const proposed = await choose(options.signal, retryMemory)
+       if (conditionStudy) proposals.push(proposed)
+       patch = checkedEdit(source(inputs, task).context, proposed)
+@@ -390,7 +388,6 @@
+   }
+   observed = emptyAudit()
+   retryAudit = undefined
+-  retryInput = undefined
+   direct = ''
+   rejectedCandidate = undefined
+   attempts = []
+@@ -419,7 +416,7 @@
+   if (db) await db.add(transcript)
+   meter.check()
+
+-  const probe = patches ? { memory: recall.slice(0, 8000), retryInput, transferStatus: transferred?.status,
++  const probe = patches ? { memory: recall.slice(0, 8000), transferStatus: transferred?.status,
+     stored: !seed && job.phase === 'initial' && (recovery || attempts.at(-1)?.verdict === 'passed') ? await inspectStore(i) : '' } : undefined
+   const investigation = inspection ? { initial: inspection.initial, expansions } : undefined
+   const unavailable = meter.costs.slice(start).filter(c => c.unavailable).length
+diff --git a/research/fidelity/repair/score.ts b/research/fidelity/repair/score.ts
+--- a/research/fidelity/repair/score.ts
++++ b/research/fidelity/repair/score.ts
+@@ -29,8 +29,7 @@
+     initial: diagnostic,
+     expansions: z.array(z.strictObject({ ids: z.array(z.int().positive()).max(2), digest: hash, assessment: assessmentSchema.optional() })).min(1).max(2),
+   }).optional(),
+-  probe: z.strictObject({ memory: z.string().max(8000), stored: z.string(),
+-    retryInput: z.string().max(8000).refine(() => localStudy).optional(), }).optional(),
++  probe: z.strictObject({ memory: z.string().max(8000), stored: z.string() }).optional(),
+   id: z.string(), phase: z.enum(['initial', 'backport', 'repeat', 'followup']), input: hash, chars: number.max(8000),
+   checked: z.boolean(), adapt: z.boolean(), recall: hash,
+   attempts: z.array(z.strictObject({ patch: edit.nullable(), verdict: z.string(), fault: diagnostic.optional(), review: reviewSchema.optional() })).min(1).max(2),
+@@ -50,7 +49,6 @@
+     attempts: z.array(z.strictObject({ edit: hash.nullable(), proposed: hash.nullable().optional(),
+       context: z.strictObject({
+         decision: assessmentSchema.shape.decision.optional(),
+-        retry: z.strictObject({ chars: number.max(8000), digest: hash }).refine(() => localStudy).optional(),
+         events: number.max(24).optional(), citedEvent: number.positive().max(24).optional(), reached: z.boolean().optional(),
+         reads: number.max(2), review: z.boolean(), observed: z.boolean(), evidence: hash, selection: hash,
+       }).optional(), verdict: z.enum([
+@@ -128,7 +126,6 @@
+     assert.equal(rest.chars === 0, recall === digest(''))
+     assert.equal(!!probe, patches)
+     assert.equal(!!investigation, contextStudy)
+-    if (probe?.retryInput !== undefined) assert(attempts.length === 2)
+     const version = job.id + '/' + job.version
+     const baseline = investigation && sources.match(version, investigation.initial, () => inspect(dirname(root!), job), x => x.initial)
+     if (investigation) {
+@@ -167,23 +164,15 @@
+       const excerpts = baseline!.inquiry.expand({ read: ids })
+       assert.equal(ids.length, excerpts.length)
+       assert.equal(digest(JSON.stringify(excerpts)), selection)
+-      const retry = n === 1 ? probe?.retryInput : undefined
+-      if (retry !== undefined) {
+-        assert(localStudy && arm === 'mindmem' && rest.observed && 'retry' in rest.observed && rest.observed.retry)
+-      }
+       if (assessment) {
+         assert(trustStudy && probe)
+-        assert.deepEqual(baseline!.inquiry.assess({ read: ids, assessment }, retry ?? probe.memory, context), assessment)
++        assert.deepEqual(baseline!.inquiry.assess({ read: ids, assessment }, probe.memory, context), assessment)
+       }
+       const prior = attempts[n - 1]?.fault
+       const basis = prior ? { stage: 'rejected', ...prior } : { stage: 'original', ...investigation.initial }
+       if (review) assert.deepEqual(review.basis, basis)
+-      if (localStudy && review?.hypothesis.cause) {
+-        assert(review.hypothesis.cause.event >= (basis.execution?.failure?.firstEvent ?? 1))
+-      }
+       return { edit, ...auditProposal(context, proposals?.[n], patch), verdict, context: {
+         ...(assessment ? { decision: assessment.decision } : {}),
+-        ...(retry !== undefined ? { retry: { chars: retry.length, digest: digest(retry) } } : {}),
+         ...(pathStudy ? { events: basis.execution?.lines.length ?? 0,
+           ...(review?.hypothesis.cause ? { citedEvent: review.hypothesis.cause.event } : {}),
+           ...(fault?.execution?.edit ? { reached: fault.execution.edit.reached } : {}) } : {}),
+@@ -237,25 +226,14 @@
+     }
+     if (item.checked) assert((arm === 'mindmem' || (patches && arm === 'previous')) && item.chars > 0)
+     if (item.adapt) assert(item.checked)
+-    for (const [n, a] of item.attempts.entries()) {
++    for (const a of item.attempts) {
+       assert.equal(a.proposed !== undefined, conditionStudy)
+       if (conditionStudy) assert.equal(a.proposed === null, a.edit === null)
+       assert.equal(!!a.context, contextStudy)
+       assert.equal(a.context?.events !== undefined, pathStudy)
+       if (a.context?.citedEvent) assert(a.context.review && a.context.citedEvent <= a.context.events!)
+       if (a.context?.reached !== undefined) assert(pathStudy && a.context.observed && a.verdict === 'regression failed')
+-      const reassessed = localStudy && n === 1 && item.observed && 'retry' in item.observed && !!item.observed.retry
+-      const retry = a.context?.retry
+-      if (retry) {
+-        assert(reassessed && arm === 'mindmem')
+-        assert.equal(retry.chars === 0, retry.digest === digest(''))
+-        if (item.phase === 'initial') assert.equal(retry.chars, 0)
+-      }
+-      if (reassessed && !retry) {
+-        // The first local trajectory preceded separate input logging. No citation requires reconstruction.
+-        assert(!a.context?.decision)
+-      }
+-      if (a.context?.decision) assert(trustStudy && (retry?.chars ?? item.chars) > 0)
++      if (a.context?.decision) assert(trustStudy && item.chars > 0)
+       if (!a.edit) assert.equal(a.verdict, 'invalid edit')
+     }
+     const initial = d.rows.find(r => r.id === job.id && r.phase === 'initial')!

@@ -1,123 +1,59 @@
 """Run a localized source edit against the release in an isolated macOS subprocess."""
 import ast
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
 
-PROFILE = """(version 1)
-(deny default)
-(allow file-read-metadata)
-(allow file-read* (subpath "/usr/lib") (subpath "/System/Library") (subpath "/usr/share")
- (literal "/dev/urandom") (literal "/dev/random") (literal "/dev/null")
- (subpath (param "LIB")) (subpath (param "ENV")) (subpath (param "SRC")))
-(allow sysctl-read)"""
-BOOT = """import ctypes,resource,sys
-lib=ctypes.CDLL('/usr/lib/libsandbox.dylib')
-err=ctypes.c_char_p()
-if lib.sandbox_init(sys.argv[1].encode(),0,ctypes.byref(err)):
-    raise RuntimeError(err.value)
-resource.setrlimit(resource.RLIMIT_CPU,(3,3))
-resource.setrlimit(resource.RLIMIT_NOFILE,(64,64))
-sys.path[:0]=['./src','.']
-print("ready",flush=True)
-"""
+import importlib.util
+_spec = importlib.util.spec_from_file_location("mindmem_isolate", Path(__file__).resolve().parents[3] / "plugins/mindmem/runner/isolate.py")
+_runner = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_runner)
+run = _runner.run
+isolated = _runner.isolated
+
 cohort = os.environ.get("MINDMEM_REPAIR_COHORT")
-CASES = json.loads((Path(__file__).parent / (cohort if cohort in ("patches", "recovery", "context", "trust", "path") else ".") / "cases.json").read_text())["cases"]
+CALLS = cohort == "path" and os.environ.get("MINDMEM_CALL_STUDY") == "yes"
+CONTRAST = CALLS and os.environ.get("MINDMEM_CONTRAST_STUDY") == "yes"
+CONDITIONS = os.environ.get("MINDMEM_CONDITION_STUDY") == "yes"
+OBSERVED = os.environ.get("MINDMEM_OBSERVED_STUDY") == "yes"
+WITNESS = os.environ.get("MINDMEM_WITNESS_STUDY") == "yes"
+LOCAL = os.environ.get("MINDMEM_LOCAL_REPAIR_STUDY") == "yes"
+REVISION = os.environ.get("MINDMEM_REVISION_STUDY") == "yes"
+RECONSIDER = os.environ.get("MINDMEM_RECONSIDER_STUDY") == "yes"
+if RECONSIDER and not REVISION:
+    raise ValueError("Reconsideration uses the revision protocol")
+if REVISION and (not WITNESS or LOCAL or os.environ.get("MINDMEM_TRANSFER_INPUTS")):
+    raise ValueError("Revision requires witness settings and independent tasks")
+if LOCAL and not WITNESS:
+    raise ValueError("Local repair uses witness settings")
+if WITNESS and not OBSERVED:
+    raise ValueError("The witness study requires the observed protocol")
+if OBSERVED and not CONDITIONS:
+    raise ValueError("The observed study requires the conditions protocol")
+if CONDITIONS and not CONTRAST:
+    raise ValueError("The conditions cohort requires the contrast study configuration")
+CASES = json.loads((Path(__file__).parent / ("reconsider" if RECONSIDER else "revision" if REVISION else "local" if LOCAL else "witness" if WITNESS else "observed" if OBSERVED else "conditions" if CONDITIONS else "contrast" if CONTRAST else "calls" if CALLS else cohort if cohort in ("patches", "recovery", "context", "trust", "path") else ".") / "cases.json").read_text())["cases"]
 
 
-def isolated(src, script):
-    profile = PROFILE
-    for key, path in [('LIB', sys.base_prefix), ('ENV', sys.prefix), ('SRC', src)]:
-        profile = profile.replace(f'(param "{key}")', json.dumps(str(Path(path).resolve())))
-    command = [sys.executable, '-I', '-B', '-c', BOOT + script, profile]
-    try:
-        proc = subprocess.run(command, cwd=src, env={'PATH': '/usr/bin:/bin', 'HOME': str(src)},
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL, timeout=6)
-    except subprocess.TimeoutExpired as error:
-        if cohort in ("recovery", "context", "trust", "path"):
-            raise RuntimeError("Regression process timed out") from error
-        return None
-    if cohort in ("recovery", "context", "trust", "path") and proc.returncode not in (0, 1):
-        raise RuntimeError(f"Abnormal regression process exit {proc.returncode}")
-    if not proc.stdout.startswith(b'ready\n'):
-        raise RuntimeError("Sandbox startup failed")
-    return proc
+def observe(src, test, target, detailed=False, trace=False, edit=None, order=False, frames=False):
+    fault = _runner.observe(src, test, target, detailed, trace, edit, order, frames or CALLS,
+                            nulls=CONTRAST, operands=CONDITIONS)
+    if CONDITIONS and fault:
+        _runner.mark_failure(fault)
+    return fault
 
 
-def run(src, test):
-    proc = isolated(src, test + '\nprint("passed")')
-    return proc is not None and proc.returncode == 0 and proc.stdout.endswith(b'passed\n')
+_context = importlib.util.spec_from_file_location("mindmem_context", Path(_spec.origin).with_name("context.py"))
+_index = importlib.util.module_from_spec(_context)
+_context.loader.exec_module(_index)
+snippets = _index.snippets
 
 
-def observe(src, test, target, detailed=False, trace=False, edit=None, order=False):
-    script = (Path(__file__).parent / "context/observe.py").read_text()
-    proc = isolated(src, script + "\nobserve" + repr((test, target, detailed, trace, edit, order)))
-    if proc.returncode == 0 and proc.stdout.endswith(b"passed\n"):
-        return None
-    last = proc.stdout.splitlines()[-1]
-    if proc.returncode != 1 or not last.startswith(b"observation "):
-        raise RuntimeError("No complete observation from regression process")
-    return json.loads(last[len(b"observation "):])
-
-
-def snippets(version, path, line):
-    """Index definitions and callers in the old release without importing it."""
-    location = Path(path)
-    target = version / location
-    module = ast.parse(target.read_text())
-    names, focus = set(), set()
-    defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-    for node in ast.walk(module):
-        if isinstance(node, defs) and node.lineno <= line <= node.end_lineno:
-            focus.add(node.name)
-        if abs(getattr(node, "lineno", -100) - line) <= 24:
-            if isinstance(node, ast.Name):
-                names.add(node.id)
-            if isinstance(node, ast.Attribute):
-                names.add(node.attr)
-    depth = 2 if location.parts[0] == "src" else 1
-    folder = version.joinpath(*location.parts[:depth])
-    files = [target] if folder.is_file() else sorted(folder.rglob("*.py"))
-    candidates = []
-    for file in files:
-        rel = file.relative_to(version)
-        if (set(rel.parts) & {"tests", "test", "examples", "docs", "vendor", "_vendor"} or
-                file.name.startswith("test_") or file.name.endswith("_test.py") or file.stat().st_size > 500000):
-            continue
-        try:
-            text = file.read_text()
-            tree = ast.parse(text) if file != target else module
-        except (UnicodeDecodeError, SyntaxError):
-            continue
-        lines = text.splitlines()
-        for node in ast.walk(tree):
-            if not isinstance(node, defs):
-                continue
-            if file == target and line - 24 <= node.lineno and node.end_lineno <= line + 24:
-                continue
-            caller = any((isinstance(n, ast.Name) and n.id in focus) or
-                         (isinstance(n, ast.Attribute) and n.attr in focus) for n in ast.walk(node))
-            rank = 0 if node.name in names else 1 if caller else 2 if node.name in focus else 3
-            if rank == 3 and file != target:
-                continue
-            first = node.lineno
-            if file == target and first >= line - 24 and node.end_lineno > line + 24:
-                first = line + 25
-            excerpt = lines[first-1:min(node.end_lineno, first + 31)]
-            while excerpt and len("\n".join(excerpt)) > 2200:
-                excerpt.pop()
-            if excerpt:
-                candidates.append(((rank, abs(node.lineno-line), str(rel), first),
-                                   dict(symbol=node.name, file=rel.as_posix(), first=first, lines=excerpt)))
-    return [item for _, item in sorted(candidates, key=lambda pair: pair[0])[:24]]
-
-
-def check(root, case, index, edit, observations=None, detailed=False, order=False):
+def check(root, case, index, edit, observations=None, detailed=False, order=False, checked=None):
     target = case["targets"][index]
     version = root / "upstream" / case["project"] / target["version"]
     start, end, code = edit["first"], edit["last"], edit["replacement"]
@@ -147,10 +83,19 @@ def check(root, case, index, edit, observations=None, detailed=False, order=Fals
         clone = Path(folder) / "work"
         shutil.copytree(version, clone)
         (clone / case["path"]).write_text(source)
+        if checked is not None:
+            checked["candidate"] = hashlib.sha256((clone / case["path"]).read_bytes()).hexdigest()
         if observations is not None:
-            fault = observe(clone, case["test"], case["path"], detailed, cohort == "path",
-                            [start, end, len(code.splitlines())] if cohort == "path" else None, order)
-            if cohort == "path" and run(clone, case["test"]) != (fault is None):
+            span = [start, end, len(code.splitlines())] if cohort == "path" else None
+            if CONDITIONS:
+                fault = _runner.checked_regression(clone, case["test"], case["path"], span)
+                if fault:
+                    initial = _runner.observe(version, case["test"], case["path"], True, True,
+                                              frames=True, nulls=True, operands=True)
+                    _runner.mark_failure(fault, _runner.mark_failure(initial))
+            else:
+                fault = observe(clone, case["test"], case["path"], detailed, cohort == "path", span, order)
+            if cohort == "path" and not CONDITIONS and run(clone, case["test"]) != (fault is None):
                 raise RuntimeError("Instrumented and ordinary verdicts disagree")
             if fault:
                 observations.append(fault)
@@ -174,7 +119,12 @@ def verify(root):
             edit = dict(first=target["line"], last=target["line"]+target["count"]-1, replacement="\n".join(lines))
             assert check(root, case, i, edit) == "passed", case["id"]
             if cohort in ("context", "trust", "path"):
-                assert observe(pkg / target["version"], case["test"], case["path"], cohort in ("trust", "path"), cohort == "path"), case["id"]
+                failure = observe(pkg / target["version"], case["test"], case["path"], cohort in ("trust", "path"), cohort == "path")
+                assert failure, case["id"]
+                if CONDITIONS:
+                    assert failure["execution"]["lines"], (case["id"], "no target event")
+                    if OBSERVED:
+                        assert any(abs(n - target["line"]) <= 24 for n in failure["execution"]["lines"]), case["id"]
                 assert check(root, case, i, edit, [], cohort in ("trust", "path")) == "passed", case["id"]
             print(case["project"], case["id"], target["version"])
 
@@ -202,8 +152,11 @@ if __name__ == "__main__":
             base = root / "upstream" / item["project"] / target["version"]
             initial = observe(base, item["test"], item["path"], cohort in ("trust", "path"), cohort == "path")
             assert initial
-            print(json.dumps(dict(initial=initial, excerpts=snippets(base, item["path"], target["line"]))))
+            print(json.dumps(dict(initial=initial, excerpts=snippets(base, item["path"], target["line"], grouped=OBSERVED))))
         else:
             faults = []
-            verdict = check(root, item, index, json.load(sys.stdin), faults, cohort in ("trust", "path") or sys.argv[3] == "detail")
-            print(json.dumps(dict(verdict=verdict, **({"fault": faults[0]} if faults else {}))))
+            checked = {}
+            verdict = check(root, item, index, json.load(sys.stdin), faults,
+                            cohort in ("trust", "path") or sys.argv[3] == "detail",
+                            checked=checked if OBSERVED else None)
+            print(json.dumps(dict(verdict=verdict, **checked, **({"fault": faults[0]} if faults else {}))))

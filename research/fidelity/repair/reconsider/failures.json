@@ -1,0 +1,82 @@
+{
+  "91000001": {
+    "first": 56,
+    "last": 56,
+    "replacement": "    if matches[0].start() != 0 or matches[-1].end() != len(duration) or any(c.isspace() for c in duration):"
+  },
+  "91000002": {
+    "first": 159,
+    "last": 159,
+    "replacement": "        if hasattr(self, k):\n            delattr(self, k)"
+  },
+  "91000003": {
+    "first": 65,
+    "last": 65,
+    "replacement": "        self.parts.clear()\n        for item, unit in zip(raw_cron_parts, units):"
+  },
+  "91000004": {
+    "first": 78,
+    "last": 78,
+    "replacement": "    return s.replace(suffix, s[:0]) if s.endswith(suffix) else s"
+  },
+  "91000005": {
+    "first": 203,
+    "last": 204,
+    "replacement": "                string = string.rstrip('\\n')"
+  },
+  "91000006": {
+    "first": 1178,
+    "last": 1178,
+    "replacement": "            return self.tzinfo.dst(None)"
+  },
+  "91000008": {
+    "first": 220,
+    "last": 220,
+    "replacement": "        if not (100 <= self.status_code < 1000):"
+  },
+  "91000009": {
+    "first": 68,
+    "last": 71,
+    "replacement": "    return f\"{h:02d}:{m}\""
+  },
+  "92000001": {
+    "first": 142,
+    "last": 143,
+    "replacement": "        if cls._hasSubsecond and dt.microsecond:\n            text += '.' + str(dt.microsecond).rstrip('0')"
+  },
+  "92000002": {
+    "first": 204,
+    "last": 204,
+    "replacement": "    ctype, *segments = _parseparam(value.lower())"
+  },
+  "92000003": {
+    "first": 101,
+    "last": 101,
+    "replacement": "        return sum(len(m) for m in {id(v): v for v in self.mappings.values()}.values())"
+  },
+  "92000004": {
+    "first": 1823,
+    "last": 1823,
+    "replacement": "            return same_color and not self.knights"
+  },
+  "92000005": {
+    "first": 30,
+    "last": 30,
+    "replacement": "    if metric.type in ('histogram') and (sample.name.endswith('_bucket') or sample.name == metric.name):"
+  },
+  "92000006": {
+    "first": 642,
+    "last": 642,
+    "replacement": "        if repl.startswith('\\\\') and repl[1:].isalpha():"
+  },
+  "92000007": {
+    "first": 226,
+    "last": 226,
+    "replacement": "            self._data = audioop.bias(wav_data.raw_data, self.sample_width, -(1 << (self.sample_width * 8 - 1)))"
+  },
+  "92000008": {
+    "first": 91,
+    "last": 91,
+    "replacement": "        if isinstance(event, Message) and self.state != ConnectionState.LOCAL_CLOSING:"
+  }
+}

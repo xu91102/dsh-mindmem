@@ -11,7 +11,7 @@ test -x "$parent/py/bin/python" && test -d "$parent/upstream" || exit 1
 mkdir -m 700 "$RUN"
 shasum -a 256 src/*.ts plugins/mindmem/*.ts research/fidelity/repair/{jobs.ts,run.ts,cases.json,worker.py,protocol.md,requirements.txt,prepare.py} tests/fixtures/mock-adapter.ts research/fidelity/compare.ts research/v38/mem0/*.ts research/v38/live-gateway.ts >"$RUN/versions"
 test "$MINDMEM_REPAIR_COHORT" = trust
-shasum -a 256 research/fidelity/oss/stats.ts research/fidelity/repair/{run.sh,score.ts,stats.ts,trust/{cases.json,protocol.md,requirements.txt,correction.md,paired.sh},context/observe.py} >>"$RUN/versions"
+shasum -a 256 research/fidelity/oss/stats.ts research/fidelity/repair/{run.sh,score.ts,stats.ts,trust/{cases.json,protocol.md,requirements.txt,correction.md,paired.sh}} plugins/mindmem/runner/{observe,isolate,context}.py >>"$RUN/versions"
 : "${ORIGINAL:?Use the trusted original study directory}"
 cp "$ORIGINAL"/cold-* "$RUN/"
 export RUN

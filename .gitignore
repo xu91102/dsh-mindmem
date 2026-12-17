@@ -15,6 +15,8 @@ __pycache__/
 
 # Benchmark inputs, model responses and per-question exports
 *.jsonl
+# Published digests and verdicts only. Raw probe answers stay under .mindmem-runs/.
+!research/fidelity/repair/reconsider/probe-results.jsonl
 *.gguf
 *.csv
 mem0-input.json

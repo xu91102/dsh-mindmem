@@ -17,10 +17,37 @@ if [[ "${MINDMEM_REPAIR_COHORT:-}" = patches || "${MINDMEM_REPAIR_COHORT:-}" = r
   shasum -a 256 research/fidelity/oss/stats.ts research/fidelity/repair/{run.sh,score.ts,stats.ts,"$MINDMEM_REPAIR_COHORT"/{cases.json,protocol.md,requirements.txt}} >>"$RUN/versions"
 fi
 if [[ "${MINDMEM_REPAIR_COHORT:-}" = context || "${MINDMEM_REPAIR_COHORT:-}" = trust || "${MINDMEM_REPAIR_COHORT:-}" = path ]]; then
-  shasum -a 256 research/fidelity/repair/context/observe.py >>"$RUN/versions"
+  shasum -a 256 plugins/mindmem/runner/{observe,isolate,context}.py >>"$RUN/versions"
 fi
 if [[ "${MINDMEM_REPAIR_COHORT:-}" = path && "${MINDMEM_PATH_FORMAT:-}" != initial && "${MINDMEM_PATH_COLD_CONTROL:-}" != yes ]]; then
   shasum -a 256 research/fidelity/repair/path/structured.md >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_CALL_STUDY:-}" = yes ]]; then
+  shasum -a 256 research/fidelity/repair/calls/{cases.json,protocol.md,requirements.txt} >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_CONTRAST_STUDY:-}" = yes ]]; then
+  shasum -a 256 research/fidelity/repair/{contrast/{cases.json,protocol.md,requirements.txt},calls/score-transfer.ts,replay.ts} >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_CONDITION_STUDY:-}" = yes ]]; then
+  shasum -a 256 research/fidelity/repair/conditions/{cases.json,protocol.md,requirements.txt} >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_OBSERVED_STUDY:-}" = yes ]]; then
+  shasum -a 256 research/fidelity/repair/observed/{binding.ts,cases.json,protocol.md,requirements.txt} >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_WITNESS_STUDY:-}" = yes ]]; then
+  shasum -a 256 research/fidelity/repair/{witness/{cases.json,protocol.md,requirements.txt,links.json},observed/{results.json,repeated.ts,paired.py},calls/{prior.ts,run-transfer.sh}} >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_LOCAL_REPAIR_STUDY:-}" = yes ]]; then
+  shasum -a 256 research/fidelity/repair/local/{cases.json,protocol.md,requirements.txt} >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_REVISION_STUDY:-}" = yes ]]; then
+  shasum -a 256 research/fidelity/repair/revision/{cases.json,protocol.md,requirements.txt} plugins/mindmem/runner/check.py package-lock.json research/v38/mem0/package-lock.json >>"$RUN/versions"
+fi
+if [[ "${MINDMEM_RECONSIDER_STUDY:-}" = yes ]]; then
+  shasum -a 256 research/fidelity/repair/reconsider/{cases.json,failures.json,protocol.md,requirements.txt} >>"$RUN/versions"
+fi
+if [[ -n "${MINDMEM_TRANSFER_INPUTS:-}" ]]; then
+  shasum -a 256 research/fidelity/repair/{path/results.json,calls/{transfer.md,prior.ts,run-transfer.sh}} >>"$RUN/versions"
 fi
 export RUN
 node --input-type=module -e '
@@ -31,7 +58,7 @@ node --input-type=module -e '
       else console.log(project, trial, ...arms.map((_, k) => arms[(k+i+trial)%arms.length]))
     }
   }
-' | xargs -n 6 -P 6 bash -ec '
+' | xargs -n 6 -P "${MINDMEM_RUNNERS:-6}" bash -ec '
   project=$1 trial=$2
   shift 2
   for arm in "$@"; do

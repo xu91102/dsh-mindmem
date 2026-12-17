@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { directRead, loadEncoder, prepareRecall, prepareSearch } from '../src/retrieval.ts'
+import { loadEncoder, prepareRecall, prepareSearch } from '../src/retrieval.ts'
 import type { MindMemEntry } from '../src/state.ts'
 
 function rank(task: string, entries: MindMemEntry[], vector: number[] | undefined, limit: number) {
@@ -94,15 +94,16 @@ it.each([
   ['安装说明写在哪？', 'Keep docs under handbook/'],
   ['Preview schema changes', 'Run database dry runs with the local CLI'],
   ['Clean up formatting', 'Reformat with prettier'],
-])('recognizes a project convention by topic on a direct read of %s', (task, quote) => {
+])('keeps cross-language evidence available to the model on %s', (task, quote) => {
   const rows = [quote, 'Use deep blue for the logo'].map((text, i) =>
     ({ quote: text, key: 'item' + i, cue: text, session: String(i) }))
-  expect(directRead(task, rows)).toEqual(['item0'])
+  expect(prepareRecall(rows)(task, undefined, 2)).toContain(rows[0])
 })
 
-it('does not read a debugging convention for a mathematical logarithm', () => {
+it('treats ambiguous logarithm matches as candidates only', () => {
   const quote = 'Debug via the monitoring dashboard'
-  expect(directRead('Explain log base 2', [{ quote, key: 'trace', cue: quote, session: 'a' }])).toEqual([])
+  const row = { quote, key: 'trace', cue: quote, session: 'a' }
+  expect(prepareRecall([row])('Explain log base 2', undefined, 1)).toEqual([row])
 })
 
 it('looks up sparse two-hop matches without rereading every indexed item on each question', () => {

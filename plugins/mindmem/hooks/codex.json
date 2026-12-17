@@ -6,7 +6,18 @@
           {
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hook.ts\" codex",
-            "timeout": 5
+            "timeout": 55
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hook.ts\" codex",
+            "timeout": 55
           }
         ]
       }

@@ -25,11 +25,13 @@ const { Memory } = createRequire(import.meta.url)('mem0ai/oss') as typeof import
 
 export function openStore(port: number, customInstructions?: string) {
   assert(Number.isInteger(port) && port > 0 && port <= 65535)
+  const onDevice = process.env.MINDMEM_LOCAL_REPAIR_STUDY === 'yes'
+  if (onDevice) assert(port === 48626 && process.env.MINDMEM_LLAMA_KEY)
   return new Memory({
     disableHistory: true,
     ...(customInstructions ? { customInstructions } : {}),
     vectorStore: { provider: 'memory', config: { collectionName: 'mem', dimension: 1024, dbPath: ':memory:' } },
-    embedder: { provider: 'openai', config: { baseURL: 'http://127.0.0.1:' + port + '/v1', model: 'Qwen3-Embedding-0.6B', apiKey: randomUUID() } },
+    embedder: { provider: 'openai', config: { baseURL: 'http://127.0.0.1:' + port + '/v1', model: 'Qwen3-Embedding-0.6B', apiKey: onDevice ? process.env.MINDMEM_LLAMA_KEY! : randomUUID() } },
     llm: { provider: 'openai', config: { baseURL: 'http://127.0.0.1:1/v1', model: 'disabled', apiKey: randomUUID() } },
   })
 }

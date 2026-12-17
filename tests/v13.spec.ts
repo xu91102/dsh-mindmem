@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { localEvidencePool } from '../src/semantic.ts'
+import { localEvidencePool } from '../research/legacy-evidence/local.ts'
 
 it('compares matching events across two subjects without unrelated milestones', async () => {
   const notes = ['Alpine 已完成生产演练。', 'Beryl 已完成生产演练。', 'Alpine 已迁移。', 'Beryl 已试运行。', 'Cedar 已完成生产演练。']

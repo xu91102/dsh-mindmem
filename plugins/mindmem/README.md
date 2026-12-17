@@ -8,7 +8,7 @@ Claude Code and Codex recognize English and Chinese task cues and explicit per-r
 
 **English** · [简体中文](README.zh-CN.md) · [Apache 2.0](LICENSE)
 
-Save a project decision once and recall it in a fresh session. This folder is the complete plugin. Claude Code, Codex and Cursor read their own manifests, use a shared TypeScript ranker and keep separate local records. These adapters run on Node.js 22.19+ (22.x) or 24+ with built-in TypeScript and SQLite. Ensure `node` is on the client's PATH. No package install, Python, embedding download or API key is needed.
+Save a project decision once and recall it in a fresh session. This folder is the complete plugin. Claude Code, Codex and Cursor read their own manifests, use a shared TypeScript ranker and keep separate local records. These adapters run on Node.js 22.19+ (22.x) or 24+ with built-in TypeScript and SQLite. Ensure `node` is on the client's PATH. Default mode needs no package install, Python, embedding download or API key.
 
 ## Install from a checkout
 
@@ -56,14 +56,15 @@ Start a new session in the same client and directory. Ask “How do I verify Atl
 
 ### What the assistant can see
 
-- Claude Code and Codex use `UserPromptSubmit`. The plugin matches the current prompt against keys and text, then expands once to neighboring notes in the same session and notes sharing uncommon terms. Unmatched prompts receive no notes. The host model decides which evidence to apply.
+- By default Claude Code and Codex use lexical search at `UserPromptSubmit` and expand to adjacent and linked notes. The host model decides applicability. With a [private learning profile](../../docs/repair.md), a configured model selects notes, proposes exact quotes and diagnoses checked edits at `Stop`. Review both hooks, including after updates.
 - Cursor loads up to five recent notes at `sessionStart`. `beforeSubmitPrompt` handles local commands. Its prompt hook cannot attach search results as extra context. Use `mindmem search` for older notes. Workspaces with multiple roots are skipped.
-- Automatic context fits up to five whole notes in 3,200 UTF-8 bytes. It marks text as untrusted. A note never grants permission to act.
+- Claude Code and Codex support [one-way sources](../../docs/repair.md#using-experience-from-another-project) via `learnFrom` in the target profile. The model must cite a current event. A single past case supports a question only.
+- Note context fits up to five whole notes in 3,200 UTF-8 bytes. It marks text as untrusted. A note never grants permission to act.
 
 ### Data and limits
 
-Only explicit management messages save notes. The hook reads the current event without opening transcripts. It makes no network calls. The client and its configured provider can see recalled text, and the client may log prompts or results. Common credential patterns are filtered, but never put secrets in notes.
+The default mode saves only explicit management messages and makes no network requests. The optional profile reads the target file and any explicitly linked profiles and source files. It runs the target regression on a copy and sends eligible prompts, candidate notes, the approved source window, edits and observations to the configured loopback model service. That service may forward data. Never store secrets. A client can log hook output.
 
 Each client uses a separate plaintext SQLite file under `~/.mindmem/`. Records are keyed by the canonical directory supplied by the host. Each directory keeps up to 96 notes. Pinned notes (`mindmem pin KEY`) are exempt from 90-day expiry and capacity eviction; unpinned notes drop out of recall after 90 days and are removed on a later write. Forgetting leaves previous conversations and backups intact. Disable or uninstall the plugin in the client to stop loading hooks. Local databases remain.
 
-DSH uses its own session-linked storage, optional embeddings and model selector. These adapters share ranking and sensitive-text checks with DSH. They cannot inspect DSH logs, automatically learn ordinary conversation, verify a note against a host transcript or synchronize records across clients. The DSH benchmark figures cover a different pipeline.
+These clients have no access to DSH logs, cannot recheck original transcript events and do not synchronize notes. The DSH study does not measure the client adapters.
