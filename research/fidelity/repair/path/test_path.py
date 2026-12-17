@@ -3,10 +3,13 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("worker", Path(__file__).resolve().parents[1] / "worker.py")
 worker = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(worker)
+# This suite exercises the original path format even when launched from a study shell.
+with patch.dict("os.environ", clear=True):
+    spec.loader.exec_module(worker)
 
 
 class TraceTest(unittest.TestCase):
@@ -16,6 +19,48 @@ class TraceTest(unittest.TestCase):
             (base / "subject.py").write_text(body)
             (base / "caller.py").write_text("from subject import f\n\n\n\n\ndef run():\n    return f(0)\n")
             return worker.observe(base, test, "subject.py", True, trace=trace, edit=edit, order=order)
+
+    def test_cpu_budget_requires_two_matching_candidate_runs(self):
+        runner = worker._runner
+        error = runner.CpuLimitExceeded
+        with patch.object(runner, 'observe', side_effect=error), patch.object(runner, 'run') as plain:
+            with self.assertRaises(error):
+                runner.checked_regression(None, "", "file")
+            plain.assert_not_called()
+            for verdict in (True, False):
+                plain.return_value = verdict
+                with self.assertRaisesRegex(RuntimeError, "only while tracing"):
+                    runner.checked_regression(None, "", "file", [1, 1, 1])
+            plain.side_effect = RuntimeError("infrastructure")
+            with self.assertRaisesRegex(RuntimeError, "infrastructure"):
+                runner.checked_regression(None, "", "file", [1, 1, 1])
+            plain.side_effect = error
+            self.assertEqual(runner.checked_regression(None, "", "file", [1, 1, 1]),
+                             {"exception": "CpuLimitExceeded"})
+
+    def test_distinct_invocations_and_observed_branch_outcomes(self):
+        code = """def positive(n):
+    n += 1
+    if n > 0:
+        return True
+    return False
+def both():
+    return positive(-2) or positive(1)
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder).resolve()
+            (base / "subject.py").write_text(code)
+            fault = worker.observe(base, "from subject import both\nassert not both()", "subject.py",
+                                   True, trace=True, frames=True)
+        trace = fault["execution"]
+        self.assertEqual(trace["lines"][0], 7)
+        self.assertEqual([n for n in trace["lines"] if n != 7], [2, 3, 5, 2, 3, 4])
+        records = [trace["frames"][0]] + [r for r in trace["frames"] if r["call"] != 1]
+        self.assertEqual([row["call"] for row in records], [1, 2, 2, 2, 3, 3, 3])
+        self.assertTrue(all(row["parent"] == 1 for row in records[1:]))
+        self.assertEqual([records[i]["tests"] for i in (2, 5)], [[False], [True]])
+        self.assertEqual(records[2]["changes"], [{"name": "n", "change": "up"}])
+        self.assertNotIn("changes", records[4])
 
     def test_untaken_edit_and_hidden_caller(self):
         body = "def f(x):\n    if not x:\n        return 'private'\n    return 2\n"

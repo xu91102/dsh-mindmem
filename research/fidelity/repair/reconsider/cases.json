@@ -1,0 +1,438 @@
+{
+  "archives": {
+    "durationpy@0.12": {
+      "url": "https://files.pythonhosted.org/packages/5a/c2/f7e7778c832bddb241ca96fccc711dee013ec2e2ac9ef36e98fc117c48e6/durationpy-0.12.tar.gz",
+      "sha256": "03e8223034b4a874c1c0022672aead4e6d7ed792bb418be3c5616f6494eb14cc"
+    },
+    "durationpy@0.11": {
+      "url": "https://files.pythonhosted.org/packages/b0/5d/5f8571bd5dedc80863191621ac4be001f3f3dd8315d2ec078705dab7dec1/durationpy-0.11.tar.gz",
+      "sha256": "181898e1ae282e288f0a2291829656bf1b6b3aadf30a97993b85db4943642905"
+    },
+    "easydict@1.13": {
+      "url": "https://files.pythonhosted.org/packages/24/9f/d18d6b5e19244788a6d09c14a8406376b4f4bfcc008e6d17a4f4c15362e8/easydict-1.13.tar.gz",
+      "sha256": "b1135dedbc41c8010e2bc1f77ec9744c7faa42bce1a1c87416791449d6c87780"
+    },
+    "easydict@1.12": {
+      "url": "https://files.pythonhosted.org/packages/b4/77/0008d8b81b524debadb555934111122960346213f732939ea2b6390f99b0/easydict-1.12.tar.gz",
+      "sha256": "0555ccc3a73d8614901b368b72c28ad476ecce177dbdf424c83e08c17a49e076"
+    },
+    "cron-converter@2.0.2": {
+      "url": "https://files.pythonhosted.org/packages/ba/da/4966883d9eedaddcb0a5c5c1e73654c9731130d9a97f9a9a03dd5e3371b0/cron_converter-2.0.2.tar.gz",
+      "sha256": "7c60785af5fc104bced2fdb2a16664d4eb232a4ab10c0df9b97e4f125cb6869e"
+    },
+    "cron-converter@2.0.1": {
+      "url": "https://files.pythonhosted.org/packages/8d/1b/8848a83006366a29ea13eb5891c63d5956c80614d50ae48d956274d49300/cron_converter-2.0.1.tar.gz",
+      "sha256": "767813cda685433707a91ab3eb2326d3a0dc53c017409c01a9a6df6770975b98"
+    },
+    "funcy@2.1": {
+      "url": "https://files.pythonhosted.org/packages/03/2c/c704bc76973088cb17b663a467aab7e2d46a999d647116db145daa2121ed/funcy-2.1.tar.gz",
+      "sha256": "8979feb3de7120afd1d00e5a8eae810c1942e4bfbc91697151e9ee1e49f79284"
+    },
+    "funcy@2.0": {
+      "url": "https://files.pythonhosted.org/packages/70/b8/c6081521ff70afdff55cd9512b2220bbf4fa88804dae51d1b57b4b58ef32/funcy-2.0.tar.gz",
+      "sha256": "3963315d59d41c6f30c04bc910e10ab50a3ac4a225868bfa96feed133df075cb"
+    },
+    "hjson@3.0.2": {
+      "url": "https://files.pythonhosted.org/packages/bd/dd/c0eb550f14daf2a15d387dd1479dd4880fefcfa66d42e64454feecc18331/hjson-3.0.2.tar.gz",
+      "sha256": "2838fd7200e5839ea4516ece953f3a19892c41089f0d933ba3f68e596aacfcd5"
+    },
+    "hjson@3.0.1": {
+      "url": "https://files.pythonhosted.org/packages/8a/92/6b6b85064f8a88cb3b31901d839e7b45c33e4ee450bb1b3cf0c226cca8ec/hjson-3.0.1.tar.gz",
+      "sha256": "1d1727faa6aaef2973921877125a3ab7c5f6d34b93233179d01770f41fab51f9"
+    },
+    "jdatetime@6.1.0": {
+      "url": "https://files.pythonhosted.org/packages/e2/b3/8195d5bf80f00cf5f8cd3ae74c083cc483c2a4b72fc86ab3f035b7787bed/jdatetime-6.1.0.tar.gz",
+      "sha256": "e5812d7ebf4c6609a554230cc07defc89d9c113424350fe2d5b7ed7dc50d3097"
+    },
+    "jdatetime@6.0.2": {
+      "url": "https://files.pythonhosted.org/packages/68/6b/bece93eac24d2f8a5f7e6665a13a5ade92a67aa976e22c602f97fb40f751/jdatetime-6.0.2.tar.gz",
+      "sha256": "cdf061ccde278b62728c9f68876ddee53f978891725b4cb843a851422ad3fcdf"
+    },
+    "h11@0.13.0": {
+      "url": "https://files.pythonhosted.org/packages/fa/a6/450568b2d62dd633be53f69890332bb0ce78183ffbe1e514c2b3102efff5/h11-0.13.0.tar.gz",
+      "sha256": "70813c1135087a248a4d38cc0e1a0181ffab2188141a93eaf567940c3957ff06"
+    },
+    "h11@0.12.0": {
+      "url": "https://files.pythonhosted.org/packages/bd/e9/72c3dc8f7dd7874812be6a6ec788ba1300bfe31570963a7e788c86280cb9/h11-0.12.0.tar.gz",
+      "sha256": "47222cb6067e4a307d535814917cd98fd0a57b6788ce715755fa2b6c28b56042"
+    },
+    "cronsim@2.4.1": {
+      "url": "https://files.pythonhosted.org/packages/ef/68/9ae40fc73aeb952700183810aa5c225444eff25a8ae77da85056e5f9bade/cronsim-2.4.1.tar.gz",
+      "sha256": "28d98938afd8ae8bea706f2c99e281bfe717e434701117b3f71586eb2e030637"
+    },
+    "cronsim@2.4": {
+      "url": "https://files.pythonhosted.org/packages/dc/2a/e3a88eed03b5c808180dfe2b782bce58588ce358accc9b759cfe03bfe24d/cronsim-2.4.tar.gz",
+      "sha256": "bbaf6e7fac2409dfd63c7ff1fa9366aaf24aec2cb7b141c63fd8c2d824e6925c"
+    },
+    "pyasn1@0.6.3": {
+      "url": "https://files.pythonhosted.org/packages/5c/5f/6583902b6f79b399c9c40674ac384fd9cd77805f9e6205075f828ef11fb2/pyasn1-0.6.3.tar.gz",
+      "sha256": "697a8ecd6d98891189184ca1fa05d1bb00e2f84b5977c481452050549c8a72cf"
+    },
+    "pyasn1@0.6.2": {
+      "url": "https://files.pythonhosted.org/packages/fe/b6/6e630dff89739fcd427e3f72b3d905ce0acb85a45d4ec3e2678718a3487f/pyasn1-0.6.2.tar.gz",
+      "sha256": "9b59a2b25ba7e4f8197db7686c09fb33e658b98339fadb826e9512629017833b"
+    },
+    "python-multipart@0.0.33": {
+      "url": "https://files.pythonhosted.org/packages/9f/b7/15b905f6142a9a8a68f66900788da1a32e4d4254452783b37ad1eccb0506/python_multipart-0.0.33.tar.gz",
+      "sha256": "b8112424a6abd162ec08d390565dd113ad699f2fe6fef3c987b8bbcbfe9e390d"
+    },
+    "python-multipart@0.0.32": {
+      "url": "https://files.pythonhosted.org/packages/5b/42/55c32bb9b12693c092ad250a0e82edb5b31ddeda6eb772de5f308b3804ad/python_multipart-0.0.32.tar.gz",
+      "sha256": "be54b7f3fa167bb83e4fcd936b887b708f4e57fe75911c02aebf53efaf8d938e"
+    },
+    "zict@3.0.0": {
+      "url": "https://files.pythonhosted.org/packages/d1/ac/3c494dd7ec5122cff8252c1a209b282c0867af029f805ae9befd73ae37eb/zict-3.0.0.tar.gz",
+      "sha256": "e321e263b6a97aafc0790c3cfb3c04656b7066e6738c37fffcca95d803c9fba5"
+    },
+    "zict@2.2.0": {
+      "url": "https://files.pythonhosted.org/packages/96/ed/c4f036bf588841d18b49a97a7df65604461206b044dc1373c3fa25431c1d/zict-2.2.0.tar.gz",
+      "sha256": "d7366c2e2293314112dcf2432108428a67b927b00005619feefc310d12d833f3"
+    },
+    "python-chess@1.0.0": {
+      "url": "https://files.pythonhosted.org/packages/c8/a3/a41d652b31015c2ca3b9e4376e867fd20cf14c4049f2cb3f29c206f5dfde/python-chess-1.0.0.tar.gz",
+      "sha256": "87603894f50033b44752b01dcfb4fe3b41e54f77ef5fff8c6373e2aaf9c73ac6"
+    },
+    "python-chess@0.31.4": {
+      "url": "https://files.pythonhosted.org/packages/e3/4d/8b1355ace0647592cc59c1edd02a5a6ba90710c784bd55873ae2e5e94207/python-chess-0.31.4.tar.gz",
+      "sha256": "1fb46b9fd7919332fcfe34df7284e58e9adb9579ef44f26ed9e3343ce9b30d07"
+    },
+    "prometheus-client@0.26.0": {
+      "url": "https://files.pythonhosted.org/packages/52/73/f1334c29c2af4cd9dba6c7817e61b611bd0215e2eb5565c6064a4de18802/prometheus_client-0.26.0.tar.gz",
+      "sha256": "04a91bcf94e2cf74a44a1a874d651a2e853ed354b6e822f3b7487751465d5c2b"
+    },
+    "prometheus-client@0.25.0": {
+      "url": "https://files.pythonhosted.org/packages/1b/fb/d9aa83ffe43ce1f19e557c0971d04b90561b0cfd50762aafb01968285553/prometheus_client-0.25.0.tar.gz",
+      "sha256": "5e373b75c31afb3c86f1a52fa1ad470c9aace18082d39ec0d2f918d11cc9ba28"
+    },
+    "pylatexenc@2.8": {
+      "url": "https://files.pythonhosted.org/packages/40/d0/cad5f06137b8e1924a9b2c5b5ca07b75c6272bdfb14cb9df904d6fc5c05f/pylatexenc-2.8.tar.gz",
+      "sha256": "962dfa355f0a99489e200966446cf396366b9825c63e5de2cf5ade289eb874d4"
+    },
+    "pylatexenc@2.7": {
+      "url": "https://files.pythonhosted.org/packages/97/68/6bbd9841e8fb2fb977594f7b8158a26dfd4016e078c865481848a4f0a7b1/pylatexenc-2.7.tar.gz",
+      "sha256": "8a3de4c035b9413a7721cab11e4cc7469d9370b441fbd498fc8d2ff37cbff678"
+    },
+    "pydub@0.24.0": {
+      "url": "https://files.pythonhosted.org/packages/97/ec/b6b8cb2b021543153ff5da37d0057d30270db0b55f5604c2619f6061f988/pydub-0.24.0.tar.gz",
+      "sha256": "ed3bbb49a1ca4858d4bd153b3c0e2f2ce523d2aa054b5f17c6f9df01ab6e5051"
+    },
+    "pydub@0.23.1": {
+      "url": "https://files.pythonhosted.org/packages/aa/20/e6ec4fe31d56d2ad4d6adbbd3afd03bb9b960926c42dfb1fdf42dc826787/pydub-0.23.1.tar.gz",
+      "sha256": "c362fa02da1eebd1d08bd47aa9b0102582dff7ca2269dbe9e043d228a0c1ea93"
+    },
+    "wsproto@1.2.0": {
+      "url": "https://files.pythonhosted.org/packages/c9/4a/44d3c295350d776427904d73c189e10aeae66d7f555bb2feee16d1e4ba5a/wsproto-1.2.0.tar.gz",
+      "sha256": "ad565f26ecb92588a3e43bc3d96164de84cd9902482b130d0ddbaa9664a85065"
+    },
+    "wsproto@1.1.0": {
+      "url": "https://files.pythonhosted.org/packages/f5/58/575e416cd024d23c52de9e17d02f4c5ef4a9c8a7258c6fc8f2b3f96f73cf/wsproto-1.1.0.tar.gz",
+      "sha256": "a2e56bfd5c7cd83c1369d83b5feccd6d37798b74872866e62616e0ecf111bda8"
+    }
+  },
+  "cases": [
+    {
+      "id": "91000003",
+      "project": "cron-converter",
+      "path": "cron_converter/cron.py",
+      "title": "Reusing a Cron object to parse a new expression leaves the previous schedule mixed in. A successful parse should fully replace it. If the new expression is invalid, preserve the last valid schedule.",
+      "test": "from cron_converter import Cron\ncron = Cron('5 7 * * *')\ncron.from_string('15 9 * * *')\nassert cron.to_string() == '15 9 * * *'\ndef failed_change():\n    try:\n        cron.from_string('30 10 * * 9')\n    except ValueError:\n        return True\n    return False\nassert failed_change()\nassert cron.to_string() == '15 9 * * *'\ncron.from_string('0 1 * * *')\nassert cron.to_string() == '0 1 * * *'",
+      "fixed": "2.0.2",
+      "reference": [
+        69,
+        6
+      ],
+      "targets": [
+        {
+          "version": "2.0.1",
+          "line": 65,
+          "count": 4
+        }
+      ]
+    },
+    {
+      "id": "91000009",
+      "project": "cronsim",
+      "path": "cronsim/explain.py",
+      "title": "Single-digit hours appear inconsistently in cron explanations. Use the same fixed-width 24-hour clock for early starts, midnight, and two-digit hours, including minutes below ten and multiple times in one schedule.",
+      "test": "from cronsim.explain import format_time\nfrom cronsim import CronSim\nfrom datetime import datetime\nassert format_time(7, 35) == '07:35'\nassert format_time(22, 15) == '22:15'\nassert format_time(7, 3) == '07:03'\nassert format_time(0, 0) == '00:00'\ndef schedule():\n    return CronSim('5 7,17 * * *', datetime(2025, 1, 1)).explain()\nassert '07:05' in schedule() and '17:05' in schedule()",
+      "fixed": "2.4.1",
+      "reference": [
+        75,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.4",
+          "line": 68,
+          "count": 4
+        }
+      ]
+    },
+    {
+      "id": "91000001",
+      "project": "durationpy",
+      "path": "durationpy/duration.py",
+      "title": "Compound durations can silently lose characters between otherwise valid components. Reject malformed input consistently, including gaps and stray signs, without breaking signed or fractional durations.",
+      "test": "from durationpy import from_str\nfrom durationpy.duration import DurationError\nfrom datetime import timedelta\ndef refused(value):\n    try:\n        from_str(value)\n    except DurationError:\n        return True\n    return False\nassert from_str('-1h2.5m') == -timedelta(hours=1, minutes=2, seconds=30)\nassert refused('1h 15m')\nassert refused('1h+15m')\nassert refused('3m,2s')\nassert from_str('0') == timedelta()",
+      "fixed": "0.12",
+      "reference": [
+        57,
+        6
+      ],
+      "targets": [
+        {
+          "version": "0.11",
+          "line": 61,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "91000002",
+      "project": "easydict",
+      "path": "easydict/__init__.py",
+      "title": "EasyDict.pop raises an attribute error for a missing key. Match dict.pop for present and missing keys, including the distinction between no default and an explicit None. Keep dot access in sync.",
+      "test": "from easydict import EasyDict\nd = EasyDict({'value': 42})\ndef pop_result(*args):\n    try:\n        return ('ok', d.pop(*args))\n    except Exception as e:\n        return ('error', type(e))\nassert pop_result('missing', 7) == ('ok', 7)\nassert pop_result('missing', None) == ('ok', None)\nassert pop_result('missing') == ('error', KeyError)\nassert pop_result('value') == ('ok', 42)\nassert 'value' not in d and not hasattr(d, 'value')",
+      "fixed": "1.13",
+      "reference": [
+        164,
+        4
+      ],
+      "targets": [
+        {
+          "version": "1.12",
+          "line": 158,
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "91000004",
+      "project": "funcy",
+      "path": "funcy/strings.py",
+      "title": "cut_suffix erases text when an optional suffix is empty. Preserve text and bytes in that case, and keep removing only a single exact suffix when one is present.",
+      "test": "from funcy import cut_suffix\nassert cut_suffix('payload', '') == 'payload'\nassert cut_suffix(b'data', b'') == b'data'\nassert cut_suffix('log.log.log', '.log') == 'log.log'\nassert cut_suffix('abca', 'ba') == 'abca'\nassert cut_suffix('hello', 'hello') == ''",
+      "fixed": "2.1",
+      "reference": [
+        78,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.0",
+          "line": 78,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "91000008",
+      "project": "h11",
+      "path": "h11/_events.py",
+      "title": "Response rejects nonstandard three-digit final status codes used by an upstream service. Accept the extended range without admitting informational responses or longer status codes. Keep the reported validation range consistent with the accepted values.",
+      "test": "import h11\ndef accepts(status):\n    try:\n        return h11.Response(status_code=status, headers=[]).status_code == status\n    except h11.LocalProtocolError:\n        return False\nassert accepts(701)\nassert accepts(999)\nassert not accepts(199)\nassert not accepts(1000)\nassert accepts(200)\nassert not accepts(99)\nassert h11.InformationalResponse(status_code=103, headers=[]).status_code == 103",
+      "fixed": "0.13.0",
+      "reference": [
+        248,
+        3
+      ],
+      "targets": [
+        {
+          "version": "0.12.0",
+          "line": 220,
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "91000005",
+      "project": "hjson",
+      "path": "hjson/decoder.py",
+      "title": "Loading a Hjson multiline string with no content raises an indexing error. Allow empty strings while preserving intentional line breaks inside the text and handling the final line break as usual.",
+      "test": "import hjson\ndef body(value):\n    try:\n        return hjson.loads(\"{\\n  text: '''\\n\" + value + \"  '''\\n}\")['text']\n    except IndexError:\n        return None\nassert body('') == ''\nassert body('  one\\n') == 'one'\nassert body('  first\\n  second\\n\\n') == 'first\\nsecond\\n'",
+      "fixed": "3.0.2",
+      "reference": [
+        203,
+        1
+      ],
+      "targets": [
+        {
+          "version": "3.0.1",
+          "line": 203,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "91000006",
+      "project": "jdatetime",
+      "path": "jdatetime/__init__.py",
+      "title": "Daylight-saving offsets for aware Jalali datetimes are incorrect with tzinfo implementations that expect a standard Python datetime. Compute the offset for the actual instant and retain the existing behavior for naive values.",
+      "test": "from datetime import datetime, timedelta, tzinfo\nimport jdatetime\nclass Seasonal(tzinfo):\n    def utcoffset(self, dt):\n        return timedelta(hours=2)\n    def dst(self, dt):\n        if dt is None:\n            return timedelta(0)\n        if not isinstance(dt, datetime):\n            return None\n        return timedelta(hours=int(4 <= dt.month < 10))\ndef offset(month):\n    return jdatetime.datetime(1403, month, 12, 10, 0, tzinfo=Seasonal()).dst()\nassert offset(10) == timedelta(0)\nassert offset(3) == timedelta(hours=1)\nassert jdatetime.datetime(1403, 3, 12).dst() is None",
+      "fixed": "6.1.0",
+      "reference": [
+        1189,
+        1
+      ],
+      "targets": [
+        {
+          "version": "6.0.2",
+          "line": 1178,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "92000005",
+      "project": "prometheus-client",
+      "path": "prometheus_client/openmetrics/exposition.py",
+      "title": "OpenMetrics exposition accepts exemplars on ordinary gauges, including samples which happen to use bucket-like names. Restrict exemplars to supported counter and histogram samples. Continue accepting gauge histogram buckets and the main sample of a native histogram.",
+      "test": "from prometheus_client import Metric\nfrom prometheus_client.samples import Exemplar\nfrom prometheus_client.openmetrics.exposition import generate_latest,_is_valid_exemplar_metric\nfrom types import SimpleNamespace\ndef accepted(kind,suffix):\n m=Metric('delay','time',kind)\n m.add_sample('delay'+suffix,{},1,exemplar=Exemplar({'label':'a'},1))\n return _is_valid_exemplar_metric(m,m.samples[0])\nassert accepted('gauge','') == False\nassert accepted('gauge','_bucket') == False\nassert accepted('gaugehistogram','_bucket') == True\nassert accepted('histogram','') == True\nassert accepted('histogram','_bucket') == True\nassert accepted('counter','_total') == True\nassert accepted('summary','_sum') == False\nm=Metric('load','load now','gauge')\nm.add_sample('load',{},2,exemplar=Exemplar({'label':'b'},1))\ntry:\n generate_latest(SimpleNamespace(collect=lambda:[m]))\nexcept ValueError:\n pass\nelse:\n assert False",
+      "fixed": "0.26.0",
+      "reference": [
+        28,
+        3
+      ],
+      "targets": [
+        {
+          "version": "0.25.0",
+          "line": 28,
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "92000001",
+      "project": "pyasn1",
+      "path": "pyasn1/type/useful.py",
+      "title": "GeneralizedTime.fromDateTime loses precision for timestamps between millisecond boundaries. The serialized fraction must represent the exact instant, omit insignificant trailing digits and disappear at whole seconds. Keep the existing UTCTime format.",
+      "test": "from datetime import datetime,timezone\nfrom pyasn1.type.useful import GeneralizedTime,UTCTime\ndef stamp(us, typ=GeneralizedTime):\n return str(typ.fromDateTime(datetime(2031,8,9,12,34,56,us,tzinfo=timezone.utc)))\nassert stamp(123456) == '20310809123456.123456Z'\nassert stamp(7) == '20310809123456.000007Z'\nassert stamp(120000) == '20310809123456.12Z'\nassert stamp(0) == '20310809123456Z'\nassert stamp(123456,UTCTime) == '310809123456Z'",
+      "fixed": "0.6.3",
+      "reference": [
+        143,
+        2
+      ],
+      "targets": [
+        {
+          "version": "0.6.2",
+          "line": 142,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "92000007",
+      "project": "pydub",
+      "path": "pydub/audio_segment.py",
+      "title": "AudioSegment decodes silence and amplitudes incorrectly for eight-bit PCM in WAV containers. It should report centered signed samples for those recordings while leaving wider PCM and explicitly described raw signed samples intact. Only in-memory decoding is required.",
+      "test": "import wave\nfrom io import BytesIO\nfrom pydub import AudioSegment\ndef wav(width,payload):\n data=BytesIO()\n with wave.open(data,'wb') as out:\n  out.setnchannels(1)\n  out.setsampwidth(width)\n  out.setframerate(8000)\n  out.writeframes(bytes(payload))\n return list(AudioSegment(data=data.getvalue()).get_array_of_samples())\nassert wav(1,[128,0,255,127]) == [0,-128,127,-1]\nassert wav(2,[0,0,1,0,255,255]) == [0,1,-1]\nraw=AudioSegment(data=bytes([0,128]),sample_width=1,channels=1,frame_rate=8000)\nassert list(raw.get_array_of_samples()) == [0,-128]",
+      "fixed": "0.24.0",
+      "reference": [
+        230,
+        4
+      ],
+      "targets": [
+        {
+          "version": "0.23.1",
+          "line": 226,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "92000006",
+      "project": "pylatexenc",
+      "path": "pylatexenc/latexencode/__init__.py",
+      "title": "In braces-after-macro mode a custom Unicode conversion can produce a command that absorbs the following letters. A named control word ending a replacement should be safely separated regardless of preceding text. Preserve literal strings and nonalphabetic control symbols.",
+      "test": "from pylatexenc.latexencode import UnicodeToLatexEncoder,UnicodeToLatexConversionRule,RULE_DICT\nrules={ord('α'):r'\\alpha',ord('β'):r'n+\\beta',ord('θ'):'text',ord('δ'):r'\\%'}\nrule=UnicodeToLatexConversionRule(RULE_DICT,rules)\nencode=UnicodeToLatexEncoder(conversion_rules=[rule],replacement_latex_protection='braces-after-macro').unicode_to_latex\nassert encode('αx') == r'\\alpha{}x'\nassert encode('βx') == r'n+\\beta{}x'\nassert encode('θx') == 'textx'\nassert encode('δx') == r'\\%x'",
+      "fixed": "2.8",
+      "reference": [
+        642,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.7",
+          "line": 642,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "92000004",
+      "project": "python-chess",
+      "path": "chess/__init__.py",
+      "title": "Board.has_insufficient_material reports that a player could win a bare bishop ending even when every bishop is confined to the same square color. The result must be symmetric for either side, and keep distinguishing positions with other minor pieces, pawns or opposite-colored bishops.",
+      "test": "import chess\ndef ending(rank7):\n return chess.Board('4k3/'+rank7+'/8/8/8/8/8/2B1K3 w - - 0 1')\nassert ending('4b3').has_insufficient_material(chess.WHITE) == True\nassert ending('4b3').has_insufficient_material(chess.BLACK) == True\nassert ending('p3b3').has_insufficient_material(chess.WHITE) == False\nassert ending('n3b3').has_insufficient_material(chess.WHITE) == False\nassert ending('5b2').has_insufficient_material(chess.WHITE) == False\nassert ending('8').has_insufficient_material(chess.WHITE) == True",
+      "fixed": "1.0.0",
+      "reference": [
+        1831,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.31.4",
+          "line": 1823,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "92000002",
+      "project": "python-multipart",
+      "path": "python_multipart/multipart.py",
+      "title": "parse_options_header returns inconsistent media types for mixed-case headers depending on whether parameters are supplied. Byte and string inputs should behave alike. Preserve the exact parameter values, including quoted separators and case-sensitive multipart boundaries.",
+      "test": "from python_multipart.multipart import parse_options_header as parse\nassert parse('Text/Plain; charset=utf-8') == (b'text/plain',{b'charset':b'utf-8'})\nassert parse(b'Multipart/Form-Data; boundary=\"Ab9Z\"') == (b'multipart/form-data',{b'boundary':b'Ab9Z'})\nassert parse('Text/CSV; name=\"A;b\"') == (b'text/csv',{b'name':b'A;b'})\nassert parse(b'ImAGe/PNG') == (b'image/png',{})\nassert parse(None) == (b'',{})",
+      "fixed": "0.0.33",
+      "reference": [
+        252,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.0.32",
+          "line": 221,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "92000008",
+      "project": "wsproto",
+      "path": "src/wsproto/connection.py",
+      "title": "The low-level connection continues accepting application messages after the WebSocket closing handshake starts. Both text and binary messages should be rejected with LocalProtocolError whether this endpoint or the peer initiated closure. Open connections should still send data and a peer close should still be acknowledged.",
+      "test": "from wsproto.connection import Connection,CLIENT,SERVER\nfrom wsproto.events import TextMessage,BytesMessage,CloseConnection\nfrom wsproto.utilities import LocalProtocolError\ndef allowed(conn,event):\n try:\n  conn.send(event)\n except LocalProtocolError:\n  return False\n return True\nserver=Connection(SERVER)\nclient=Connection(CLIENT)\nframe=server.send(CloseConnection(code=1000))\nassert allowed(server,TextMessage(data='late')) == False\nclient.receive_data(frame)\nevent=next(client.events())\nassert allowed(client,BytesMessage(data=b'late')) == False\nassert allowed(client,event.response()) == True\nassert allowed(client,TextMessage(data='done')) == False\nassert allowed(Connection(SERVER),TextMessage(data='ready')) == True\nassert allowed(Connection(SERVER),BytesMessage(data=b'ok')) == True",
+      "fixed": "1.2.0",
+      "reference": [
+        91,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.1.0",
+          "line": 91,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "92000003",
+      "project": "zict",
+      "path": "zict/sieve.py",
+      "title": "The length of a Sieve disagrees with membership when two routes share backing storage or a backend contains unrelated data. Count just the keys accessible via this Sieve, including after overwrites, route changes and deletions.",
+      "test": "from zict import Sieve\nshared = {}\ns = Sieve({0:shared,1:shared,2:{}},lambda key,value:value%3)\ns['left'] = 0\ns['right'] = 1\nassert len(s) == 2\nshared['unrelated'] = 20\nassert 'unrelated' not in s\nassert len(s) == 2\ns['left'] = 5\nassert s['left'] == 5\nassert len(s) == 2\ndel s['right']\nassert len(s) == 1",
+      "fixed": "3.0.0",
+      "reference": [
+        116,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.2.0",
+          "line": 101,
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

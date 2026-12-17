@@ -1,7 +1,7 @@
 /** Exercise the built files across fresh CLI processes with a scripted, offline model. */
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
-import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,7 +29,7 @@ try {
   for (const file of ['mindmem.mjs', 'sqlite.mjs', 'mindmem.patch.yml', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
     await copyFile(join(root, 'dist', file), join(dir, file))
   }
-  const patch = join(dir, 'mindmem.patch.yml')
+  let patch = join(dir, 'mindmem.patch.yml')
   function run(task, cwd = dir) {
     const result = spawnSync(executable, [bin, '--profile', 'headless', '--patch', patch, '--patch', fixture, task],
       { env, cwd, encoding: 'utf8', timeout: 60000, input: '', windowsHide: true })
@@ -53,6 +53,27 @@ try {
   assert.equal(run('memory set theme Violet headings', other), 'ACK')
   assert.equal(run('Atlas?', other), 'LINKED')
   console.log('Passed recall, acknowledgement, project isolation and linked evidence in eight CLI processes.')
+  if (process.platform === 'darwin' && process.env.MINDMEM_TEST_PYTHON) {
+    const project = join(dir, 'app')
+    await mkdir(project)
+    patch = join(root, 'dist/mindmem.repair.patch.yml')
+    env.MINDMEM_AGENT_PROFILE = join(await realpath(dir), 'private.json')
+    await writeFile(env.MINDMEM_AGENT_PROFILE, JSON.stringify({
+      root: await realpath(project), python: process.env.MINDMEM_TEST_PYTHON, file: 'subject.py', line: 2,
+      test: "from subject import clean\nassert clean(None) is None\nassert clean('') == ''\nassert clean(' x ') == 'x'",
+    }), { mode: 0o600 })
+    const original = 'def clean(x):\n    if x:\n        return x.strip()\n    return None\n'
+    await writeFile(join(project, 'subject.py'), original)
+    assert.equal(run('Inspection only', project), 'UNVERIFIED')
+    assert.equal(run('Repair optional strings', project), 'CORRECTED')
+    assert.equal(run('Repair optional strings', project), 'REUSED')
+    const settings = JSON.parse(await readFile(env.MINDMEM_AGENT_PROFILE, 'utf8'))
+    settings.test += "\nassert clean(' y ') == 'y'"
+    await writeFile(env.MINDMEM_AGENT_PROFILE, JSON.stringify(settings))
+    assert.equal(run('Repair optional strings. Changed profile', project), 'REUSED')
+    assert.equal(await readFile(join(project, 'subject.py'), 'utf8'), original)
+    console.log('Passed missing receipt, correction, reuse and profile change in four CLI processes.')
+  }
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

@@ -1,6 +1,8 @@
 /** Native plugin hooks. Input comes only from stdin, never from a shell interpolation. */
 import { realpathSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
+import { declinesMemory, privateInput } from './privacy.ts'
+import { learn } from './learning.ts'
 import { sensitive } from './sensitive.ts'
 import { memory, sensitiveNote, validKey, validText, type Client, type Request } from './store.ts'
 
@@ -43,19 +45,26 @@ function project(client: Client, input: Record<string, unknown>): string | undef
   if (statSync(canonical).isDirectory()) return canonical
 }
 
-function handle(client: Client, input: Record<string, unknown>) {
+async function handle(client: Client, input: Record<string, unknown>) {
   const cursor = client === 'cursor'
   const start = cursor && input.hook_event_name === 'sessionStart'
   const submit = input.hook_event_name === (cursor ? 'beforeSubmitPrompt' : 'UserPromptSubmit')
   const skip = cursor && submit ? { continue: true } : {}
-  if ((!start && !submit) || input.agent_id || input.is_background_agent || input.agent_type) return skip
+  const stop = !cursor && input.hook_event_name === 'Stop'
+  if ((!start && !submit && !stop) || input.agent_id || input.is_background_agent || input.agent_type) return skip
   const prompt = submit && typeof input.prompt === 'string' ? input.prompt.trim() : ''
   const command = /^mindmem +(?:set|remember|show|forget|pin|unpin|search|list|pause|resume|status)(?:\s|$)/u.test(prompt)
   const reply = (text: string) => cursor ? { continue: false, user_message: text } : { decision: 'block', reason: text }
-  if (!start && !command && (cursor || !prompt || Buffer.byteLength(prompt) > 16384 || sensitive(prompt))) return skip
   try {
     const cwd = project(client, input)
     if (!cwd) return command ? reply('MindMem needs one local project directory.') : skip
+    const session = input.session_id ?? input.conversation_id
+    const path = process.env.MINDMEM_AGENT_PROFILE
+    if (!cursor && typeof session === 'string' && session.trim()) {
+      const learned = await learn(client, cwd, session, input, path, command).catch(() => ({}))
+      if (!command && learned) return learned
+    }
+    if (stop || (!start && !command && (cursor || !prompt || Buffer.byteLength(prompt) > 16384 || sensitive(prompt) || privateInput(prompt) || declinesMemory(prompt)))) return skip
     const request: Request | string = command ? parse(prompt) : start ? { action: 'start' } : { action: 'recall', query: prompt }
     if (typeof request === 'string') return reply(request)
     const id = input.session_id ?? input.conversation_id

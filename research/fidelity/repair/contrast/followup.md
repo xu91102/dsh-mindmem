@@ -1,0 +1,3 @@
+# Post-study check of the current repair profile
+
+Report one additional run of all 177 MindMem jobs after the retention and synthesis prompts were constrained to available IDs and outcomes. Keep the original primary and retention reports unchanged. Use the retention protocol and the same frozen responses for 60 cold starts, with no repeated control sampling. Check all edits again. The operator has already seen the other outcomes. This is a regression check on the same tasks, not independent evidence of superiority. Do not combine it with the transfer experiment. The host in this study uses the benchmark checker and an identical actor across arms. Native hook and command-line changes are outside this comparison.

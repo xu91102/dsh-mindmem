@@ -1,0 +1,3851 @@
+{
+  "model": "workbuddy/deepseek-v4.1-flash",
+  "results": {
+    "mindmem": {
+      "total": {
+        "jobs": 51,
+        "first": 34,
+        "passed": 36,
+        "attempts": 68,
+        "rescued": 2,
+        "hints": 10,
+        "interrupted": 24,
+        "interruptions": 27
+      },
+      "trials": [
+        {
+          "jobs": 17,
+          "first": 12,
+          "passed": 12,
+          "attempts": 22,
+          "rescued": 0,
+          "hints": 2,
+          "interrupted": 8,
+          "interruptions": 11
+        },
+        {
+          "jobs": 17,
+          "first": 11,
+          "passed": 12,
+          "attempts": 23,
+          "rescued": 1,
+          "hints": 0,
+          "interrupted": 9,
+          "interruptions": 9
+        },
+        {
+          "jobs": 17,
+          "first": 11,
+          "passed": 12,
+          "attempts": 23,
+          "rescued": 1,
+          "hints": 8,
+          "interrupted": 7,
+          "interruptions": 7
+        }
+      ]
+    },
+    "previous": {
+      "total": {
+        "jobs": 51,
+        "first": 36,
+        "passed": 42,
+        "attempts": 66,
+        "rescued": 6,
+        "hints": 0,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 17,
+          "first": 13,
+          "passed": 13,
+          "attempts": 21,
+          "rescued": 0,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 17,
+          "first": 13,
+          "passed": 14,
+          "attempts": 21,
+          "rescued": 1,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 17,
+          "first": 10,
+          "passed": 15,
+          "attempts": 24,
+          "rescued": 5,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "default": {
+      "total": {
+        "jobs": 51,
+        "first": 33,
+        "passed": 37,
+        "attempts": 69,
+        "rescued": 4,
+        "hints": 32,
+        "interrupted": 5,
+        "interruptions": 5
+      },
+      "trials": [
+        {
+          "jobs": 17,
+          "first": 10,
+          "passed": 12,
+          "attempts": 24,
+          "rescued": 2,
+          "hints": 15,
+          "interrupted": 1,
+          "interruptions": 1
+        },
+        {
+          "jobs": 17,
+          "first": 12,
+          "passed": 12,
+          "attempts": 22,
+          "rescued": 0,
+          "hints": 16,
+          "interrupted": 1,
+          "interruptions": 1
+        },
+        {
+          "jobs": 17,
+          "first": 11,
+          "passed": 13,
+          "attempts": 23,
+          "rescued": 2,
+          "hints": 1,
+          "interrupted": 3,
+          "interruptions": 3
+        }
+      ]
+    },
+    "coding": {
+      "total": {
+        "jobs": 51,
+        "first": 38,
+        "passed": 40,
+        "attempts": 64,
+        "rescued": 2,
+        "hints": 44,
+        "interrupted": 1,
+        "interruptions": 1
+      },
+      "trials": [
+        {
+          "jobs": 17,
+          "first": 14,
+          "passed": 14,
+          "attempts": 20,
+          "rescued": 0,
+          "hints": 16,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 17,
+          "first": 12,
+          "passed": 13,
+          "attempts": 22,
+          "rescued": 1,
+          "hints": 17,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 17,
+          "first": 12,
+          "passed": 13,
+          "attempts": 22,
+          "rescued": 1,
+          "hints": 11,
+          "interrupted": 1,
+          "interruptions": 1
+        }
+      ]
+    }
+  },
+  "uninterrupted": {
+    "mindmem": {
+      "total": {
+        "jobs": 24,
+        "first": 16,
+        "passed": 18,
+        "attempts": 32,
+        "rescued": 2,
+        "hints": 8,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 8,
+          "first": 6,
+          "passed": 6,
+          "attempts": 10,
+          "rescued": 0,
+          "hints": 2,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 8,
+          "first": 5,
+          "passed": 6,
+          "attempts": 11,
+          "rescued": 1,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 8,
+          "first": 5,
+          "passed": 6,
+          "attempts": 11,
+          "rescued": 1,
+          "hints": 6,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "previous": {
+      "total": {
+        "jobs": 24,
+        "first": 18,
+        "passed": 20,
+        "attempts": 30,
+        "rescued": 2,
+        "hints": 0,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 8,
+          "first": 7,
+          "passed": 7,
+          "attempts": 9,
+          "rescued": 0,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 8,
+          "first": 6,
+          "passed": 6,
+          "attempts": 10,
+          "rescued": 0,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 8,
+          "first": 5,
+          "passed": 7,
+          "attempts": 11,
+          "rescued": 2,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "default": {
+      "total": {
+        "jobs": 24,
+        "first": 15,
+        "passed": 17,
+        "attempts": 33,
+        "rescued": 2,
+        "hints": 15,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 8,
+          "first": 5,
+          "passed": 6,
+          "attempts": 11,
+          "rescued": 1,
+          "hints": 7,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 8,
+          "first": 5,
+          "passed": 5,
+          "attempts": 11,
+          "rescued": 0,
+          "hints": 8,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 8,
+          "first": 5,
+          "passed": 6,
+          "attempts": 11,
+          "rescued": 1,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "coding": {
+      "total": {
+        "jobs": 24,
+        "first": 17,
+        "passed": 17,
+        "attempts": 31,
+        "rescued": 0,
+        "hints": 21,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 8,
+          "first": 6,
+          "passed": 6,
+          "attempts": 10,
+          "rescued": 0,
+          "hints": 8,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 8,
+          "first": 6,
+          "passed": 6,
+          "attempts": 10,
+          "rescued": 0,
+          "hints": 8,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 8,
+          "first": 5,
+          "passed": 5,
+          "attempts": 11,
+          "rescued": 0,
+          "hints": 5,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    }
+  },
+  "withoutSqlitedict": {
+    "mindmem": {
+      "total": {
+        "jobs": 48,
+        "first": 34,
+        "passed": 36,
+        "attempts": 62,
+        "rescued": 2,
+        "hints": 9,
+        "interrupted": 23,
+        "interruptions": 25
+      },
+      "trials": [
+        {
+          "jobs": 16,
+          "first": 12,
+          "passed": 12,
+          "attempts": 20,
+          "rescued": 0,
+          "hints": 2,
+          "interrupted": 7,
+          "interruptions": 9
+        },
+        {
+          "jobs": 16,
+          "first": 11,
+          "passed": 12,
+          "attempts": 21,
+          "rescued": 1,
+          "hints": 0,
+          "interrupted": 9,
+          "interruptions": 9
+        },
+        {
+          "jobs": 16,
+          "first": 11,
+          "passed": 12,
+          "attempts": 21,
+          "rescued": 1,
+          "hints": 7,
+          "interrupted": 7,
+          "interruptions": 7
+        }
+      ]
+    },
+    "previous": {
+      "total": {
+        "jobs": 48,
+        "first": 36,
+        "passed": 41,
+        "attempts": 60,
+        "rescued": 5,
+        "hints": 0,
+        "interrupted": 0,
+        "interruptions": 0
+      },
+      "trials": [
+        {
+          "jobs": 16,
+          "first": 13,
+          "passed": 13,
+          "attempts": 19,
+          "rescued": 0,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 16,
+          "first": 13,
+          "passed": 14,
+          "attempts": 19,
+          "rescued": 1,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 16,
+          "first": 10,
+          "passed": 14,
+          "attempts": 22,
+          "rescued": 4,
+          "hints": 0,
+          "interrupted": 0,
+          "interruptions": 0
+        }
+      ]
+    },
+    "default": {
+      "total": {
+        "jobs": 48,
+        "first": 33,
+        "passed": 37,
+        "attempts": 63,
+        "rescued": 4,
+        "hints": 30,
+        "interrupted": 4,
+        "interruptions": 4
+      },
+      "trials": [
+        {
+          "jobs": 16,
+          "first": 10,
+          "passed": 12,
+          "attempts": 22,
+          "rescued": 2,
+          "hints": 14,
+          "interrupted": 1,
+          "interruptions": 1
+        },
+        {
+          "jobs": 16,
+          "first": 12,
+          "passed": 12,
+          "attempts": 20,
+          "rescued": 0,
+          "hints": 15,
+          "interrupted": 1,
+          "interruptions": 1
+        },
+        {
+          "jobs": 16,
+          "first": 11,
+          "passed": 13,
+          "attempts": 21,
+          "rescued": 2,
+          "hints": 1,
+          "interrupted": 2,
+          "interruptions": 2
+        }
+      ]
+    },
+    "coding": {
+      "total": {
+        "jobs": 48,
+        "first": 38,
+        "passed": 40,
+        "attempts": 58,
+        "rescued": 2,
+        "hints": 41,
+        "interrupted": 1,
+        "interruptions": 1
+      },
+      "trials": [
+        {
+          "jobs": 16,
+          "first": 14,
+          "passed": 14,
+          "attempts": 18,
+          "rescued": 0,
+          "hints": 15,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 16,
+          "first": 12,
+          "passed": 13,
+          "attempts": 20,
+          "rescued": 1,
+          "hints": 16,
+          "interrupted": 0,
+          "interruptions": 0
+        },
+        {
+          "jobs": 16,
+          "first": 12,
+          "passed": 13,
+          "attempts": 20,
+          "rescued": 1,
+          "hints": 10,
+          "interrupted": 1,
+          "interruptions": 1
+        }
+      ]
+    }
+  },
+  "records": [
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 4127,
+      "attempts": [
+        {
+          "edit": "69feb6dc3b8dc0162ae7ce259768b98df1e4a555f493a8e923711b20264bb623",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 4978,
+      "attempts": [
+        {
+          "edit": "69feb6dc3b8dc0162ae7ce259768b98df1e4a555f493a8e923711b20264bb623",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ab2cffad3f0c109c8f5b71b7ffbc3893806c377b76bf678f64c04f4d359c22cc",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ab2cffad3f0c109c8f5b71b7ffbc3893806c377b76bf678f64c04f4d359c22cc",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 4530,
+      "attempts": [
+        {
+          "edit": "75f753ebca386f90498bb1a80da64c76d7b950c66f87766f15a0baeb89656bcd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 4539,
+      "attempts": [
+        {
+          "edit": "75f753ebca386f90498bb1a80da64c76d7b950c66f87766f15a0baeb89656bcd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "482512b4c035daae2f586f4dabbf6db9773127a7729cf238ebd97b5e36822289",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "7d54dc6c0195b6bf9cfcb941674fea0b0016075138c04d219b6b0b5efed99fd8",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "915ff1f0474255e6df44ebe858f62b317ebe950f369c3b766fac5d3a6c732ec1",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "13b878ff57a1604d1d7b7eb1e7d35ac2ae711815a6ae01b8f79208cb87a0751d",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 4872,
+      "attempts": [
+        {
+          "edit": "7c0bec0303c8603c13b57d6ecb4d6fea67d276b1e4ed290daa2c53f06ebc146f",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "17dad8cb73caa6510872d910da3bd101177c5711c5368748e62371422226d7ff",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 4755,
+      "attempts": [
+        {
+          "edit": "1a45ad6745c7efa0ac3ad558f89b2258acc9714f35a264982bd58cf115a100c3",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "2fdf500d1a314f09226ca4efa43bc64457768d5e5c2fdde152d98ed838a48352",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "166865dbc27492b82b80c2b1825f37355a23e15fc7a37fa3e6c0d07def343a71",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d0cc3fae919cf4181ca17ee7a1c91a62a0f0f90728f38c92fa5f3c638bee6edd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 4594,
+      "attempts": [
+        {
+          "edit": "a7117508ec2580d5e34d62d7f73a7e4471ffa4c13d69d7e6120457d75969bcc5",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "ce99005a645e04c2e2bae2bde1ada099360ad3d27a21d911af6b51de9c1f79a5",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 4811,
+      "attempts": [
+        {
+          "edit": "e22a35c96a0b4027ce3608e35d4e807f1a3b3551f40283f5918ceed55e279230",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 2,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "2a5ddcf877d4e82da5bdd673c5f0de09a82fa49b7b2295dd50796a4e4c277b20",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "c7976d83bb51c4f568da997fc6664e3b02fab1d241ea727be892f90634574d0b",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "3edfce5c2abae35be4391c69df97459d8d6249f86a2ff2b1df55e546eb9c725e",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "2a5ddcf877d4e82da5bdd673c5f0de09a82fa49b7b2295dd50796a4e4c277b20",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "341454719ebf671d2def7d1384b6a55b00c6f1492fba87076baf0aa2cebd4b84",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "f10479d2f012bb5b099911a58a8323b564df084c6be565cd80cc720315978c85",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 4544,
+      "attempts": [
+        {
+          "edit": "2a5ddcf877d4e82da5bdd673c5f0de09a82fa49b7b2295dd50796a4e4c277b20",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "df1b8fc3c87862751a4506c00bc69632e97e95d81b91c5114526270ddb2e4676",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "c7976d83bb51c4f568da997fc6664e3b02fab1d241ea727be892f90634574d0b",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 4577,
+      "attempts": [
+        {
+          "edit": "3e752c4d4ffa81e9411833a9fa91460fd9da3e21c560ed0df6b7547884cf1761",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 4720,
+      "attempts": [
+        {
+          "edit": "ae4f82c2c52e209c805d0d618f5a44b92093a40ad3a3df5b7edca766a3063fef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 2,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 0,
+      "chars": 4661,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 0,
+      "chars": 4972,
+      "attempts": [
+        {
+          "edit": "e0fdc0184582b22c50ef692d3214f3786ab949acac6d699be8b18e9651f47629",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "fc055e0333c15a0a8f3fd0f3dd01c59756143e6579fb882d98c54d29afdde878",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6fed2c65c3a579510aafb3cbbff7e4df602e830d8b941b583c6256a059010713",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 0,
+      "chars": 4683,
+      "attempts": [
+        {
+          "edit": "6fed2c65c3a579510aafb3cbbff7e4df602e830d8b941b583c6256a059010713",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 0,
+      "chars": 4649,
+      "attempts": [
+        {
+          "edit": "2c8fc7489ee32ea415c03c8cd8d7d7aa9569aefac84efb1fa210799b6c44f7f8",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 4850,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 2,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "e1326c974d3eb3166ba0e45acb3c2be4203901173eb121ff8a70cb057ff383c3",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "a904a9b372b9c13b783adf54cba737f23293b37d3a09c6a1c11084891fa01aa6",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 4795,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "bd9ce7b01e72177895f7a5f1d2ec4f8fdda7835bf143604ca22ab6bfff67c147",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 4834,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "e1326c974d3eb3166ba0e45acb3c2be4203901173eb121ff8a70cb057ff383c3",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "24e59e9424141e8b896559056ff057670c426f2838257ee114add92d7c7fb9c7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "24e59e9424141e8b896559056ff057670c426f2838257ee114add92d7c7fb9c7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 4674,
+      "attempts": [
+        {
+          "edit": "24e59e9424141e8b896559056ff057670c426f2838257ee114add92d7c7fb9c7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 4567,
+      "attempts": [
+        {
+          "edit": "24e59e9424141e8b896559056ff057670c426f2838257ee114add92d7c7fb9c7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f013bd5c1b3c531fd7ef9c706360d8e74fd93ad2e815935b9b43004eb09be9a2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "dc48e14b626c9bf7af800cf104cc2a1d591bf5a2ea118a07303b51f9ac09f17b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 4939,
+      "attempts": [
+        {
+          "edit": "b8698e3628af96f894d110c0dde855f012e9d1dfc496e98f2d569a4b0a967baa",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 4821,
+      "attempts": [
+        {
+          "edit": "8174816aabf147725e0f82665974f5960a91e24b23d83b2213e0cacbd6c0d307",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 664,
+      "attempts": [
+        {
+          "edit": "98f420a758ee6a1de53840eafe4211b3f4b3f7b1967be48078103121dcddad4f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "c0b41a9cc664fa6e5d7f1212d4598725bc5e09855aeb33301ac5b0ed7b7d6c3f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 4690,
+      "attempts": [
+        {
+          "edit": "c0b41a9cc664fa6e5d7f1212d4598725bc5e09855aeb33301ac5b0ed7b7d6c3f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 4527,
+      "attempts": [
+        {
+          "edit": "c0b41a9cc664fa6e5d7f1212d4598725bc5e09855aeb33301ac5b0ed7b7d6c3f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 719,
+      "attempts": [
+        {
+          "edit": "45805276502b8aa51f94adc68b3eeca821da69a3a4b6dfed0226b44089e92715",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": null,
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "99027dc185c7cd73ee90a5a2b9387759fe4049b83e89b8b6f4b3abfeeed3cf4a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 4819,
+      "attempts": [
+        {
+          "edit": "45805276502b8aa51f94adc68b3eeca821da69a3a4b6dfed0226b44089e92715",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "3406187fa5d2e34490b5369ed9cea81a171c3f4636e0eee963285157146f163c",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 4922,
+      "attempts": [
+        {
+          "edit": "45805276502b8aa51f94adc68b3eeca821da69a3a4b6dfed0226b44089e92715",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "bb89be23cee55ef8bbf9a673c0b461943826f479fd937fb2e320a5eee809b083",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6b51c6f4447fce5d0cc3636d036c3fb2c90332de13925ff3365c1bf58c9383ec",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6b51c6f4447fce5d0cc3636d036c3fb2c90332de13925ff3365c1bf58c9383ec",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 5233,
+      "attempts": [
+        {
+          "edit": "6b51c6f4447fce5d0cc3636d036c3fb2c90332de13925ff3365c1bf58c9383ec",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d981ccd6bd2015b1b61d1593542198660f53bec492744aec55eac89e15955193",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "e3107777fcbbd645296494a7179e77ef50bb108b5d601fadca06dccfc4bd2300",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "01e1cd8d8aac3cf2e70895adb9874402e0ddd28a340c1dda3cb81b8620b1fab8",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "874c041e4efb528363c10805de4f832ddec16a1df0251cbd45d21112d009254d",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "5aaa70cc884cbbc6ea76e3fbcf57c0744c225db36c5e16f617e06391ba306817",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 4261,
+      "attempts": [
+        {
+          "edit": "47c57e177ef28078d40fe8a771d0e6a9f5466f5b0563fb6d59be494e73490048",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "463c6fbe2965682aeab593205525dfc3a24f1221675c54967f39b99669a285b2",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 5134,
+      "attempts": [
+        {
+          "edit": "b3b5a228d5562829954c3c345dcbf7ae93d552a63ae97af18a72cbd8d6b3dec4",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 0,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ce68fb5416e7293b553e5b1bd14465c85a12a38d820012c298cda28816bcb7eb",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 0,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0cbcd97de3fa3daa413d61303a11f9ec560763016b1fc56bba640b8e3aa13dfd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 0,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 4593,
+      "attempts": [
+        {
+          "edit": "3c8306008f6ae1b598dde26b67ba9b2b9f205b8e8800744208673d501eba715a",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "f53a396240fc6e57a2fd4a023625f65adf479de51979a1f84cf26380b74b291b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 0,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 5375,
+      "attempts": [
+        {
+          "edit": "69492a8771b8d30a973f4cb5a67914b70da170b600d9a8e3a59d68085ce9add6",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": null,
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 4386,
+      "attempts": [
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 4149,
+      "attempts": [
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "75f753ebca386f90498bb1a80da64c76d7b950c66f87766f15a0baeb89656bcd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ab2cffad3f0c109c8f5b71b7ffbc3893806c377b76bf678f64c04f4d359c22cc",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 4004,
+      "attempts": [
+        {
+          "edit": "c00d6189afdfc87f9447aaa469460765e3861338906bbbf9bb30cfbb4c3b6667",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 4328,
+      "attempts": [
+        {
+          "edit": "ab2cffad3f0c109c8f5b71b7ffbc3893806c377b76bf678f64c04f4d359c22cc",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "379fa093f66b16f17663e3038a1fba47ae8488e70e7cf75719cb65703562394b",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "14d5c17cfd3b9f6aeda87922f9af0da27883635b7f52daf2b9ddbe447375b428",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "abef75b5829b6ad5635accec8e0f76fbe7ebb486fa47a6a2fc803dc89cf748bd",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "21a3b14b89b3d3abf635d3f1df0ddecbcbf5aca87790706e748fd3a8ae33e5db",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 3621,
+      "attempts": [
+        {
+          "edit": "53b1105e1d7656148a2c3974330b44533427459df8a5bae350c893c7637a52f1",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "53b1105e1d7656148a2c3974330b44533427459df8a5bae350c893c7637a52f1",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 3849,
+      "attempts": [
+        {
+          "edit": "0742e8dc81bca6acf8ee69bf0fd00f3bd0fd030249e58918798568038fcecd94",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "09c0c97fd8653901926e0897093d86fd2c40c5c0416332fb6fa6ed3c7ed7af3c",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "e22a35c96a0b4027ce3608e35d4e807f1a3b3551f40283f5918ceed55e279230",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d0cc3fae919cf4181ca17ee7a1c91a62a0f0f90728f38c92fa5f3c638bee6edd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 3957,
+      "attempts": [
+        {
+          "edit": "166865dbc27492b82b80c2b1825f37355a23e15fc7a37fa3e6c0d07def343a71",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 4014,
+      "attempts": [
+        {
+          "edit": "e22a35c96a0b4027ce3608e35d4e807f1a3b3551f40283f5918ceed55e279230",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "8bb1440131eed72157a1b00445143ce2424b80285584446c34838ca0ed8d1947",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "c7976d83bb51c4f568da997fc6664e3b02fab1d241ea727be892f90634574d0b",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "91ae1318cdf6201ee197e42fb3d7e95edfb98db6b15795098a6ba19c0216f8f2",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "2d95785423ea3d664caafb44cc6a3d40cc0da21d21ed42ce833891874957285d",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "97a0784f2c631df15097e3b77479dc8947fe33d6ad6b76d56940f5a7a3b92725",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "c51c72e22e6cd0935d71390726361bdf57058f97d74bff93bcee089aa5be9b0e",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "2a5ddcf877d4e82da5bdd673c5f0de09a82fa49b7b2295dd50796a4e4c277b20",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 3988,
+      "attempts": [
+        {
+          "edit": "e45b96321fb7f025f90effd20ef3f3b2fd6e2292065a10a07b63063f78885410",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "51546023d3f967cee8c123fb04fd1a05c78e08bed21bce1b903353f68784e2c9",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "3e752c4d4ffa81e9411833a9fa91460fd9da3e21c560ed0df6b7547884cf1761",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 3730,
+      "attempts": [
+        {
+          "edit": "1cf548029bd3be1903c5453dcac335fbfa0b338222002d390c5d716438c22b10",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "3edfce5c2abae35be4391c69df97459d8d6249f86a2ff2b1df55e546eb9c725e",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 3798,
+      "attempts": [
+        {
+          "edit": "2a5ddcf877d4e82da5bdd673c5f0de09a82fa49b7b2295dd50796a4e4c277b20",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 0,
+      "chars": 3615,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 0,
+      "chars": 4160,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "a0368e8fb79bb20bc221f16200f55bd8540e2037780cbb50fc1f1142965bd0bb",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6fed2c65c3a579510aafb3cbbff7e4df602e830d8b941b583c6256a059010713",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 0,
+      "chars": 4020,
+      "attempts": [
+        {
+          "edit": "6fed2c65c3a579510aafb3cbbff7e4df602e830d8b941b583c6256a059010713",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 0,
+      "chars": 3894,
+      "attempts": [
+        {
+          "edit": "6fed2c65c3a579510aafb3cbbff7e4df602e830d8b941b583c6256a059010713",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 3821,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 3863,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "e1326c974d3eb3166ba0e45acb3c2be4203901173eb121ff8a70cb057ff383c3",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "e1326c974d3eb3166ba0e45acb3c2be4203901173eb121ff8a70cb057ff383c3",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 4074,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "a602098001371a3c44f40aff64c97c4e07f72e384a95da01bd2368569f5a6686",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 4306,
+      "attempts": [
+        {
+          "edit": "0fbcde23ff7c99cecb74f77cbb3f5e85664e1e07f191da25503031541e157ab1",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "a904a9b372b9c13b783adf54cba737f23293b37d3a09c6a1c11084891fa01aa6",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "24e59e9424141e8b896559056ff057670c426f2838257ee114add92d7c7fb9c7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "24e59e9424141e8b896559056ff057670c426f2838257ee114add92d7c7fb9c7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 4223,
+      "attempts": [
+        {
+          "edit": "c8bf8d2a5836e12b7c4245dbde069ef8a0652bda5ac568c08cf698bfd424f374",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 4539,
+      "attempts": [
+        {
+          "edit": "e962b850103b16cf8ba869a3aebd2bdfa3aa70d65e87e427af18b0a6ea54a70b",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "aabd2d669aa441fe267c6c9f9e09aa0d051eaec23190068d10ede131a4191e44",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b0671b8c5b6cbd8eb60e65e8c3313335b9cb497ddceff9b6349e38480a550ac7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b8698e3628af96f894d110c0dde855f012e9d1dfc496e98f2d569a4b0a967baa",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 3885,
+      "attempts": [
+        {
+          "edit": "8174816aabf147725e0f82665974f5960a91e24b23d83b2213e0cacbd6c0d307",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 4163,
+      "attempts": [
+        {
+          "edit": "b0671b8c5b6cbd8eb60e65e8c3313335b9cb497ddceff9b6349e38480a550ac7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "3f1102e478d7a08280b2127faf98860a1a9b7a7628f1b897f8e7111c3c39833c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "c0b41a9cc664fa6e5d7f1212d4598725bc5e09855aeb33301ac5b0ed7b7d6c3f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 3890,
+      "attempts": [
+        {
+          "edit": "3f1102e478d7a08280b2127faf98860a1a9b7a7628f1b897f8e7111c3c39833c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 4197,
+      "attempts": [
+        {
+          "edit": "c0b41a9cc664fa6e5d7f1212d4598725bc5e09855aeb33301ac5b0ed7b7d6c3f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "99027dc185c7cd73ee90a5a2b9387759fe4049b83e89b8b6f4b3abfeeed3cf4a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "99027dc185c7cd73ee90a5a2b9387759fe4049b83e89b8b6f4b3abfeeed3cf4a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 4240,
+      "attempts": [
+        {
+          "edit": "45805276502b8aa51f94adc68b3eeca821da69a3a4b6dfed0226b44089e92715",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "3406187fa5d2e34490b5369ed9cea81a171c3f4636e0eee963285157146f163c",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 4235,
+      "attempts": [
+        {
+          "edit": "99027dc185c7cd73ee90a5a2b9387759fe4049b83e89b8b6f4b3abfeeed3cf4a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6b51c6f4447fce5d0cc3636d036c3fb2c90332de13925ff3365c1bf58c9383ec",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6b51c6f4447fce5d0cc3636d036c3fb2c90332de13925ff3365c1bf58c9383ec",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 4142,
+      "attempts": [
+        {
+          "edit": "6b51c6f4447fce5d0cc3636d036c3fb2c90332de13925ff3365c1bf58c9383ec",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 4178,
+      "attempts": [
+        {
+          "edit": "6b51c6f4447fce5d0cc3636d036c3fb2c90332de13925ff3365c1bf58c9383ec",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "dc4a003676bb63e4437c9cfbb3d0a21948e410d22866e4bffcc663abe2f00017",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "650b825891f9008badf6aea275da162f66bbc929d311ccc41890c6c872dfed2a",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9098b40cec1959c0f6551910f666dd39983d2f523b61fba536c7de574e3e48f3",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "9f439b8bce82161a8efc05eda98fe0b28747d41af7b054a6aab09976632e6684",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 4116,
+      "attempts": [
+        {
+          "edit": "8b26553c9a73c87b4141f9872c6bfc609bc4d3ee39aede4153173901e1ed5333",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "c4993da72e527c0491d905abc3bd32f48411939efe370af170147c885a2b752b",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 4377,
+      "attempts": [
+        {
+          "edit": "6ed7845498ced4b16adfe146d5b5eacf2be085a2bcf2d6ce91d0e976b23fa904",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "fdbd213bcd539cf5f3584b2601204bebed7b2479816bfa9e92274824f3f0d2c8",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 1,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ce68fb5416e7293b553e5b1bd14465c85a12a38d820012c298cda28816bcb7eb",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 1,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f53a396240fc6e57a2fd4a023625f65adf479de51979a1f84cf26380b74b291b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 1,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 3912,
+      "attempts": [
+        {
+          "edit": "0cbcd97de3fa3daa413d61303a11f9ec560763016b1fc56bba640b8e3aa13dfd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 1,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 3965,
+      "attempts": [
+        {
+          "edit": "0cbcd97de3fa3daa413d61303a11f9ec560763016b1fc56bba640b8e3aa13dfd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 746,
+      "attempts": [
+        {
+          "edit": "69feb6dc3b8dc0162ae7ce259768b98df1e4a555f493a8e923711b20264bb623",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "backoff",
+      "id": "20092",
+      "input": "e9b8ecd538b4eb4f0e4593c00b3d81f04387d0791493582a57263157d4534b73",
+      "interrupted": 0,
+      "chars": 5242,
+      "attempts": [
+        {
+          "edit": "f0e2392dbc7cdf25405b11e96ee4a4859776b8660ec2aef34812e06b3d01f805",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 668,
+      "attempts": [
+        {
+          "edit": "d8ddae2c235507d8de137c09a98f18a50afec5be215b6472c59d98664dc936e2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "ab2cffad3f0c109c8f5b71b7ffbc3893806c377b76bf678f64c04f4d359c22cc",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "934f6d3545b7b8ff4ac155b1054dad41051b50dc2e909132c6acfb0718c7dbec",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "cerberus",
+      "id": "20958",
+      "input": "38f9191ceaf0a36c3f0c91bef9be15d764e886591f929c402564b2e276e268c6",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "75f753ebca386f90498bb1a80da64c76d7b950c66f87766f15a0baeb89656bcd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 638,
+      "attempts": [
+        {
+          "edit": null,
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "4a2b57db9d4510db1fe93f9928a3b49cffebd7c1b15bb461ccbec11fe9742957",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "18d577479456d814f6335b241aa9ea8d400c5a96a977959c7c8b731705fa3b57",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "f8173689f06e571d9d5111b15318d141eef36997d82b27472f715cdaf26d4e3e",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "070fdc0546bee8899ee1e85d4c4e3675d5806b812de1c754bbb306ffa3faf5f3",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "64b8fbdc2516381f91f1ad80abd05c1e1ddd3cb8fd9d1a95be8fbc2e738206eb",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "docstring-parser",
+      "id": "21673",
+      "input": "945aeea9bd6cc09353812059f560cb737939961223e7893931c47b2836117553",
+      "interrupted": 0,
+      "chars": 5698,
+      "attempts": [
+        {
+          "edit": "700be19b2b11fb5bd7428b2fd79ce7b252a6106b0c3789e003a8b96852307ab8",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "8d69eb7ecce02aae0c6079fc24da686f70ca36b71dc6018d79d1f30dc8d0f158",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "9981c931156c5ee8cc9d8d5565ee710061e26f1b71b47ea62c3a584d179675a8",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "03437b2894d9f2fcbb7da86217bd31e177a681546549de7d58c9e55f1b9b672b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "166865dbc27492b82b80c2b1825f37355a23e15fc7a37fa3e6c0d07def343a71",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "59b2391a1297d1e781d1dd5ced2e3c2a3b020009ed9dad2f8b761237c86b4635",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "fastjsonschema",
+      "id": "21688",
+      "input": "029a6533fb702e72ded0ceb010ba71a49c2dd6a40d5b2592ce43ef868ab67f9b",
+      "interrupted": 0,
+      "chars": 5099,
+      "attempts": [
+        {
+          "edit": "e22a35c96a0b4027ce3608e35d4e807f1a3b3551f40283f5918ceed55e279230",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 711,
+      "attempts": [
+        {
+          "edit": "2a5ddcf877d4e82da5bdd673c5f0de09a82fa49b7b2295dd50796a4e4c277b20",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "3edfce5c2abae35be4391c69df97459d8d6249f86a2ff2b1df55e546eb9c725e",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "cb1dccd0c166dec60ccd1f45fb8e7abb605491a09fcb9f897beccfc31fd70487",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "a774882058508d07fe4898784a2c5293f4b67587390ffdb164a2b29c0a9d9b36",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "fee581901f9771886e657145917f410d8b68c7ca9e047f09e6097cce67ef246c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "da8261979d79bca1e91300e08dd4c199148bc7fddb0518f0edff7c14f6d215f6",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "bc66ba870d1105170b666e25979bfe1df6725fe1c7e097fce079bee2e2736ae7",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "91ae1318cdf6201ee197e42fb3d7e95edfb98db6b15795098a6ba19c0216f8f2",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "2d95785423ea3d664caafb44cc6a3d40cc0da21d21ed42ce833891874957285d",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "870ca155d3fdaea4b5110f0b0a5689b3fc24c70c4b92338c6dffea18fee4f8de",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "c7976d83bb51c4f568da997fc6664e3b02fab1d241ea727be892f90634574d0b",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "freezegun",
+      "id": "22869",
+      "input": "a381011b348da4b8e20ccbbd9e10f2d89e2febbaacb16a3b10ec9bfd783c29c9",
+      "interrupted": 0,
+      "chars": 5659,
+      "attempts": [
+        {
+          "edit": "91ae1318cdf6201ee197e42fb3d7e95edfb98db6b15795098a6ba19c0216f8f2",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "50237d2fbfcc65bcf751bde989d6376e83b54549b616f704892ec33329047740",
+          "verdict": "invalid edit"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "freezegun",
+      "id": "22856",
+      "input": "925d13441cae63c2c62daa67986b40d0aecd8d38cba13488ecdeb4e16c4961d3",
+      "interrupted": 0,
+      "chars": 5509,
+      "attempts": [
+        {
+          "edit": "ae4f82c2c52e209c805d0d618f5a44b92093a40ad3a3df5b7edca766a3063fef",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "5f71e3a4e2195dc1dc7d66bef2001b190afb6f613eafe748747fb0a858354d47",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "py-linq",
+      "id": "23924",
+      "input": "339773d41f76bae4ac0bd99664a78b2f137c2bb3575a63c607718122b91fe2f7",
+      "interrupted": 0,
+      "chars": 5379,
+      "attempts": [
+        {
+          "edit": "b718f0eb8b5a81276fa3b86d6288f4289215a4a937b8402a82653cc0ee723c28",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "63d5ff79b9571e8958754ddf9d5afbf90b8fb70a60fae0e72c0be7ddcf0e22e0",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "6fed2c65c3a579510aafb3cbbff7e4df602e830d8b941b583c6256a059010713",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 0,
+      "chars": 5394,
+      "attempts": [
+        {
+          "edit": "6fed2c65c3a579510aafb3cbbff7e4df602e830d8b941b583c6256a059010713",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "pyhumps",
+      "id": "25123",
+      "input": "aab6ca1c51c3fb0a97077b0d77a845b87446d5e40ba4b67d2b7767bffbcc6537",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "2eff70481cd90e1bf4e1f9788caf190afc38705712528e081ad12c6d3950d69e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": null,
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "wcwidth",
+      "id": "31183",
+      "input": "260a3dd24bcdc7603eb74001968ac2c62ddb9716060169550157899634c11cc5",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "aae7e6df63695b02aaafde242e9658a7273f5202e89ebb2a0f07f350902efa19",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 682,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "8508e7b969a67cff959d172280795a725fc30c2f794edfd30b128e3ac79e914c",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "bd9ce7b01e72177895f7a5f1d2ec4f8fdda7835bf143604ca22ab6bfff67c147",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "7b92ad522d95ee168404129facf8b94e038e45cf7f537e451fe4840a09c696b1",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "a602098001371a3c44f40aff64c97c4e07f72e384a95da01bd2368569f5a6686",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "sqlitedict",
+      "id": "30968",
+      "input": "598a25f9cc6d1dcb72bed5c06f3889d5a7413fa50dbb53893d9e1e13b3bb6d2c",
+      "interrupted": 0,
+      "chars": 4589,
+      "attempts": [
+        {
+          "edit": "70393fa6daba371eeb5012db6cfd03636a5a50fcd323f19ac229424d30a7b799",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "a602098001371a3c44f40aff64c97c4e07f72e384a95da01bd2368569f5a6686",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 619,
+      "attempts": [
+        {
+          "edit": "79e729f0746593f942fc18bd7f6a05a49e8a256aabea29f971e887e6c964f3e2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "2099a00188a1703382a16e4ec6ab058d1d44b9049f3c7eff7e95b614f9aee396",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "24e59e9424141e8b896559056ff057670c426f2838257ee114add92d7c7fb9c7",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f2de9880a41fac390c486ee2ff2df58e52eab56c89429ffaecbacd378fd16429",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "pypdf",
+      "id": "25208",
+      "input": "c09906f5616ce9c7004ff8c71b5db5acc9bed28a0ca4648588c95857676a4676",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "2099a00188a1703382a16e4ec6ab058d1d44b9049f3c7eff7e95b614f9aee396",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "118871d8b06c34a958a9de08b989a5cb68a193ae8184528ce842152473831768",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f013bd5c1b3c531fd7ef9c706360d8e74fd93ad2e815935b9b43004eb09be9a2",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "b8698e3628af96f894d110c0dde855f012e9d1dfc496e98f2d569a4b0a967baa",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "8174816aabf147725e0f82665974f5960a91e24b23d83b2213e0cacbd6c0d307",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "soupsieve",
+      "id": "30686",
+      "input": "17ac81b2fe7963168a771ecbf6544ab95dea2f89495d5ee1bd5a7b7dc5d093b0",
+      "interrupted": 0,
+      "chars": 4748,
+      "attempts": [
+        {
+          "edit": "b8698e3628af96f894d110c0dde855f012e9d1dfc496e98f2d569a4b0a967baa",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 659,
+      "attempts": [
+        {
+          "edit": "c0b41a9cc664fa6e5d7f1212d4598725bc5e09855aeb33301ac5b0ed7b7d6c3f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "3f1102e478d7a08280b2127faf98860a1a9b7a7628f1b897f8e7111c3c39833c",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "59d697f4afe9a33cb374ae3fe640ad410bb7b2ba873f9755af94bd6f62b9f51e",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "sqlglot",
+      "id": "30851",
+      "input": "72a71c9c0e9f0df767ddfeb49539dcb9df3294a782353969b5ddd22960044fdd",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "c0b41a9cc664fa6e5d7f1212d4598725bc5e09855aeb33301ac5b0ed7b7d6c3f",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "45805276502b8aa51f94adc68b3eeca821da69a3a4b6dfed0226b44089e92715",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "3406187fa5d2e34490b5369ed9cea81a171c3f4636e0eee963285157146f163c",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "45805276502b8aa51f94adc68b3eeca821da69a3a4b6dfed0226b44089e92715",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "92cd4729be1060a40332751eb488f5fa7c2a61dce8eeec063c78d789f0983839",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "99027dc185c7cd73ee90a5a2b9387759fe4049b83e89b8b6f4b3abfeeed3cf4a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "python-benedict",
+      "id": "25471",
+      "input": "b7e4cfe9d2655e133c11161a8e15e877a0dac4d225bfb1847c76dcf8ca1de85b",
+      "interrupted": 0,
+      "chars": 5481,
+      "attempts": [
+        {
+          "edit": "99027dc185c7cd73ee90a5a2b9387759fe4049b83e89b8b6f4b3abfeeed3cf4a",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 1,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d981ccd6bd2015b1b61d1593542198660f53bec492744aec55eac89e15955193",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d981ccd6bd2015b1b61d1593542198660f53bec492744aec55eac89e15955193",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "d981ccd6bd2015b1b61d1593542198660f53bec492744aec55eac89e15955193",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "requests-toolbelt",
+      "id": "27420",
+      "input": "6a039874cf126f136155bc7b6cef44e52fca138b9d91edf2720b933e10592dbe",
+      "interrupted": 0,
+      "chars": 5148,
+      "attempts": [
+        {
+          "edit": "d981ccd6bd2015b1b61d1593542198660f53bec492744aec55eac89e15955193",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "735483f7918aa3ae135521b97d5324da2eb0cc2a059e13197e87724fef699e45",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "735483f7918aa3ae135521b97d5324da2eb0cc2a059e13197e87724fef699e45",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "c9ab7b9f97cb746973f8f91e7782590abd383aab3a5095e1d80e7ed17787ff15",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "96012dd488f780baa71049cc92dfb189645257f0b7ef5bbed556f9483a1ecafb",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "8a2601fe0547dc0ab3adb6d88e94a1d7952b74b30f8015d0af1b4d458949ed70",
+          "verdict": "regression failed"
+        },
+        {
+          "edit": "c1411fb102092928710fe92f0e0404136694eeb96ed622481351f69187c293b1",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "lark",
+      "id": "23357",
+      "input": "fb181b74854f2abbdcb0e640f6a77c81540408e4610a7c416c883992d2066db7",
+      "interrupted": 0,
+      "chars": 5340,
+      "attempts": [
+        {
+          "edit": "c48924af272b7687495bbd8330ad68eca9be636b4992f1b90b4764d5f099c812",
+          "verdict": "invalid edit"
+        },
+        {
+          "edit": "01e1cd8d8aac3cf2e70895adb9874402e0ddd28a340c1dda3cb81b8620b1fab8",
+          "verdict": "regression failed"
+        }
+      ]
+    },
+    {
+      "arm": "mindmem",
+      "trial": 2,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 760,
+      "attempts": [
+        {
+          "edit": "0cbcd97de3fa3daa413d61303a11f9ec560763016b1fc56bba640b8e3aa13dfd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "previous",
+      "trial": 2,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "f53a396240fc6e57a2fd4a023625f65adf479de51979a1f84cf26380b74b291b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "default",
+      "trial": 2,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "0cbcd97de3fa3daa413d61303a11f9ec560763016b1fc56bba640b8e3aa13dfd",
+          "verdict": "passed"
+        }
+      ]
+    },
+    {
+      "arm": "coding",
+      "trial": 2,
+      "project": "rdflib",
+      "id": "27052",
+      "input": "9fd7cc75357ba24363614e78386247a99ac1a2ec6cc2beee1f8f533d1f4f67fa",
+      "interrupted": 0,
+      "chars": 0,
+      "attempts": [
+        {
+          "edit": "a656594fda4f2a42eb1d95a11d15962d71da76ed9ff5fb4884c120e4d8d408f0",
+          "verdict": "passed"
+        }
+      ]
+    }
+  ]
+}

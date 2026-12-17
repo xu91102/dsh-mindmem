@@ -28,11 +28,11 @@ Atlas 通过 Cobalt 发布，团队把验证命令写在 Cobalt 的说明里。�
 
 | 客户端 | 召回与提取能力 | 存储与同步 | 安装与使用 |
 |---|---|---|---|
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 完整管线：LLM-first `autoExtract`（取代旧版正则门控）、10 个工程状态槽位、会话原文双重核验、`pin`/`unpin` 常驻、可选本地 BGE/Qwen3 向量。 | `$DSH_HOME/storages/mindmem.sqlite`（独立） | [构建与配置](docs/dsh.zh-CN.md) |
-| Claude Code、Codex | 仅主动 `mindmem set/pin/forget` 笔记 + 提问词法 1-hop 关联召回（无自动提取与原文回查）。 | `~/.mindmem/<client>.sqlite`（独立） | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 模型筛选和提取、10 个工程维度、原文核验、可选向量检索与 [Python 补丁验证](docs/repair.zh-CN.md)。 | `$DSH_HOME/storages/mindmem.sqlite` | [构建与配置](docs/dsh.zh-CN.md) |
+| Claude Code、Codex | 默认手动管理和词法召回。使用[私有配置](docs/repair.zh-CN.md)可启用模型筛选、自动学习、回归检查与失败纠正。 | `~/.mindmem/<client>.sqlite` | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
 | Cursor | 仅主动 `mindmem set/pin/forget` 笔记 + 会话开始载入最近最多 5 条（不能按后续提问过滤）。 | `~/.mindmem/cursor.sqlite`（独立） | [安装本地插件](plugins/mindmem/README.zh-CN.md) |
 
-各客户端独立存储，互不同步。Claude Code、Codex 和 Cursor 只保存明确写入的笔记。敏感信息过滤改用凭据格式与赋值模式检测（如 `sk-...`、`password: ...`、`api_key=...`），不会误伤讨论 `JWT token` 或 `bearer token` 的正常开发对话。安装后在聊天框单独发送 `mindmem status` 检查插件，再用 `mindmem set check Cobalt 发布前需要运行 pnpm verify` 保存第一条笔记。
+各客户端独立存储，互不同步。Claude Code 和 Codex 默认只保存手动笔记，Cursor 只支持手动写入。敏感信息过滤改用凭据格式与赋值模式检测（如 `sk-...`、`password: ...`、`api_key=...`），不会误伤讨论 `JWT token` 或 `bearer token` 的正常开发对话。安装后在聊天框单独发送 `mindmem status` 检查插件，再用 `mindmem set check Cobalt 发布前需要运行 pnpm verify` 保存第一条笔记。
 
 <a id="quick-start"></a>
 ## 快速开始 · DSH
@@ -60,6 +60,20 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="comparison"></a>
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
+
+[16 个新项目的纠错与复用评测](research/fidelity/repair/reconsider/README.md)中，MindMem 首稿通过 71/96，两次内通过 76/96。Mem0 默认组分别为 68、75，编程组为 67、74。重做曾经解决的 36 项，首稿分别通过 36、33、32 项。重做此前没解决的 12 项，各组首稿都只通过 2 项。**未稳定领先。** 排除网关异常和截断后可比样本很少。
+
+[15 个新开源项目的修复对比](research/fidelity/repair/revision/README.md)中，MindMem 首稿通过 66/102，两次内通过 79/102。Mem0 OSS 默认组分别为 59、82，编程组为 56、74。重复任务首稿 MindMem 通过 37/45，两个对照组分别为 31、27。**未稳定领先。** 编程组受网关故障影响较大。共享解析器的离线回放单独统计。
+
+[60 个 Python 包的局部代码修复](research/fidelity/repair/witness/README.md)中，MindMem 首修通过 387/471，两次内 417/471。Mem0 默认组分别为 386、423，编程组为 379、421。简化 MindMem 组为 394、424。**未稳定领先。** 独立跨项目实验受服务额度影响，完成 485/720 项。119 组四方均完成的输入中，MindMem 首修通过 100 项，Mem0 默认组 92、编程组 85，无记忆组 95。第二轮已无法满足两次内通过的门槛。[中断清单](research/fidelity/repair/witness/checkpoint.json)
+
+[50 个新 Python 项目的修复评测](research/fidelity/repair/observed/README.md)中，MindMem 首修通过 355/408，两次内通过 375/408。Mem0 OSS 默认组为 343、371，编程组为 352、368。前次两次都失败的 20 项重做首修，三组分别通过 11、8、7 项。按项目统计没有达到[稳定领先标准](research/fidelity/repair/observed/protocol.md)。独立跨项目实验首修分别为 120、116、117 项，无记忆组 121 项，均为 150 项中通过的数量。保留了 51 组发生记忆请求中断的配对。[实际客户端验收](research/fidelity/repair/contrast/hosts.md)
+
+[25 个新项目的修复评测](research/fidelity/repair/conditions/README.md)中，MindMem 重做首修通过 71/75，其中上次已修好的 67 次全部一次通过。Mem0 两组重做首修均为 68/75。向旧版本移植时，MindMem、Mem0 默认组、编程组首修分别通过 38、41、42 次，共 48 次。每组 198 次任务合计首修通过 166、166、167 次，两次内通过 180、183、182 次。另计的[跨项目迁移](research/fidelity/repair/conditions/transfer-results.json)每组 75 次，首修分别通过 55、62、59 次。**未达到稳定领先标准。**
+
+[20 个新项目的经验复用评测](research/fidelity/repair/contrast/README.md)中，冻结主实验首修通过 142/177，Mem0 默认组 139/177、编程组 143/177。调整模型看到的示例后，[同题复测](research/fidelity/repair/contrast/followup-results.json)首修 148/177，重复任务首修 61/66，两次内 156/177。首修领先编程组的净差集中在一个项目，未达到稳定领先标准。[跨项目复测](research/fidelity/repair/contrast/transfer-followup.json)两次内通过 55/66，与无记忆持平，低于 Mem0 默认组的 60/66 和编程组的 58/66。[三个客户端的验收](research/fidelity/repair/contrast/hosts.md)单列。
+
+[16 个新项目的调用路径评测](research/fidelity/repair/calls/README.md)中，MindMem 与 Mem0 OSS 编程组首试均通过 109/144，原题重做首试均通过 42/51，两次内分别通过 118 和 115。独立的跨项目实验中，两次内分别通过 36/51 和 40/51。未达到预先约定的稳定领先标准。
 
 [执行路径与失败纠错评测](research/fidelity/repair/path/README.md)覆盖 15 个新项目。初版 MindMem 首试 106/132，两次内 113/132。统一诊断与补丁格式后，同题复测首试 **123/132**，Mem0 默认组 120/132、编程组 123/132。三组两次内均通过 126/132。没有稳定领先。执行路径由[可信宿主](docs/dsh.zh-CN.md#对照原版和失败补丁的执行路径)提供。
 

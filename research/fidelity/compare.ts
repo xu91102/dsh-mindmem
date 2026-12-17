@@ -4,8 +4,8 @@ import { type Cost, type Message, openGateway } from '../v38/live-gateway.ts'
 export type Send = (messages: Message[], maxTokens?: number, signal?: AbortSignal, chargeTruncation?: boolean) => Promise<{ content: string; cost: Cost }>
 
 /** All adapters share request settings, response validation, a hard cap and a private ledger. */
-export function metered(path: string) {
-  const gateway = openGateway(path)
+export function metered(path: string, keepOutages = false) {
+  const gateway = openGateway(path, 300, keepOutages)
   const costs: Cost[] = []
   let count = 0
   let failure: unknown

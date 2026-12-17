@@ -63,7 +63,7 @@ it('pairs both ordering prompts with all events and balances language and answer
 it('recognizes both languages of ordering questions when quotes give explicit dates', () => {
   for (const row of orderingPanel('a3'.repeat(16))) {
     const texts = row.entries.map(e => e.date + ' ' + e.quote)
-    const indices = calendarLayout(row.question.question, texts)?.order
+    const indices = calendarLayout('order', texts)?.order
     expect(indices?.map(i => texts[i])).toEqual(texts.toSorted())
   }
 })

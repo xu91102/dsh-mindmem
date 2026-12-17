@@ -1,0 +1,5 @@
+# Check the revised prompts on the same cross-project inputs
+
+The first transfer report is complete. Evaluate all 66 MindMem targets again using the exact MindMem snapshot from the same-project prompt follow-up. Keep the same 15 source projects, checked cases, isolation, current execution data and budgets. Freeze the other 198 rows, including all their interruptions. No new controls. This checks the previously measured prompt change, after seeing scores on these targets. It provides no new independent projects and no selection between reports.
+
+Use the same 60-second deadline and at most one memory operation per target. If a memory operation is interrupted, preserve the original ledger and proceed without a hint. Missing inspection choices mean no expansion. Missing drafts count as invalid. Never regenerate an answer to a completed request. Recompute the full results and the subset with no interruptions in either comparison for the same target. Verify control equality before reporting.

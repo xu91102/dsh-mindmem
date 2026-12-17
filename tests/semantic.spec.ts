@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
-import { compactQuery, localVectors, prepareSemantic, pairs, queryText, semanticPool } from '../src/semantic.ts'
-import { intent, optedOut } from '../plugins/mindmem/intent.ts'
+import { localVectors, prepareSemantic, pairs, queryText, semanticPool } from '../src/semantic.ts'
+import { optedOut } from '../plugins/mindmem/intent.ts'
 
 it('checks vector order, unit normalizes each row and rejects incomplete and non-finite results', async () => {
   const post = vi.spyOn(globalThis, 'fetch')
@@ -57,9 +57,7 @@ it.each(['这次不用记忆，帮我验证一下', '本次不使用历史记忆
   expect(optedOut(task)).toBe(true)
 })
 
-it('uses prior intent only for continuations and supports explicit suppression', () => {
-  expect(intent('继续', ['编译一下']).needs).toEqual(['build'])
-  expect(intent('review this', ['编译一下']).needs).toEqual(['review'])
+it('supports explicit suppression without suppressing normal review tasks', () => {
   expect(optedOut("Don't use any saved memories")).toBe(true)
   expect(optedOut('Review memory allocation')).toBe(false)
 })
@@ -71,20 +69,16 @@ it('keeps a distinctive source ahead of repeated generic replies with slightly h
   expect(rank('When was relocation?', [1, 0], 1)).toEqual([rows[3]])
 })
 
-it('prefers the named speaker’s firsthand account to a follow-up about the same event', () => {
-  const rows = ['Pat: Did you attend the design workshop?', 'Pat: I attended the design workshop last Monday.']
-    .map(quote => ({ quote, speaker: 'Pat', session: 'room' }))
-  const rank = prepareSemantic(rows, [[1, 0], [1, 0]])
-  expect(rank('Which training did Pat join?', [1, 0], 1)).toEqual([rows[1]])
+it.each([false, true])('does not prefer first-person reports at equal retrieval scores, compact %s', compact => {
+  const rows = ['Project facts are documented.', 'I just checked the report.', '我们最近刚完成了验证。']
+    .map((quote, i) => ({ quote, session: String(i), speaker: 'Pat' }))
+  for (const order of [rows, rows.toReversed()]) {
+    const rank = prepareSemantic(order, [[1], [1], [1]], undefined, compact)
+    expect(rank('status', [1], 3)).toEqual(order)
+  }
 })
 
-it('credits a direct project account without a speaker label', () => {
-  const rows = ['Can somebody check that again?', 'I just checked the report.']
-    .map(quote => ({ quote, session: 'project' }))
-  expect(prepareSemantic(rows, [[1], [1]])('status', [1], 1)).toEqual([rows[1]])
-})
-
-it('embeds a named question and its first-person wording without changing the retrieved quotes', async () => {
+it('embeds the original named question once and never invents a first-person speaker', async () => {
   const rows = [
     { quote: 'Nora: That was nice!', speaker: 'Nora', session: 'one' },
     { quote: 'Nora: I kayaked.', speaker: 'Nora', session: 'two' },
@@ -95,13 +89,13 @@ it('embeds a named question and its first-person wording without changing the re
     seen.push(...input)
     return Response.json({ data: input.map((text, index) => ({
       index, embedding: text.includes('kayaked') || text.endsWith('What was my hobby?') ? [0, 1]
-        : text.endsWith("What was Nora's hobby?") ? [0.8, 0.6] : [1, 0],
+        : text.endsWith("What was Nora's hobby?") ? [0.6, 0.8] : [1, 0],
     })) })
   })
   try {
     const result = await semanticPool(48626, rows, "What was Nora's hobby?", 1, 4096, new AbortController().signal)
     expect(seen.filter(s => s.startsWith('Instruct:'))).toEqual([
-      queryText("What was Nora's hobby?"), queryText('What was my hobby?'),
+      queryText("What was Nora's hobby?"),
     ])
     expect(result).toEqual([rows[1]])
   } finally { post.mockRestore() }
@@ -144,12 +138,6 @@ it('uses neighboring relevance only inside a compact index session', () => {
   expect(rank('details', [1, 0], 2)).toEqual([rows[2], rows[1]])
 })
 
-it('weights the first-person variant once and preserves an unambiguous standalone query', () => {
-  expect(compactQuery([[1, 0], [0, 1]])).toEqual([0.25, 0.75])
-  expect(compactQuery([[0, 1]])).toEqual([0, 1])
-  expect(() => compactQuery([[1], [0, 1]])).toThrow()
-})
-
 it('separates long inputs without cutting a record or losing its original ordering', async () => {
   const inputs = ['a'.repeat(4400), 'b'.repeat(4400), 'c'.repeat(9000), 'd']
   const seen: string[][] = []
@@ -165,7 +153,7 @@ it('separates long inputs without cutting a record or losing its original orderi
 })
 
 it('ranks intact relevant turns and bounds local question inputs', async () => {
-  const { localEvidencePool } = await import('../src/semantic.ts')
+  const { localEvidencePool } = await import('../research/legacy-evidence/local.ts')
   const rows = ['What about the trail?', 'I walked the trail yesterday.', 'weather'].map((quote, i) => ({ quote, session: String(i) }))
   const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const { input } = JSON.parse(String(init?.body)) as { input: string[] }
@@ -190,7 +178,7 @@ it('follows rare references through verified originals even when the last hop is
     return Response.json({ data: input.map((s, index) => ({ index, embedding: bridge.includes(s) ? [0, 1] : [1, 0] })) })
   })
   try {
-    const { localEvidencePool } = await import('../src/semantic.ts')
+    const { localEvidencePool } = await import('../research/legacy-evidence/local.ts')
     const search = (key: string) => localEvidencePool(48626, rows, 'Where are receipts for ' + key + '?', 6, 4096, AbortSignal.timeout(1000))
     const hits = await search('b7-23')
     expect(new Set(hits).size).toBe(6)
@@ -200,7 +188,7 @@ it('follows rare references through verified originals even when the last hop is
 })
 
 it('caps traversals, ignores hubs and keeps the leading semantic records when there are cycles', async () => {
-  const { linkedEvidence } = await import('../src/links.ts')
+  const { linkedEvidence } = await import('../research/legacy-evidence/links.ts')
   const leading = ['result 1', 'result 2', 'result 3', 'result 4', 'result 5', 'result 6']
   const edges = ['ABC-25 loops to LOG-35', 'LOG-35 maps to ABC-25 and WF-999', 'WF-999 uses QR-220', 'QR-220 uses OP-439']
   const rows = [...leading, ...edges].map(quote => ({ quote: 'TEAM-11 ' + quote }))
@@ -210,7 +198,7 @@ it('caps traversals, ignores hubs and keeps the leading semantic records when th
 })
 
 it('keeps named handoffs in a compact local read, without following partial names or changing ordinary reads', async () => {
-  const { localEvidencePool } = await import('../src/semantic.ts')
+  const { localEvidencePool } = await import('../research/legacy-evidence/local.ts')
   const rows = [...Array.from({ length: 22 }, (_, i) => 'Briar Creek: shipment ' + i),
     'Briar: routing is handled by Meadow Hall.', 'Meadow Hall: handoffs go to the south office.']
     .map((quote, i) => ({ quote, session: String(i) }))
@@ -229,7 +217,7 @@ it('keeps named handoffs in a compact local read, without following partial name
 })
 
 it('keeps evidence for a historical change and the first description of linked subjects', async () => {
-  const { adaptiveRead } = await import('../src/adaptive.ts')
+  const { adaptiveRead } = await import('../research/legacy-evidence/adaptive.ts')
   const rows = Array.from({ length: 22 }, (_, i) => ({ quote: 'Memo ' + i }))
   expect(adaptiveRead('Where was the lab originally and where is it now?', rows, 20)).toContain(rows[16])
   expect(adaptiveRead('最初和现在的实验室在哪里？', rows, 10)).toHaveLength(10)
@@ -240,7 +228,7 @@ it('keeps evidence for a historical change and the first description of linked s
 })
 
 it('connects titled evidence without a network call when the question anchors a known subject', async () => {
-  const { localEvidencePool } = await import('../src/semantic.ts')
+  const { localEvidencePool } = await import('../research/legacy-evidence/local.ts')
   const rows = ['Solaris: spare parts are supplied by Northwind.',
     'Northwind: our dispatch office is in Ghent.', 'Northwind: deliveries arrive on Sundays.',
     'Sol: this separate department is in Madrid.', 'Sol: report requests to Erik.',
@@ -255,7 +243,7 @@ it('connects titled evidence without a network call when the question anchors a 
 })
 
 it('uses repeated names to join a prior location with the current one, falling back on ambiguous evidence', async () => {
-  const { localEvidencePool } = await import('../src/semantic.ts')
+  const { localEvidencePool } = await import('../research/legacy-evidence/local.ts')
   const rows = ['Redwood now ships from Bern.', 'Redwood first shipped from Cairo.', 'We opened the Redwood project.',
     'Drift now ships from Lima.', 'Drift first shipped from Paris.', 'We opened the Drift project.']
     .map((quote, i) => ({ quote, session: String(i) }))
@@ -270,7 +258,7 @@ it('uses repeated names to join a prior location with the current one, falling b
 })
 
 it('retains evidence about both requested events and leaves unrelated entries out of the read', async () => {
-  const { structuredRead } = await import('../src/structured.ts')
+  const { structuredRead } = await import('../research/legacy-evidence/structured.ts')
   const rows = ['Elm rolled out a new feature.', 'Elm completed certification.', 'Elm passed final inspection.',
     'Laurel passed final inspection.'].map(quote => ({ quote }))
   expect(structuredRead(rows, 'How long between certification and inspection of Elm?', 8)).toEqual(rows.slice(1, 3))
@@ -280,7 +268,7 @@ it('retains evidence about both requested events and leaves unrelated entries ou
 })
 
 it('keeps introductions of subjects with distinct qualifiers even when they share the same short name', async () => {
-  const { structuredRead } = await import('../src/structured.ts')
+  const { structuredRead } = await import('../research/legacy-evidence/structured.ts')
   const rows = ['Aster (division): a branch based in Tallinn.', 'Aster (division): manufactures sensors.',
     'Aster (company): an independent business based in Krakow.', 'Cobalt: handles all deliveries for Aster.']
     .map(quote => ({ quote }))
@@ -288,7 +276,7 @@ it('keeps introductions of subjects with distinct qualifiers even when they shar
 })
 
 it('keeps both sides of a titled handoff intact without filling the budget with unrelated subjects', async () => {
-  const { focusedRead, structuredRead } = await import('../src/structured.ts')
+  const { focusedRead, structuredRead } = await import('../research/legacy-evidence/structured.ts')
   const rows = ['Mallow: dispatch moved to Crane Point.', 'Crane Point: arrivals use gate 4, by the west pier.',
     ...Array.from({ length: 24 }, (_, i) => 'Mallowfield ' + i + ': holiday schedule.')].map((quote, id) => ({ quote, id }))
   const task = 'Which gate does Mallow dispatch use?'
@@ -298,7 +286,7 @@ it('keeps both sides of a titled handoff intact without filling the budget with 
 })
 
 it('keeps every distinct reference from a single handoff, including a later title with no matching terms', async () => {
-  const { focusedRead } = await import('../src/structured.ts')
+  const { focusedRead } = await import('../research/legacy-evidence/structured.ts')
   const rows = ['Kestrel: pass the parcel to North Dock or Maple Pier.', 'North Dock: afternoon collections.',
     'Maple Pier: mornings only.', 'Parcel Hall: a former sorting station.'].map(quote => ({ quote }))
   const hits = focusedRead(rows, 'Where can Kestrel send a parcel?', 3)
@@ -306,8 +294,8 @@ it('keeps every distinct reference from a single handoff, including a later titl
 })
 
 it('keeps the dispatch and destination originals without reading a long list of same-title updates', async () => {
-  const { localEvidencePool } = await import('../src/semantic.ts')
-  const { focusedRead } = await import('../src/structured.ts')
+  const { localEvidencePool } = await import('../research/legacy-evidence/local.ts')
+  const { focusedRead } = await import('../research/legacy-evidence/structured.ts')
   const rows = ['Mallow: dispatch moved to Crane Point.', 'Crane Point: arrivals use gate 4, by the west pier.',
     ...Array.from({ length: 20 }, (_, i) => 'Mallow: ' + 'packaging guidelines '.repeat(30) + i)].map(quote => ({ quote, session: 'team' }))
   const task = 'Which gate does Mallow dispatch use?'
@@ -317,7 +305,7 @@ it('keeps the dispatch and destination originals without reading a long list of 
 })
 
 it('caches embedded quotes per plugin instance and bounds LRU cache size', async () => {
-  const { createVectorCache, localEvidencePool, semanticPool } = await import('../src/semantic.ts')
+  const { createVectorCache, localEvidencePool, semanticPool } = await import('../research/legacy-evidence/local.ts')
   const batches: string[][] = []
   const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const { input } = JSON.parse(String(init?.body)) as { input: string[] }
@@ -349,7 +337,7 @@ it('caches embedded quotes per plugin instance and bounds LRU cache size', async
 })
 
 it('clears and recovers VectorCache automatically if the embedding dimension changes on the same port', async () => {
-  const { createVectorCache, localEvidencePool } = await import('../src/semantic.ts')
+  const { createVectorCache, localEvidencePool } = await import('../research/legacy-evidence/local.ts')
   let dim = 2
   const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const { input } = JSON.parse(String(init?.body)) as { input: string[] }

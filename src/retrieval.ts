@@ -3,8 +3,7 @@ import { strict as assert } from 'node:assert'
 import { stemmer } from 'stemmer'
 import { verifiedAsset } from './assets.ts'
 import { join } from 'node:path'
-import { intent } from '../plugins/mindmem/intent.ts'
-import { prepareLinked, terms, type Episode } from '../plugins/mindmem/ranking.ts'
+import { prepareLinked, type Episode } from '../plugins/mindmem/ranking.ts'
 
 export { prepareSearch } from '../plugins/mindmem/ranking.ts'
 
@@ -62,45 +61,4 @@ export async function loadEncoder(root: string): Promise<LocalEncoder | undefine
  */
 export function prepareRecall<T extends Episode>(entries: T[]) {
   return prepareLinked(entries, stemmer, 'pool')
-}
-
-const common = terms(
-  'what did does when where why which who how would could should will can do is are was were have has the to for from with and that this about into through '
-  + 'your our use using make give please only just run need like include help command project file', stemmer,
-)
-
-// Local matches must not expand queries for other clients or change model-selection budgets.
-function directNeeds(text: string) {
-  const needs: string[] = intent(text).needs
-  if (/安装说明|使用说明|指南/u.test(text)) needs.push('documentation')
-  if (/故障|日志|\b(?:logs|outage)\b/iu.test(text)) needs.push('diagnosis')
-  if (/数据库|表结构|迁移|\b(?:database|schema|migrations?|sql)\b/iu.test(text)) needs.push('database')
-  if (/格式化|排版|\b(?:re)?format(?:s|ting|ted)?\b/iu.test(text)) needs.push('formatting')
-  return needs
-}
-
-/** Match a topic and at most one named link. An ambiguous set needs model selection. */
-export function directRead(task: string, pool: Episode[]) {
-  function topics(text: string) {
-    const tokens = [...terms(text, stemmer)].filter(word =>
-      !common.has(word) && (/\p{Script=Han}/u.test(word) ? word.length > 1 : word.length > 2))
-    return new Set([...tokens, ...directNeeds(text).map(name => '#' + name)])
-  }
-  const query = topics(task)
-  const rows = pool.map(({ key, quote }) => {
-    const names = [...quote.matchAll(/\b[A-Z][A-Za-z0-9_-]{2,}\b/gu)].flatMap(([word]) =>
-      directNeeds(word).length ? [] : [...topics(word)])
-    return { key, words: topics(key + ' ' + quote), names }
-  })
-  const matches = rows.filter(row => [...row.words].some(word => query.has(word)))
-  if (!matches.length) return []
-
-  // A shared task type does not establish which component a rule belongs to.
-  const roots = matches.filter(row => row.names.some(name => query.has(name)))
-  const anchor = matches.length === 1 ? matches[0] : roots.length === 1 ? roots[0] : undefined
-  if (!anchor) return
-  const linked = rows.filter(row => row !== anchor
-    && anchor.names.some(name => !query.has(name) && row.words.has(name)))
-  if (linked.length > 1 || matches.some(row => row !== anchor && !linked.includes(row))) return
-  return [anchor.key, ...linked.map(row => row.key)]
 }

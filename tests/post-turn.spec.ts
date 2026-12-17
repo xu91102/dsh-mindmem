@@ -18,6 +18,7 @@ import * as memory from '../src/index.ts'
 import { MockAdapter, textResponse, toolCallResponse } from './fixtures/mock-adapter.ts'
 
 const baseConfig: memory.Config = {
+  autoExtract: false,
   consolidateEvery: 10,
   consolidationWindow: 20,
   maxEvidence: 16,
@@ -184,7 +185,7 @@ it.each([
   vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
     if (o.purpose === 'mindmem') {
       const frame = JSON.parse((o.messages[0]!.content[0] as { text: string }).text)
-      if (!frame.toolSteps) return yield* textResponse('{"decision":"skip"}')
+      if (!frame.toolSteps) return yield* textResponse('{"decision":"temporary"}')
       reflections++
       return yield* textResponse(JSON.stringify({ decision: 'store',
         lesson: { key: 'lesson:build', cue: 'build', quote, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
@@ -730,11 +731,16 @@ it.each([
   { image: true, refusal: '请不要记住这件事' },
   { image: false, refusal: 'Remember: cancel that request. Run yarn build.' },
   { image: true, refusal: '记住：撤回刚才的请求。用 yarn 构建。' },
-])('cancels a staged automatic write on later refusal $refusal with image = $image', async ({ image, refusal }) => {
+  { image: false, refusal: '请记住：算了。还是帮我打个包。' },
+  { image: false, refusal: '刚才那条仅本次有效', decision: 'temporary' },
+  { image: false, refusal: '继续运行检查', decision: 'skip', keep: true },
+])('rechecks a staged automatic write on a later message $refusal with image = $image', async row => {
+  const { image, refusal } = row
   const quote = '本项目默认用 pnpm'
   const env = await createEnv([
-    JSON.stringify({ decision: 'store', remember: { key: 'pkg', kind: 'project', cue: 'package manager', quote } }),
-    toolCallResponse('call', 'run_shell', { cmd: 'check' }), 'OK', 'OK',
+    JSON.stringify({ decision: 'store', scope: 'durable', remember: { key: 'pkg', kind: 'project', cue: 'package manager', quote } }),
+    toolCallResponse('call', 'run_shell', { cmd: 'check' }),
+    JSON.stringify({ decision: row.decision ?? 'skip', tau: 'No applicable memory', S: [], V: [] }), 'OK', 'OK',
   ], { autoExtract: true })
   const started = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
@@ -753,7 +759,11 @@ it.each([
     source: { kind: 'user' } }))
   release.resolve()
   await agent.whenIdle()
-  expect((await env.send('audit', 'memory list')).mindmem.join('')).toContain('No verified')
+  await memory.whenPublished(agent.session)
+  expect(JSON.stringify(agent.session.snapshotEvents())).toContain('memory update scheduled')
+  const stored = (await env.send('audit', 'memory list')).mindmem.join('')
+  if (row.keep) expect(stored).toContain(quote)
+  else expect(stored).toContain('No verified')
 })
 
 it.each(['[exit code: 1]', '[timed out after 200ms]', '[killed by signal: SIGTERM]', '[stopped: cancelled]'])(
@@ -1057,6 +1067,9 @@ it('gives the main model a small opt-in set of verified methods without forwardi
       if (frame.toolSteps) return yield* textResponse(JSON.stringify({ decision: 'store',
         lesson: { key: 'lesson:serial', cue: 'serial', quote, evidenceSeqs: [frame.toolSteps.at(-1).seq] } }))
       selected = text
+      if (frame.task === 'Remember: use npm. Just reply OK.') {
+        return yield* textResponse('{"acknowledgeOnly":true,"tau":"No applicable memory","S":[],"V":[]}')
+      }
       if (malformed) return yield* textResponse('broken json')
       return yield* textResponse(JSON.stringify({ tau: 'No applicable memory', S: [], V: [] }))
     }
@@ -1080,6 +1093,7 @@ it('gives the main model a small opt-in set of verified methods without forwardi
   expect(selected).toContain('user-local-rule')
   expect(fallback).toContain(quote)
   expect(fallback).not.toContain('user-local-rule')
+  malformed = false
   expect((await env.send('ack', 'Remember: use npm. Just reply OK.')).mindmem.join('')).not.toContain(quote)
   expect((await env.send('decline', 'Do it without using memory')).mindmem.join('')).toBe('')
 })
@@ -1203,7 +1217,7 @@ it('checks the current task against cited conditions before reusing a verified m
   const ask = async (id: string) => (await env.send(id, task)).mindmem.join('')
   expect(await ask('same')).toContain('"mode":"reuse"')
   expect(checks[0]).toContain(quote)
-  expect(budgets).toEqual([128])
+  expect(budgets).toEqual([baseConfig.maxTokens])
   change = true
   const changed = await ask('race')
   expect(changed).toContain('"mode":"adapt"')
@@ -1233,7 +1247,7 @@ async function patchEnv(config: Partial<memory.Config> = {}) {
     verifiedPatchTools: ['test_edit'], preflightLessons: true, directLessonLimit: 1, ...config,
   })
   const state = {
-    onTest: async () => {},
+    onTest: async () => {}, hypothesis: '',
     file: 'parser.py', replacement: '    return value.strip()', execute: true,
     receipt: '{"verified":true}', reply: 'Done.',
   }
@@ -1245,9 +1259,10 @@ async function patchEnv(config: Partial<memory.Config> = {}) {
     execute: async () => { await state.onTest(); return state.receipt },
   })
   vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (o) {
-    if (o.purpose === 'mindmem') return yield* textResponse('{"decision":"skip"}')
+    if (o.purpose === 'mindmem') return yield* textResponse('{"picks":[2]}')
     if (state.execute && !o.messages.some(m => m.role === 'tool')) {
       yield* toolCallResponse('edit', 'test_edit', {
+        ...(state.hypothesis ? { hypothesis: { wrongAssumption: state.hypothesis, appliesWhen: 'Plain text' } } : {}),
         file: state.file, patch: { first: 2, last: 2, replacement: state.replacement },
       })
     } else yield* textResponse(state.reply)
@@ -1260,7 +1275,20 @@ async function patchEnv(config: Partial<memory.Config> = {}) {
   return { ...env, state, submit }
 }
 
-it('keeps distinct verified patches behind identical replies and ranks the exact task before newer edits', async () => {
+it('counts rechecked edits independent of model wording while retaining signed call anchors', async () => {
+  const { state, submit } = await patchEnv({ learnPatchFailures: true, calibratePatches: true, directLessonLimit: 4 })
+  const task = 'Trim whitespace in the parser'
+  state.hypothesis = 'The original input had no spaces'
+  await submit('original', task)
+  state.hypothesis = 'The input was assumed to be clean'
+  await submit('recheck', task)
+  state.execute = false
+  const text = await submit('inspect', task)
+  expect(text).toContain('"passes":2')
+  expect(text.match(/"historicalPatch"/gu)).toHaveLength(1)
+})
+
+it('keeps distinct verified patches behind identical replies and honors the selected ID', async () => {
   const { dir, state, submit } = await patchEnv()
   const task = 'Trim the string in parser.py'
   const initial = state.replacement
@@ -1460,6 +1488,40 @@ it('prefers the named relative path to a newer suffix match', async () => {
   expect(result).not.toContain(state.replacement)
 })
 
+it('separates the measured failure of an edit from the basis of the initial hypothesis', async () => {
+  const { state, submit, dir } = await patchEnv({ learnPatchFailures: true, calibratePatches: true })
+  const task = 'Fix the parser'
+  const review = memory.patchReview({ stage: 'original', exception: 'TypeError' },
+    { wrongAssumption: 'The input is text.', appliesWhen: 'Always safe.' })
+  const observed = { exception: 'AttributeError' as const, member: 'strip', execution: {
+    lines: [2], truncated: false, edit: { first: 2, last: 2, inserted: 1, reached: true },
+    frames: [{ call: 1, tests: [false] }],
+  } }
+  state.receipt = memory.patchRejection('regression', review, observed)
+  await submit('measured', task)
+  state.execute = false
+  const read = await submit('repeat', task)
+  const row = JSON.parse(read.split('\n')[1]!)
+  expect(row.rejectedEdits[0].observedFailure).toEqual(observed)
+  expect(row.patchSupport.observation.exception).toBe('TypeError')
+  expect(read).not.toContain('Always safe.')
+  expect(await submit('different-task', 'Sort parser fields')).not.toContain('observedFailure')
+  writeFileSync(join(dir, state.file), 'def clean(text):\n    return text')
+  expect(await submit('different-version', task)).not.toContain('observedFailure')
+})
+
+it('omits a path measured against different replacement coordinates', async () => {
+  const { state, submit } = await patchEnv({ learnPatchFailures: true })
+  state.receipt = memory.patchRejection('regression', undefined, { exception: 'ValueError', execution: {
+    lines: [3], truncated: false, edit: { first: 3, last: 3, inserted: 1, reached: true },
+  } })
+  await submit('reject', 'Repair the parser')
+  state.execute = false
+  const text = await submit('query', 'Repair the parser')
+  expect(text).toContain('rejectedEdits')
+  expect(text).not.toContain('observedFailure')
+})
+
 it('surfaces a failed checker edit only as negative evidence for the same request and input', async () => {
   const { state, submit, dir } = await patchEnv({ learnPatchFailures: true, directLessonLimit: 3 })
   const task = 'Clean parser.py'
@@ -1538,6 +1600,29 @@ it.each(['failed', 'passed', 'incomplete', 'malformed', 'inverted', 'sensitive']
   }
 })
 
+it.each(['malformed', 'other file', 'other check'])('keeps the first usable counterexample after a draft with %s evidence', async first => {
+  const { state, submit, adapter, dir } = await patchEnv({ learnPatchFailures: true, directLessonLimit: 4 })
+  writeFileSync(join(dir, 'other.py'), 'def clean(value):\n    return value')
+  const check = 'a'.repeat(64)
+  let attempt = 0
+  vi.mocked(adapter.stream).mockImplementation(async function* () {
+    if (++attempt > 3) return yield* textResponse('Done checking.')
+    const initial = attempt === 1
+    state.receipt = attempt === 3 ? memory.patchVerified(undefined, check)
+      : memory.patchRejection(initial && first === 'malformed' ? 'format' : 'regression', undefined, undefined,
+        initial && first === 'other check' ? 'b'.repeat(64) : check)
+    yield* toolCallResponse('try' + attempt, 'test_edit', {
+      file: initial && first === 'other file' ? 'other.py' : state.file,
+      patch: { first: 2, last: initial && first === 'malformed' ? 1 : 2,
+        replacement: initial ? '    return value.upper()' : attempt === 2 ? '    return value.lower()' : state.replacement },
+    })
+  })
+  await submit('repair', 'Trim parser.py')
+  const stored = await submit('audit', 'memory list')
+  expect(stored).toContain('lesson:patch-')
+  expect(stored).toContain('lesson:rejected-')
+})
+
 it('suppresses rejected edits when the same request succeeds and evicts them first', async () => {
   const { state, submit } = await patchEnv({ learnPatchFailures: true, directLessonLimit: 3, maxEntries: 2, consolidateEvery: 2, consolidationWindow: 2 })
   const task = 'Trim parser.py'
@@ -1585,7 +1670,7 @@ it.each([true, false])('binds a tentative explanation to the checker event (pass
   expect(await submit('changed', task)).not.toContain('wrongAssumption')
 })
 
-it('pairs the original rejected edit with the newer diagnosis of that failure and rechecks both receipts', async () => {
+it('keeps each failed draft with its own outcome and rechecks both receipts', async () => {
   const { adapter, ctx, submit, state } = await patchEnv({ learnPatchFailures: true })
   let count = 0
   vi.spyOn(adapter, 'stream').mockImplementation(async function* () {
@@ -1594,7 +1679,8 @@ it('pairs the original rejected edit with the newer diagnosis of that failure an
     const review = memory.patchReview({
       stage: count === 1 ? 'original' : 'rejected', exception: 'AttributeError', member: count === 1 ? 'size' : 'loose',
     }, { wrongAssumption: count === 1 ? 'Size is a field.' : 'Loose is a field.', appliesWhen: 'Check Node.' })
-    state.receipt = memory.patchRejection('regression', review)
+    state.receipt = memory.patchRejection('regression', review,
+      { exception: 'AttributeError', member: count === 1 ? 'loose' : 'tight' })
     yield* toolCallResponse('draft' + count, 'test_edit', {
       file: state.file, patch: { first: 2, last: 2, replacement: '    return v.' + (count === 1 ? 'loose' : 'tight') },
     })
@@ -1603,7 +1689,10 @@ it('pairs the original rejected edit with the newer diagnosis of that failure an
   await submit('first', task)
   const read = await submit('next', task)
   expect(read).toContain('return v.loose')
-  expect(read).not.toContain('return v.tight')
+  expect(JSON.parse(read.split('\n')[1]!).rejectedEdits).toMatchObject([
+    { patch: { replacement: '    return v.loose' }, observedFailure: { member: 'loose' } },
+    { patch: { replacement: '    return v.tight' }, observedFailure: { member: 'tight' } },
+  ])
   expect(read).toContain('Loose is a field.')
   const anchors = JSON.parse(read.split('\n')[1]!).evidenceSeqs
   expect(anchors).toHaveLength(4)
@@ -1724,7 +1813,7 @@ it('separates a checker outage from a measured failure even without retaining fa
   expect(await submit('later', task)).toBe('')
 })
 
-it('prefers reliable exact edits over untried alternatives from a more recent successful repair', async () => {
+it('lets the selector compare replays alongside a more recent successful repair', async () => {
   const { state, submit } = await patchEnv({ calibratePatches: true })
   const task = 'Clean parser.py'
   const first = state.replacement
@@ -1855,3 +1944,742 @@ it('reconstructs a measured path and a tentative event from the checker only for
   expect(stale).not.toContain(cause.explanation)
   expect(stale).not.toContain(JSON.stringify(execution))
 })
+
+it('lets the selector choose a compatible older patch even when another request matches literally', async () => {
+  const { adapter, state, submit } = await patchEnv()
+  const original = state.replacement
+  await submit('first', 'Normalize input')
+  state.replacement = '    return value.lower()'
+  await submit('second', 'Fix parser.py')
+  state.execute = false
+  let menu = ''
+  vi.mocked(adapter.stream).mockImplementation(async function* (opts) {
+    if (opts.purpose !== 'mindmem') return yield* textResponse('OK')
+    const first = opts.messages[0]!.content[0]!
+    if (first.type !== 'text') throw Error('Expected a selection menu')
+    menu = first.text
+    yield* textResponse('{"picks":[2]}')
+  })
+  const output = await submit('repeat', 'Fix parser.py')
+  expect(menu).toContain(original)
+  expect(menu).toContain(state.replacement)
+  expect(output).toContain(original)
+  expect(output).not.toContain(state.replacement)
+  vi.mocked(adapter.stream).mockImplementation(async function* (opts) {
+    yield* textResponse(opts.purpose === 'mindmem' ? '{"picks":[3]}' : 'OK')
+  })
+  expect(await submit('invalid', 'Fix parser.py')).toBe('')
+})
+
+it('synthesizes cited conditions across authorized projects and drops stale or invented evidence', async () => {
+  const from = mkdtempSync(join(tmpdir(), 'source-case-'))
+  const to = mkdtempSync(join(tmpdir(), 'other-case-'))
+  onTestFinished(() => { for (const dir of [from, to]) rmSync(dir, { recursive: true, force: true }) })
+  const { state, send, adapter } = await patchEnv({
+    lessonLinks: [{ from, to }], learnPatchFailures: true, synthesizeRepairs: true, autoExtract: false, timeoutMs: 1800,
+  })
+  const review = memory.patchReview({ stage: 'original', exception: 'TypeError' },
+    { wrongAssumption: 'Every input is text.', appliesWhen: 'The input may be null.' })!
+  writeFileSync(join(from, state.file), 'def clean(value):\n    return value')
+  state.receipt = memory.patchRejection('regression', review)
+  await memory.whenPublished((await send('miss', 'Fix empty cells', from)).agent.session)
+  state.replacement = '    return value.strip() if value is not None else None'
+  state.receipt = memory.patchVerified(review)
+  await memory.whenPublished((await send('pass', 'Accept optional text', from)).agent.session)
+  state.execute = false
+  let slow = false
+  let invalid = false
+  let mutate = false
+  let menu = ''
+  vi.spyOn(adapter, 'stream').mockImplementation(async function* (o) {
+    if (o.purpose !== 'mindmem') return yield* textResponse('Done.')
+    const block = o.messages[0]!.content[0]!
+    if (block.type !== 'text') throw Error()
+    menu = block.text
+    const { cases } = JSON.parse(menu)
+    if (slow) await new Promise(resolve => setTimeout(resolve, 780))
+    if (mutate) writeFileSync(join(from, state.file), '# new release')
+    return yield* textResponse(JSON.stringify({
+      condition: 'Optional text properties', counterexample: 'Blank text differs from missing data',
+      verify: 'Check empty, absent and valid values', passed: cases.find((x: { passed: boolean }) => x.passed).id,
+      failed: invalid ? 999 : cases.find((x: { passed: boolean }) => !x.passed).id,
+    }))
+  })
+  const recall = async (id: string) => (await send(id, 'Parse optional attributes', to)).mindmem.join('')
+  const hint = await recall('transfer')
+  expect(hint).toContain('Optional text properties')
+  expect(hint).toContain('counterexample')
+  for (const secret of [from, state.replacement, state.file, 'Fix empty cells']) expect(menu + hint).not.toContain(secret)
+  slow = true
+  expect(await recall('late-transfer')).toBe('')
+  slow = false
+  invalid = true
+  expect(await recall('bad-citation')).toBe('')
+  invalid = false
+  mutate = true
+  expect(await recall('race')).toBe('')
+  expect(await recall('stale')).toBe('')
+})
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON)(
+  'resolves approved peer checker profiles on DSH inspection and revokes stale or unlinked evidence', async () => {
+    const { realpathSync } = await import('node:fs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-peer-')))
+    onTestFinished(() => { vi.unstubAllEnvs(); rmSync(home, { recursive: true, force: true }) })
+    const current = join(home, 'active.json')
+    const origin = join(home, 'source.json')
+    const from = join(home, 'source')
+    const to = join(home, 'destination')
+    mkdirSync(from)
+    mkdirSync(to)
+    const original = 'def clean(value):\n    return value\n'
+    const file = join(from, 'one.py')
+    writeFileSync(file, original)
+    writeFileSync(join(to, 'two.py'), 'def normalize(word):\n    return word\n')
+    const source = { root: from, python: process.env.MINDMEM_TEST_PYTHON, file: 'one.py', line: 2,
+      test: "from one import clean\nassert clean(' a ') == 'a'\nassert clean(None) is None" }
+    const target = { root: to, python: process.env.MINDMEM_TEST_PYTHON, file: 'two.py', line: 2,
+      test: "from two import normalize\nassert normalize(' z ') == 'z'" }
+    const authorized = { ...target, learnFrom: [{ root: from, profile: origin }] }
+    const configure = (value: object, path = current) => writeFileSync(path, JSON.stringify(value), { mode: 0o600 })
+    configure(source, origin)
+    configure(source)
+    vi.stubEnv('MINDMEM_AGENT_PROFILE', current)
+    const { ctx, send, adapter } = await createEnv([], {
+      verifiedPatchTools: ['mindmem_check'], directLessonLimit: 6, learnPatchFailures: true,
+      synthesizeRepairs: true, reviewPatchRetention: true,
+    })
+    await ctx.plugin(await import('../src/checker.ts'), { profile: current })
+    const menus: string[] = []
+    const fix = '    return value.strip() if value is not None else None'
+    const advice = 'Does the input permit missing text?'
+    let learning = true
+    let stage = 0
+    let duringRequest = () => {}
+    vi.spyOn(adapter, 'stream').mockImplementation(async function* (o) {
+      if (o.purpose === 'mindmem') {
+        const block = o.messages[0]!.content[0]!
+        if (block.type !== 'text') throw Error()
+        const input = JSON.parse(block.text)
+        if (input.checkedEdits) return yield* textResponse('{"decision":"remember","keep":[1,2]}')
+        if (!input.target) return yield* textResponse('{"decision":"skip"}')
+        menus.push(block.text)
+        duringRequest()
+        const byOutcome = (passed: boolean) => input.cases.find((c: { passed: boolean }) => c.passed === passed)?.id
+        return yield* textResponse(JSON.stringify({ passed: byOutcome(true), failed: byOutcome(false),
+          event: input.target.events[0].event, condition: 'Whitespace around optional text',
+          counterexample: 'Missing text cannot be stripped', verify: advice }))
+      }
+      if (learning && stage < 2) {
+        const id = ++stage
+        return yield* toolCallResponse('check-' + id, 'mindmem_check', {
+          file: 'one.py', patch: { first: 2, last: 2, replacement: id === 1 ? '    return value.strip()' : fix },
+          hypothesis: { wrongAssumption: id === 1 ? 'Every input is text.' : 'Missing words are not empty words. '.repeat(8).trim(),
+            appliesWhen: 'Missing values are permitted.' },
+        })
+      }
+      if (!learning && !stage++) return yield* toolCallResponse('inspect', 'mindmem_inspect', {})
+      yield* textResponse(learning ? 'Private original summary.' : 'Inspected only.')
+    })
+    await memory.whenPublished((await send('origin', 'Normalize padded words in one.py', from)).agent.session)
+    learning = false
+    const inspect = async (id: string) => {
+      stage = 0
+      const { events, agent } = await send(id, 'Review optional word cleanup', to)
+      await memory.whenPublished(agent.session)
+      return JSON.stringify(events.filter(e => e.type === 'tool/result'))
+    }
+    configure(target)
+    expect(await inspect('no-link')).not.toContain(advice)
+    configure(authorized)
+    expect(await inspect('approved')).toContain(advice)
+    expect(JSON.parse(menus[0]!).cases).toMatchObject([{ sameInput: 1 }, { sameInput: 1 }])
+    expect(JSON.parse(menus[0]!).cases).toEqual(expect.arrayContaining([
+      expect.objectContaining({ passed: true, failedCheck: expect.objectContaining({ phase: 'priorRejection',
+        moved: 'later', reached: true }) }),
+      expect.objectContaining({ passed: false, failedCheck: expect.objectContaining({ phase: 'candidate', reached: true }) }),
+    ]))
+    for (const secret of [home, from, 'one.py', 'assert clean', 'Private original', 'value.strip()', 'Normalize padded']) {
+      expect(menus.join('')).not.toContain(secret)
+    }
+    writeFileSync(file, original.replace('    return value', fix))
+    expect(await inspect('applied')).toContain(advice)
+    writeFileSync(file, original + '# new release')
+    expect(await inspect('stale')).not.toContain(advice)
+    writeFileSync(file, original)
+    configure({ ...source, test: source.test + '\nassert True' }, origin)
+    expect(await inspect('reconfigured')).not.toContain(advice)
+    configure(source, origin)
+    expect(menus).toHaveLength(2)
+    duringRequest = () => configure(target)
+    expect(await inspect('revoked')).not.toContain(advice)
+    expect(menus).toHaveLength(3)
+    expect(await inspect('revoked-followup')).not.toContain(advice)
+    expect(menus).toHaveLength(3)
+  })
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON)(
+  'grounds advice in the checker result only after an authorized inspection and revokes it if the target changes', async () => {
+    const { ctx, adapter, dir, state, submit, send } = await patchEnv({
+      verifiedPatchTools: ['test_edit', 'mindmem_check'], learnPatchFailures: true, synthesizeRepairs: true, timeoutMs: 1800,
+    })
+    const { realpathSync } = await import('node:fs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-config-')))
+    const profile = join(home, 'profile.json')
+    onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+    writeFileSync(profile, JSON.stringify({ root: realpathSync(dir), file: state.file, line: 2,
+      python: process.env.MINDMEM_TEST_PYTHON, test: "from parser import clean\nassert clean(' a ') == 'a'" }), { mode: 0o600 })
+    await ctx.plugin(await import('../src/checker.ts'), { profile })
+    state.receipt = memory.patchVerified(memory.patchReview({ stage: 'original', exception: 'AssertionError' },
+      { wrongAssumption: 'Whitespace is meaningful.', appliesWhen: 'Text may be padded.' }))
+    await submit('pass', 'Trim strings')
+    let stage = 0
+    let change = false
+    const menus: string[] = []
+    vi.mocked(adapter.stream).mockImplementation(async function* (o) {
+      if (o.purpose === 'mindmem') {
+        const block = o.messages[0]!.content[0]!
+        if (block.type !== 'text') throw Error()
+        if (!JSON.parse(block.text).target) return yield* textResponse('{"decision":"skip"}')
+        menus.push(block.text)
+        // Inspection runs after retrieval. A response beyond the earlier selection slice is still usable.
+        if (!change) await new Promise(resolve => setTimeout(resolve, 780))
+        if (change) writeFileSync(join(dir, state.file), 'def clean(value):\n    return value.strip()')
+        return yield* textResponse(JSON.stringify({ probe: 1, event: 1, question: 'Is padding meaningful?', verify: 'Try spaces.' }))
+      }
+      if (stage++ === 0) return yield* toolCallResponse('inspect', 'mindmem_inspect', {})
+      yield* textResponse('Unverified')
+    })
+    const read = async (id: string, prompt: string) => {
+      stage = 0
+      const { events, agent } = await send(id, prompt)
+      await memory.whenPublished(agent.session)
+      return JSON.stringify(events.filter(e => e.type === 'tool/result'))
+    }
+    expect(await read('read', 'Check normalization')).toContain('Is padding meaningful?')
+    expect(menus).toHaveLength(1)
+    expect(JSON.parse(menus[0]!).target.events[0]).toMatchObject({ event: 1, line: 2, source: '    return value' })
+    expect(menus[0]).not.toContain('assert clean')
+    expect(await read('skip', 'Check without using memory')).not.toContain('Is padding meaningful?')
+    expect(menus).toHaveLength(1)
+    change = true
+    expect(await read('changed', 'Check again')).not.toContain('Is padding meaningful?')
+    expect(menus).toHaveLength(2)
+  })
+
+it.each([
+  { result: { decision: 'remember', keep: [1, 2] }, positive: true, negative: true },
+  { result: { decision: 'remember', keep: [2] }, positive: true, negative: false },
+  { result: { decision: 'remember', keep: [1] }, positive: false, negative: true },
+  { result: { decision: 'skip' }, positive: false, negative: false },
+  { result: { decision: 'remember', keep: [2, 3] }, positive: false, negative: false },
+  { result: { decision: 'remember', keep: [2, 2] }, positive: false, negative: false },
+  { result: { decision: 'remember', keep: [2], verified: true }, positive: false, negative: false },
+])('lets the model select durable checker evidence once after a retry ($result)', async ({ result, positive, negative }) => {
+  const { state, adapter, submit } = await patchEnv({ learnPatchFailures: true, reviewPatchRetention: true })
+  let stage = 0
+  const decisions: string[] = []
+  vi.mocked(adapter.stream).mockImplementation(async function* (opts) {
+    if (opts.purpose === 'mindmem') {
+      const content = opts.messages[0]!.content[0]!
+      if (content.type !== 'text') throw Error()
+      decisions.push(content.text)
+      return yield* textResponse(JSON.stringify(result))
+    }
+    if (++stage > 2) return yield* textResponse('Completed the requested check.')
+    state.receipt = stage === 1 ? memory.patchRejection('regression', undefined, { exception: 'TypeError' }) : memory.patchVerified()
+    return yield* toolCallResponse('edit-' + stage, 'test_edit', {
+      file: state.file, patch: { first: 2, last: 2, replacement: stage === 1 ? '    return value.lower()' : state.replacement },
+    })
+  })
+  const task = 'Trim text in the parser'
+  await submit('fix', task)
+  expect(decisions).toHaveLength(1)
+  expect(JSON.parse(decisions[0]!)).toMatchObject({ task, checkedEdits: [
+    { id: 1, rejected: { reason: 'regression', observedFailure: { exception: 'TypeError' } } },
+    { id: 2, verified: { patch: { replacement: state.replacement } } },
+  ] })
+  const listing = await submit('list', 'memory list')
+  expect(listing.includes('historicalPatch')).toBe(positive)
+  expect(listing.includes('rejectedEdits')).toBe(negative)
+})
+
+it('requires an assigned checker when model review of patch retention is enabled', async () => {
+  await expect(createEnv([], { reviewPatchRetention: true })).rejects.toThrow('verifiedPatchTools')
+})
+
+it('waits for the retention decision before ending a successful turn and ignores a changing source', async () => {
+  const { adapter, state, send, dir, submit } = await patchEnv({ reviewPatchRetention: true })
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let completed = false
+  vi.mocked(adapter.stream).mockImplementation(async function* (opts) {
+    if (opts.purpose === 'mindmem') {
+      entered.resolve()
+      await release.promise
+      return yield* textResponse('{"decision":"remember","keep":[1]}')
+    }
+    if (!opts.messages.some(m => m.role === 'tool' || m.source?.kind === 'mindmem')) {
+      return yield* toolCallResponse('fix', 'test_edit', {
+        file: state.file, patch: { first: 2, last: 2, replacement: state.replacement },
+      })
+    }
+    yield* textResponse('Checked')
+  })
+  const pending = send('changes', 'Clean text').then(value => { completed = true; return value })
+  await entered.promise
+  const early = completed
+  writeFileSync(join(dir, state.file), 'def clean(value):\n    return str(value)')
+  release.resolve()
+  await memory.whenPublished((await pending).agent.session)
+  expect(early).toBe(false)
+  expect(await submit('inspect', 'memory list')).not.toContain('historicalPatch')
+})
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON)(
+  'shows the latest structural rejection without attributing an older failed execution to it', async () => {
+    const { ctx, adapter, dir, state, send } = await patchEnv({ verifiedPatchTools: ['mindmem_check'] })
+    const { realpathSync } = await import('node:fs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-constraints-')))
+    const profile = join(home, 'check.json')
+    onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+    writeFileSync(profile, JSON.stringify({ root: realpathSync(dir), file: state.file, line: 2,
+      python: process.env.MINDMEM_TEST_PYTHON, test: "from parser import clean\nassert clean(' a ') == 'a'" }), { mode: 0o600 })
+    await ctx.plugin(await import('../src/checker.ts'), { profile })
+    const hypothesis = { wrongAssumption: 'Only the case differs.', appliesWhen: 'Input has uppercase letters.',
+      cause: { event: 1, explanation: 'The return preserves the original case.' } }
+    const checked = (id: string, replacement: string) => toolCallResponse(id, 'mindmem_check', {
+      file: state.file, patch: { first: 2, last: 2, replacement }, hypothesis,
+    })
+    const calls = [
+      checked('fail', '    return value.lower()'),
+      toolCallResponse('after-fault', 'mindmem_inspect', { read: [], span: { first: 2, last: 8 } }),
+      toolCallResponse('same-preview', 'mindmem_inspect', {
+        draft: { first: 1, last: 2, replacement: 'def clean(value):\n    return value.lower()' },
+      }),
+      toolCallResponse('changed-preview', 'mindmem_inspect', {
+        draft: { first: 2, last: 2, replacement: '    return value.strip()' },
+      }),
+      toolCallResponse('equivalent', 'mindmem_check', {
+        file: state.file, patch: { first: 1, last: 2, replacement: 'def clean(value):\n    return value.lower()' },
+      }),
+      checked('invalid', '    return value'),
+      toolCallResponse('after-noop', 'mindmem_inspect', {}),
+      checked('success', '    return value.strip()'),
+      toolCallResponse('after-success', 'mindmem_inspect', {}),
+    ]
+    vi.mocked(adapter.stream).mockImplementation(async function* (o) {
+      if (o.purpose === 'mindmem') return yield* textResponse('{"decision":"skip"}')
+      yield* calls.shift() ?? textResponse('Checked.')
+    })
+    const { events, agent } = await send('corrections', 'Test a change to trim strings')
+    await memory.whenPublished(agent.session)
+    const results = events.filter(e => e.type === 'tool/result').map(e => JSON.stringify(e))
+    const inspections = events.flatMap(event => {
+      if (event.type !== 'tool/result') return []
+      const block = event.data.message.content[0]
+      return block?.type === 'text' && block.text.startsWith('{') && block.text.includes('"evidence":')
+        ? [JSON.parse(block.text)] : []
+    })
+    expect(inspections.map(row => row.priorHypothesis)).toEqual([hypothesis, hypothesis, hypothesis, undefined, undefined])
+    expect(results[1]).toContain('rejected')
+    expect(results[1]).toContain('preview')
+    expect(results[1]).toContain('window')
+    expect(results[1]).toContain('maxLast')
+    expect(results[0]).not.toContain('sameAsLastRejectedFile')
+    const previews = inspections.flatMap(row => row.draftPreview ?? [])
+    expect(previews).toEqual([
+      { executed: false, first: 1, last: 2, inserted: 2, sameAsLastRejectedFile: true },
+      { executed: false, first: 2, last: 2, inserted: 1, sameAsLastRejectedFile: false },
+    ])
+    expect(results[4]).toContain('sameAsLastRejectedFile')
+    expect(results[5]).not.toContain('sameAsLastRejectedFile')
+    expect(results[6]).toContain('maxLast')
+    expect(results[6]).toContain('unchanged')
+    expect(results[6]).not.toContain('reached')
+    expect(results[8]).not.toContain('maxLast')
+  })
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON)(
+  'binds an inspected hypothesis to a measured rejection on the same request, source and profile', async () => {
+    const { ctx, adapter, dir, state, send } = await patchEnv({ verifiedPatchTools: ['mindmem_check'] })
+    const { realpathSync } = await import('node:fs')
+    const root = realpathSync(dir)
+    const profile = root + '.json'
+    onTestFinished(() => rmSync(profile, { force: true }))
+    const configure = (extra = '') => writeFileSync(profile, JSON.stringify({
+      root, file: state.file, line: 2, python: process.env.MINDMEM_TEST_PYTHON,
+      test: "from parser import clean\nassert clean(' a ') == 'a'" + extra,
+    }), { mode: 0o600 })
+    configure()
+    await ctx.plugin(await import('../src/checker.ts'), { profile })
+    const check = (id: string, event = 1) => toolCallResponse(id, 'mindmem_check', {
+      file: state.file, patch: { first: 2, last: 2, replacement: '    return value.lower()' },
+      hypothesis: { wrongAssumption: 'Case matters.', appliesWhen: 'Input contains letters.',
+        cause: { event, explanation: 'The input is unmodified.' } },
+    })
+    const inspect = (id: string) => toolCallResponse(id, 'mindmem_inspect', {})
+    const calls = [
+      () => check('bad-citation', 23), () => inspect('unreviewed'),
+      () => check('before-test'), () => { configure('\nassert True'); return inspect('changed-test') },
+      () => check('before-source'), () => {
+        writeFileSync(join(root, state.file), 'def clean(value):\n    return str(value)\n')
+        return inspect('changed-source')
+      },
+      () => check('before-turn'),
+    ]
+    vi.mocked(adapter.stream).mockImplementation(async function* (o) {
+      if (o.purpose === 'mindmem') return yield* textResponse('{"decision":"skip"}')
+      yield* calls.shift()?.() ?? textResponse('No change verified.')
+    })
+    const { agent } = await send('bound', 'Test a change')
+    await memory.whenPublished(agent.session)
+    calls.push(() => inspect('changed-turn'))
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Test again' }], source: { kind: 'user' } }))
+    await agent.whenIdle()
+    const results = agent.session.snapshotEvents().filter(e => e.type === 'tool/result')
+    expect(results).toHaveLength(8)
+    for (const [i, event] of results.entries()) {
+      const block = event.data.message.content[0]
+      if (block?.type !== 'text') throw Error('Missing result')
+      if (i % 2) {
+        const row = JSON.parse(block.text)
+        expect(row).not.toHaveProperty('priorHypothesis')
+        expect(!!row.evidence.rejected).toBe(i === 1)
+      } else {
+        expect(block.text).toContain('"reason":"regression"')
+        expect(block.text.includes('"review":')).toBe(i !== 0)
+      }
+    }
+  })
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON)(
+  'rechecks a context-rich edit and recalls only its verified effective span and measured outcome', async () => {
+    const { ctx, adapter, dir, state, submit, send } = await patchEnv({
+      verifiedPatchTools: ['mindmem_check'], learnPatchFailures: true, calibratePatches: true,
+    })
+    const { realpathSync } = await import('node:fs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-trim-')))
+    const profile = join(home, 'check.json')
+    onTestFinished(() => { vi.unstubAllEnvs(); rmSync(home, { recursive: true, force: true }) })
+    writeFileSync(profile, JSON.stringify({ root: realpathSync(dir), file: state.file, line: 2,
+      python: process.env.MINDMEM_TEST_PYTHON, test: "from parser import clean\nassert clean(' a ') == 'a'" }), { mode: 0o600 })
+    vi.stubEnv('MINDMEM_AGENT_PROFILE', profile)
+    const content = 'def clean(value):\n    # notes\n    return value\n\n# end'
+    writeFileSync(join(dir, state.file), content)
+    await ctx.plugin(await import('../src/checker.ts'), { profile })
+    const patch = { first: 1, last: 5, replacement: content.replace('return value', 'return value.strip()') }
+    const call = toolCallResponse('clean', 'mindmem_check', { file: state.file, patch })
+    let done = false
+    vi.mocked(adapter.stream).mockImplementation(async function* (opts) {
+      if (opts.purpose === 'mindmem') return yield* textResponse('{"decision":"skip"}')
+      if (!done) { done = true; return yield* call }
+      yield* textResponse('Verified in the checker.')
+    })
+    const { events, agent } = await send('long-context', 'Trim strings')
+    await memory.whenPublished(agent.session)
+    const raw = events.find(e => e.type === 'tool/result')!
+    expect(raw.data.message.content[0]).toMatchObject({ text: expect.stringContaining('"omitted":{"leading":2,"trailing":2}') })
+    expect(readFileSync(join(dir, state.file), 'utf8')).toBe(content)
+    const hint = await submit('recall-context', 'Trim strings')
+    expect(hint).toContain('"first":3,"last":3')
+    expect(hint).toContain('return value.strip()')
+    expect(hint).not.toContain('# end')
+    writeFileSync(join(dir, state.file), '# comment\n' + content)
+    const moved = await submit('moved-source', 'Handle padding')
+    expect(moved).toContain('"matchingRange":{"first":4,"last":4}')
+    expect(moved).toContain('"sameVersion":false')
+    writeFileSync(join(dir, state.file), content + '\n    return value')
+    expect(await submit('ambiguous', 'Handle padding')).not.toContain('matchingRange')
+  })
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).each([false, true, 'syntax'] as const)(
+  'uses a failed local attempt from a different version only as a cited question under the same checked profile, retry %s', async retry => {
+    const { realpathSync } = await import('node:fs')
+    const { ctx, dir, adapter, send } = await createEnv([], {
+      verifiedPatchTools: ['mindmem_check'], directLessonLimit: 5, learnPatchFailures: true,
+      synthesizeRepairs: true, reviewPatchRetention: true, calibratePatches: true,
+    })
+    const home = realpathSync(dir)
+    const cwd = join(home, 'work')
+    mkdirSync(cwd)
+    const file = join(cwd, 'one.py')
+    const profile = join(home, 'profile.json')
+    const configure = (extra = '') => writeFileSync(profile, JSON.stringify({
+      root: cwd, file: 'one.py', line: 2, python: process.env.MINDMEM_TEST_PYTHON,
+      test: "from one import clean\nassert clean(' x ') == 'x'" + extra,
+    }), { mode: 0o600 })
+    const code = 'def clean(value):\n    return value\n'
+    writeFileSync(file, code)
+    configure()
+    vi.stubEnv('MINDMEM_AGENT_PROFILE', profile)
+    onTestFinished(() => { vi.unstubAllEnvs() })
+    await ctx.plugin(await import('../src/checker.ts'), { profile })
+    const menus: string[] = []
+    const syntax = retry === 'syntax'
+    const initial = syntax ? '    return value.lstrip(' : '    return value.lstrip()'
+    const mistake = syntax ? 'The first draft left a parenthesis open.' : 'Only the left end matters.'
+    let remaining = retry ? 2 : 1
+    let inspect = false
+    const question = 'Is whitespace on both sides significant?'
+    vi.spyOn(adapter, 'stream').mockImplementation(async function* (o) {
+      if (o.purpose === 'mindmem') {
+        const block = o.messages[0]!.content[0]!
+        if (block.type !== 'text') throw Error()
+        const data = JSON.parse(block.text)
+        if (data.checkedEdits) return yield* textResponse('{"decision":"remember","keep":[1]}')
+        if (!data.target) return yield* textResponse('{"decision":"skip"}')
+        menus.push(block.text)
+        return yield* textResponse(JSON.stringify({ decision: 'probe', probe: 1, event: data.target.events[0].event,
+          question, verify: 'Compare the two ends.' }))
+      }
+      if (remaining) {
+        const again = retry && remaining === 1
+        remaining--
+        return yield* toolCallResponse(again ? 'retry' : 'bad', 'mindmem_check', {
+          file: 'one.py', patch: { first: 2, last: 2, replacement: again ? '    return value.rstrip()' : initial },
+          hypothesis: { wrongAssumption: again ? mistake : 'Only the left end matters.', appliesWhen: 'Both ends matter.' },
+        })
+      }
+      if (inspect) {
+        inspect = false
+        return yield* toolCallResponse('look', 'mindmem_inspect', {})
+      }
+      yield* textResponse('No confirmed change.')
+    })
+    await memory.whenPublished((await send('try', 'Trim the value', cwd)).agent.session)
+    // The actor can weigh an already supplied counterexample against the original check.
+    inspect = true
+    const same = await send('unchanged-input', 'Trim the value', cwd)
+    await memory.whenPublished(same.agent.session)
+    expect(same.mindmem.join('')).toContain('lstrip')
+    if (syntax) {
+      const row = JSON.parse(same.mindmem.find(line => line.includes('"rejectedEdits":'))!.split('\n')[1]!)
+      expect(row.rejectedEdits[0]).toMatchObject({ reason: 'syntax', observedFailure: { exception: 'SyntaxError', line: 2 } })
+      expect(row.rejectedEdits[1]).toMatchObject({ reason: 'regression', observedFailure: { exception: 'AssertionError' } })
+      expect(row.patchSupport).toMatchObject({ sameVersion: true, sameCheck: true, failures: 2, passes: 0, tentativeMistake: mistake })
+      expect(row.patchSupport).not.toHaveProperty('tentativeCondition')
+    }
+    expect(menus).toHaveLength(0)
+    const run = async (id: string) => {
+      inspect = true
+      const { mindmem, events, agent } = await send(id, 'Handle padded input after an upgrade', cwd)
+      await memory.whenPublished(agent.session)
+      expect(mindmem.join('')).not.toContain('lstrip')
+      return JSON.stringify(events.filter(event => event.type === 'tool/result'))
+    }
+    writeFileSync(file, code.replace('return value', 'return str(value)'))
+    const different = await run('different')
+    expect(different).toContain(question)
+    const { failedRetry } = JSON.parse(menus[0]!).cases[0]
+    if (retry) {
+      expect(failedRetry).toMatchObject({ phase: 'candidate', reached: true })
+      expect(different).toContain('failedRetry')
+    } else expect(failedRetry).toBeUndefined()
+    expect(JSON.parse(menus[0]!).cases).toMatchObject([{ passed: false, differentVersion: true,
+      wrongAssumption: mistake }])
+    expect(menus[0]).not.toMatch(/lstrip|rstrip|assert clean|No confirmed change|one\.py/u)
+    configure('\nassert True')
+    expect(await run('other-check')).not.toContain(question)
+    expect(menus).toHaveLength(1)
+    configure()
+    const original = ctx.sessionQuery.readEvent.bind(ctx.sessionQuery)
+    vi.spyOn(ctx.sessionQuery, 'readEvent').mockImplementation(async (options, signal) => {
+      const result = await original(options, signal)
+      if (result.target.type === 'tool/result') throw Error('Anchor revoked')
+      return result
+    })
+    expect(await run('lost-receipt')).not.toContain(question)
+    expect(menus).toHaveLength(1)
+  })
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON)(
+  'credits a rephrased replay only for a unique profile-bound candidate and prioritizes exact requests', async () => {
+    const { ctx, adapter, dir, state, submit } = await patchEnv({
+      verifiedPatchTools: ['mindmem_check'], learnPatchFailures: true, calibratePatches: true,
+      directLessonLimit: 6, maxContextBytes: 16000,
+    })
+    const { realpathSync } = await import('node:fs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-replay-')))
+    const profile = join(home, 'check.json')
+    onTestFinished(() => { vi.unstubAllEnvs(); rmSync(home, { recursive: true, force: true }) })
+    const configure = (expected: string) => writeFileSync(profile, JSON.stringify({
+      root: realpathSync(dir), file: state.file, line: 2, python: process.env.MINDMEM_TEST_PYTHON,
+      test: "from parser import clean\nassert clean(' a ') == " + JSON.stringify(expected),
+    }), { mode: 0o600 })
+    configure('a')
+    vi.stubEnv('MINDMEM_AGENT_PROFILE', profile)
+    await ctx.plugin(await import('../src/checker.ts'), { profile })
+    const original = 'Trim parser strings'
+    let patch = { first: 2, last: 2, replacement: state.replacement }
+    vi.mocked(adapter.stream).mockImplementation(async function* (opts) {
+      if (opts.purpose === 'mindmem') return yield* textResponse('{"decision":"skip"}')
+      if (state.execute && !opts.messages.some(m => m.role === 'tool')) {
+        return yield* toolCallResponse('clean', 'mindmem_check', { file: state.file, patch })
+      }
+      yield* textResponse('Checked.')
+    })
+    const support = async (id: string) => {
+      state.execute = false
+      const text = await submit(id, original)
+      state.execute = true
+      const rows = text.split('\n').slice(1).map(line => JSON.parse(line).patchSupport)
+      return rows.filter(row => row.sameRequest)
+    }
+    await submit('first', original)
+    patch = { ...patch, replacement: "    return value.strip(' ')" }
+    await submit('other-bytes', 'Trim regular spaces')
+    expect(await support('inspect-other-bytes')).toMatchObject([{ passes: 1, failures: 0 }])
+    // Two proposals can produce identical tested bytes even if their ranges differ.
+    patch = { ...patch, first: 1, replacement: 'def clean(value):\n' + state.replacement }
+    expect(await submit('paraphrase', 'Remove padding around the parsed value')).toContain('"sameRequest":false')
+    expect(await support('inspect-replay')).toMatchObject([{ sameCheck: true, passes: 2, failures: 0 }])
+    await submit('ambiguous', 'Strip the input')
+    expect(await support('inspect-ambiguous')).toMatchObject([{ passes: 2 }])
+    await submit('exact', original)
+    expect(await support('inspect-exact')).toMatchObject([{ passes: 3 }])
+    configure(' a')
+    expect(await submit('other-check', 'Remove trailing padding')).toContain('"sameCheck":false')
+    configure('a')
+    expect(await support('inspect-restored')).toMatchObject([{ sameCheck: true, passes: 3, failures: 0 }])
+  })
+
+it('withholds a rejected edit if the host changes its check while the selector is deciding', async () => {
+  const { realpathSync } = await import('node:fs')
+  const { digest, loadProfile } = await import('../plugins/mindmem/check.ts')
+  const { adapter, dir, state, submit } = await patchEnv({
+    reviewPatchRecall: true, learnPatchFailures: true, calibratePatches: true,
+  })
+  const root = realpathSync(dir)
+  const profile = root + '.json'
+  const configure = (test: string) => writeFileSync(profile, JSON.stringify({
+    root, file: state.file, line: 2, python: process.execPath, test,
+  }), { mode: 0o600 })
+  vi.stubEnv('MINDMEM_AGENT_PROFILE', profile)
+  onTestFinished(() => { vi.unstubAllEnvs(); rmSync(profile, { force: true }) })
+  const original = "assert clean(' x ') == 'x'"
+  configure(original)
+  const check = digest(JSON.stringify(loadProfile(profile, dir)))
+  state.receipt = memory.patchRejection('regression', undefined, { exception: 'AssertionError' }, check)
+  const task = 'Clean parser.py'
+  await submit('failed', task)
+  state.execute = false
+  let selections = 0
+  vi.mocked(adapter.stream).mockImplementation(async function* (o) {
+    if (o.purpose !== 'mindmem') return yield* textResponse('Done.')
+    if (++selections === 1) configure("assert clean(' x ') == ' x'")
+    yield* textResponse('{"picks":[1]}')
+  })
+  expect(await submit('changed', task)).toBe('')
+  expect(selections).toBe(1)
+  configure(original)
+  expect(await submit('restored', task)).toContain(state.replacement)
+})
+
+it('lets the model decline even one checked patch without changing the stored outcome', async () => {
+  const { adapter, state, submit } = await patchEnv({ reviewPatchRecall: true })
+  await submit('first-pass', 'Trim whitespace')
+  state.execute = false
+  const menus: string[] = []
+  let picks: number[] = []
+  vi.mocked(adapter.stream).mockImplementation(async function* (o) {
+    if (o.purpose !== 'mindmem') return yield* textResponse('Done.')
+    const block = o.messages[0]!.content[0]!
+    if (block.type !== 'text') throw Error('Missing menu')
+    menus.push(block.text)
+    yield* textResponse(JSON.stringify({ picks }))
+  })
+  expect(await submit('declined', 'Describe whitespace')).not.toContain(state.replacement)
+  picks = [2]
+  expect(await submit('invented', 'Another question')).not.toContain(state.replacement)
+  picks = [1]
+  expect(await submit('accepted', 'Remove outer spaces')).toContain(state.replacement)
+  expect(menus).toHaveLength(3)
+  expect(JSON.parse(menus[0]!).menu[0].support).toMatchObject({ sameRequest: false, passes: 1, failures: 0 })
+  await expect(createEnv([], { reviewPatchRecall: true })).rejects.toThrow('reviewPatchRecall')
+})
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).each([false, true])(
+  'lets the model reconsider the first hint on a measured rejection once per turn (saved result %s)', async saved => {
+    const { ctx, adapter, dir, state, submit, send } = await patchEnv({
+      verifiedPatchTools: ['test_edit', 'mindmem_check'], learnPatchFailures: true, synthesizeRepairs: true,
+    })
+    const { realpathSync } = await import('node:fs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-retry-')))
+    const profile = join(home, 'profile.json')
+    onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+    writeFileSync(profile, JSON.stringify({ root: realpathSync(dir), file: state.file, line: 2,
+      python: process.env.MINDMEM_TEST_PYTHON, test: saved
+        ? "from parser import clean\nv = clean(' a ')\nassert v == 'a'\nassert clean(None) is None"
+        : "from parser import clean\nassert clean(' a ') == 'a'\nassert clean(None) is None" }), { mode: 0o600 })
+    await ctx.plugin(await import('../src/checker.ts'), { profile })
+    state.receipt = memory.patchVerified(memory.patchReview({ stage: 'original', exception: 'AssertionError' },
+      { wrongAssumption: 'Whitespace is meaningful.', appliesWhen: 'Text may be padded.' }))
+    await submit('other-check', 'Clean strings')
+    const calls = [toolCallResponse('before', 'mindmem_inspect', {}),
+      ...(saved ? [toolCallResponse('still-early', 'mindmem_check', {
+        file: state.file, patch: { first: 2, last: 2, replacement: '    return value.lower()' },
+      }), toolCallResponse('unattributed', 'mindmem_inspect', {})] : []),
+      toolCallResponse('attempt', 'mindmem_check', {
+        file: state.file, patch: { first: 2, last: 2, replacement: state.replacement },
+      }),
+      toolCallResponse('reconsider', 'mindmem_inspect', {}),
+      toolCallResponse('preview', 'mindmem_inspect', { span: { first: 2, last: 2 } }),
+    ]
+    const menus: string[] = []
+    vi.mocked(adapter.stream).mockImplementation(async function* (o) {
+      if (o.purpose !== 'mindmem') return yield* calls.shift() ?? textResponse('No passing check.')
+      const block = o.messages[0]!.content[0]!
+      if (block.type !== 'text') throw Error()
+      const { target } = JSON.parse(block.text)
+      if (!target) return yield* textResponse('{"decision":"skip"}')
+      menus.push(block.text)
+      return yield* textResponse(JSON.stringify({ probe: 1, event: target.rejected?.failure.firstEvent ?? 1,
+        question: target.rejected ? 'Do missing values reach strip?' : 'Is padding expected?', verify: 'Check input types.' }))
+    })
+    const { events, agent } = await send('after-rejection', 'Check text cleanup')
+    await memory.whenPublished(agent.session)
+    const replies = events.filter(e => e.type === 'tool/result').map(e => JSON.stringify(e))
+    if (saved) expect(replies[2]).toContain('assertion')
+    else expect(replies[0]).toContain('Is padding expected?')
+    expect(replies.at(-2)).toContain('Do missing values reach strip?')
+    expect(replies.at(-1)).not.toContain('Do missing values reach strip?')
+    expect(menus).toHaveLength(saved ? 1 : 2)
+    expect(JSON.parse(menus.at(-1)!).target.rejected).toMatchObject({
+      failure: { firstEvent: 2, moved: 'later' }, exception: 'AttributeError',
+      events: [{ event: 1, line: '+1' }, { event: 2, line: '+1', source: state.replacement, frame: { call: 2 } }],
+    })
+    expect(menus.join('')).not.toContain('assert clean')
+  })
+
+it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).each(['source', 'profile', 'unchanged'])(
+  'binds a passing check to the inspected input when the turn continues (%s)', async change => {
+    const { ctx, dir, adapter, state, send } = await patchEnv({ verifiedPatchTools: ['mindmem_check'] })
+    const { realpathSync } = await import('node:fs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-pass-')))
+    onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+    const profile = join(home, 'profile.json')
+    const settings = { root: realpathSync(dir), file: state.file, line: 2, python: process.env.MINDMEM_TEST_PYTHON,
+      test: "from parser import clean\nassert clean(' a ') == 'a'" }
+    writeFileSync(profile, JSON.stringify(settings), { mode: 0o600 })
+    await ctx.plugin(await import('../src/checker.ts'), { profile })
+    let step = 0
+    vi.mocked(adapter.stream).mockImplementation(async function* (o) {
+      if (o.purpose === 'mindmem') return yield* textResponse('{"decision":"skip"}')
+      if (++step === 1) return yield* toolCallResponse('pass', 'mindmem_check', {
+        file: state.file, patch: { first: 2, last: 2, replacement: state.replacement },
+      })
+      if (step === 2) {
+        if (change === 'source') writeFileSync(join(dir, state.file), 'def clean(value):\n    return value  # raw')
+        if (change === 'profile') writeFileSync(profile, JSON.stringify({ ...settings, test: settings.test + "\nassert clean(' b ') == 'b'" }))
+        return yield* toolCallResponse('inspect', 'mindmem_inspect', {})
+      }
+      return yield* textResponse('Done.')
+    })
+    const { events } = await send('same-turn', 'Check the parser')
+    const replies = events.filter(e => e.type === 'tool/result').map(e => JSON.stringify(e))
+    expect(replies[0]).toContain('verified')
+    expect(replies[1]).toContain('coordinates')
+    const notices = events.filter(e => e.type === 'user/message' && JSON.stringify(e).includes('No successful mindmem_check'))
+    expect(notices).toHaveLength(change === 'unchanged' ? 0 : 1)
+  })

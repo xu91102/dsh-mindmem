@@ -1,0 +1,321 @@
+{
+  "initial": {
+    "src/adaptive.ts": "6d13fbd81b992f65138dc94fab80c23e87d9e59281f86fc6ca203a2517cb8f4c",
+    "src/assets.ts": "f4ce1b1d4f5da9f6a10445bdd72b7bec8051ffe8adaba9b536915f0e23883097",
+    "src/calendar.ts": "26268baf87e72434486adb713152cfe9749893c50589290037d54791e1eb9f1c",
+    "src/checker.ts": "b48740c33c4eb62bb31c1fc379cfaaefb84badb96d0faa91730bb4fc13ff2c38",
+    "src/declaration.ts": "2ac4922838ae100df110a74ed554d3b73ba888a3aedd994bacc1b6fff4e5f1ae",
+    "src/evidence.ts": "e1a720dffe3f6500fb997e2b7717e7fd27d97260391e42144bd8952ddb343ec0",
+    "src/index.ts": "78deef2ca4e26a3501e1ef4c243530ef623771bfd7edb79ba116ac1bcc130acc",
+    "src/intake.ts": "105682e32a2bd15544b7c65be8345908034cf14ad5947dc59e171e0567db9ac0",
+    "src/investigation.ts": "2ddfc955a2366980d106a76d0391f6430ec878fd2773630ba068cbf069d40681",
+    "src/links.ts": "6b009dc48c34f8b100f33fb5fd02ab59cf7b4a474969667eeba6a8efac52257a",
+    "src/patch.ts": "1eaad4b332399f1baacef981cae17a34ab5ac8b57635bcc170c1b1e6dca67eea",
+    "src/post-turn.ts": "d271364a8da0278a68208164c8e7b37f3d2bd46eaed9d38d77540cd3bcf726c5",
+    "src/reasoner.ts": "c0c030eb1fd18aa63844dfa8b9d932fb7cc5edb3635f909a16d451a16094a9d0",
+    "src/repair.ts": "261c5911cdb07d88aae405aab1deafa27de6f6a1293b26310fe4093f550e3240",
+    "src/retrieval.ts": "952a7539aff4647d434a75c0d87083fc98841d280560ad68155c72a603273399",
+    "src/semantic.ts": "c43012980e0576477fb93391855890a2a91f3407956ce5aba3c97a7553cb5176",
+    "src/slots.ts": "46245f8a495c8f83493fcb2cdd2b4c262126d699111ee954cbece1879c9b49ae",
+    "src/state.ts": "2ea38dce317e50a39e73bd4d1475c8c75b772787c3de9b409bf2efb24809ba49",
+    "src/structured.ts": "561adf0f964930c796fc5fd8930ed7ca087220ebc1dcecb27db05863af6ea7dc",
+    "plugins/mindmem/check.ts": "e65fc8f563f7bb14fe6d53e95787cbcfe320c51d0d77a92c1473b3f6920fbb08",
+    "plugins/mindmem/hook.ts": "f34d069a53791a4bc8ab7ff3aa488dccbf265d578001abc0277ebf49d31e37d1",
+    "plugins/mindmem/intent.ts": "9aa1cb45b17436979d97efab74f669d1ba6f1e4fecb50bbe73f37630914451db",
+    "plugins/mindmem/ranking.ts": "1fa81aa612204e3d56bde68388713c155a2e5f3f6da9396403acd4d9dfd88e5e",
+    "plugins/mindmem/sensitive.ts": "18f566f056b087a69ddac24cd6f1451eb0cd83fb363a5df957511e75f76951d5",
+    "plugins/mindmem/store.ts": "a3c997baab12d7a4bbafeb5cf9977ad93c56e67bbc0ce8b33638fc4e2a831545",
+    "plugins/mindmem/transfer.ts": "6ecac856ba6f9e5fb1d7457e676afc87509c5f4c24b5328a54ca42b43ce309bf",
+    "research/fidelity/repair/jobs.ts": "70c8dfbdda42de4ba6e4aabc15d060a31adfbd87849c2963e5c38683a84be95a",
+    "research/fidelity/repair/run.ts": "2356c2f181bfb8c5eb48d521bf07513f1fc7434d4897c67489281af53d8e446f",
+    "research/fidelity/repair/cases.json": "c1e258c4138dde70886a935fefedd574d5441f0672c51393ce4d5917ea474d35",
+    "research/fidelity/repair/worker.py": "89daf72c72393060140940bf3a97c5a66026641657ea1095f9327cc4eb826b18",
+    "research/fidelity/repair/protocol.md": "32c5019c413089dbb1bc492a71b405a64271dbb695a5e35197297864c0fa63ec",
+    "research/fidelity/repair/requirements.txt": "58f55361371beb3f708d92e10642d8d6daacb10324484f79369406c50f8438bb",
+    "research/fidelity/repair/prepare.py": "75345281fd9ab1f900d0bb268db747638e72f6c8b4124ad07cc140a280ffc594",
+    "tests/fixtures/mock-adapter.ts": "080b2e26953d8e6d4b8d8d965a83b0acc96d37203df8f6f0dc39fd606dee8167",
+    "research/fidelity/compare.ts": "ae31bca0fc6c1a24d252925a6d03e049b2454b23359a204fe889fc32f9eceafb",
+    "research/v38/mem0/automatic.ts": "7ff2c7f0792eb093923f5da17a44b1e2a8705618335d34f5e302b6c2ff4faba8",
+    "research/v38/mem0/client.ts": "8bcc8a33e324017fdd996862b5bdbb71158bba5be70f5c5724242291c2521923",
+    "research/v38/mem0/compare.ts": "6d3ce47882a37936a82dcade4dbadf90c39ff170c552f364bc8d63fbd9041165",
+    "research/v38/live-gateway.ts": "92164b672689dd16f673124ecfa881ad596b2b100eb4dbaa83bc7c5f1828b2bd",
+    "research/fidelity/oss/stats.ts": "ba98355fe3624e6e565b777dbd9b912622600d92795b4775f14ac1b82c0ba015",
+    "research/fidelity/repair/run.sh": "f4ec238999211d8586ab01566547f69ec936858fc0486d36cd16fbdc1d5f1d34",
+    "research/fidelity/repair/score.ts": "b6bc1c16cdec416388de5a931286d8026a8d7873dcb7367f3a4dd73864516200",
+    "research/fidelity/repair/stats.ts": "716944c763f7164c9d74b2fa5574706f601aba8d01a210c1ffa8da20efbf85f3",
+    "research/fidelity/repair/path/cases.json": "32d8af7668c3c99a466d73dca362744fb5e252e47dd2bbf794c66449c028c12a",
+    "research/fidelity/repair/path/protocol.md": "eb1222888f0f3e0bfaa136392e1b6030bcea61b59fc7740b640fbccf6a19715c",
+    "research/fidelity/repair/path/requirements.txt": "e7f43c447046e1f71fef58bb990fd6421c7902d253f9270d19af631beb00f29c",
+    "plugins/mindmem/runner/observe.py": "cdc7682bc54d3dea40a8355e374821e352d27bd913f650450d17e5380fc70583",
+    "plugins/mindmem/runner/isolate.py": "fb9bbdbdb5daff014d80a13678c33781f608638094fc5a498602c0cfe5aca4d4",
+    "research/fidelity/repair/path/structured.md": "048a2cffa1e8320fd6423ea0bea6ca88c479aac52aa961080ed0ccda97f20512",
+    "research/fidelity/repair/calls/cases.json": "5bc3df73bfebed9ac56be53d9a0af51a92e3c7a2db96732d84269e9d84162bf4",
+    "research/fidelity/repair/calls/protocol.md": "6824d18473a3554a823452771c324e43bb4cde914fcad5fdec6395f0fdc7cadd",
+    "research/fidelity/repair/calls/requirements.txt": "c4a2c5422ffa33eb25a912e6f8d95563c8bfe3118dbdff205dde63fcc91d5275",
+    "research/fidelity/repair/path/results.json": "d23f3f75fdcb79b28abf4b8ebcbf377be5681ac040d3b1967db11eadb0276410",
+    "research/fidelity/repair/calls/transfer.md": "50f03f86f6c320d21caa990d359954e17da2954ec0b9c30fe9bc40e9bb276bbf",
+    "research/fidelity/repair/calls/prior.ts": "31e1ba930a419d18405ce745c1288c01459fcec34169c637398c98578ef04289",
+    "research/fidelity/repair/calls/run-transfer.sh": "62c732c5ef3a772ed8b862fac93082f6f3bda6322fb082982a90a613b974f791"
+  },
+  "runnerAfterShimFix": "74d94d57f968c6bbfa3d789a1d96375fde2977a8f9d00c7268bb3b1da3ca6e82",
+  "continuations": {
+    "mindmem-freezegun-0": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      },
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-py-linq-0": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      },
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-sqlitedict-0": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      },
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-pyhumps-0": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-pypdf-0": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-requests-toolbelt-0": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-lark-0": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-rdflib-0": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-cerberus-1": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-docstring-parser-1": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-py-linq-1": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "default-freezegun-0": [
+      {
+        "reason": "adapter",
+        "rowsKept": 1,
+        "metered": 4,
+        "tokens": 28137
+      }
+    ],
+    "mindmem-wcwidth-1": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "default-freezegun-1": [
+      {
+        "reason": "adapter",
+        "rowsKept": 1,
+        "metered": 6,
+        "tokens": 34973
+      }
+    ],
+    "mindmem-pypdf-1": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-requests-toolbelt-1": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-lark-1": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-py-linq-2": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-pyhumps-1": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 2,
+        "tokens": 5091
+      }
+    ],
+    "mindmem-freezegun-1": [
+      {
+        "reason": "http502",
+        "rowsKept": 1,
+        "metered": 5,
+        "tokens": 8204
+      }
+    ],
+    "mindmem-freezegun-2": [
+      {
+        "reason": "timeout",
+        "rowsKept": 1,
+        "metered": 3,
+        "tokens": 5955
+      }
+    ],
+    "mindmem-pyhumps-2": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-wcwidth-2": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "default-sqlitedict-2": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "default-pypdf-2": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-soupsieve-2": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-python-benedict-2": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "mindmem-requests-toolbelt-2": [
+      {
+        "reason": "http502",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "default-py-linq-2": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ],
+    "coding-pyhumps-2": [
+      {
+        "reason": "timeout",
+        "rowsKept": 0,
+        "metered": 0,
+        "tokens": 0
+      }
+    ]
+  }
+}

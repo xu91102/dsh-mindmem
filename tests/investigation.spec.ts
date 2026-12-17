@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import * as memory from '../src/index.ts'
+import { readPatchReceipt } from '../src/repair.ts'
 
 const snippet = { symbol: 'List', file: 'lib/nodes.py', first: 11, lines: ['class List:', '    tight = True'] }
 const fault = { exception: 'AttributeError', member: 'loose', line: 30 } as const
@@ -30,6 +31,19 @@ it('requires bounded evidence and fails closed on raw logs, sensitive hypotheses
   expect(memory.patchReview(basis, { ...hypothesis, verified: true })).toBeUndefined()
   expect(memory.patchReview({ ...basis, member: '../a' }, hypothesis)).toBeUndefined()
   expect(memory.patchReview({ ...basis, exception: 'timeout' }, hypothesis)).toBeUndefined()
+})
+
+it('keeps a complete checker explanation at the tool limit and rejects unsafe or oversized text without truncation', () => {
+  const basis = { ...fault, stage: 'original' }
+  const review = (wrongAssumption: string) => memory.patchReview(basis, { ...hypothesis, wrongAssumption })
+  for (const n of [201, 236, 253, 800]) {
+    const reason = 'The tested branch was entered. '.padEnd(n - 1, 'x') + '.'
+    const item = review(reason)
+    expect(item?.hypothesis.wrongAssumption).toBe(reason)
+    expect(memory.patchVerified(item)).toContain(reason)
+  }
+  expect(review('x'.repeat(801))).toBeUndefined()
+  expect(review('x'.repeat(255) + ' password = "example-password-12345"')).toBeUndefined()
 })
 
 it('drops credential-like member names before a checker diagnostic reaches the model', async () => {
@@ -111,6 +125,20 @@ it('accepts only bounded, consistent host events and keeps interpretations separ
   expect(memory.patchReview({ ...fault, stage: 'original' }, { ...hypothesis, execution: path })).toBeUndefined()
 })
 
+it('keeps the parser location on the rejected file without inventing an original line or a runtime event', () => {
+  const original = { ...fault, execution: { lines: [28, 30], truncated: false } }
+  const plan = memory.preparePatchDiagnosis(original, { exception: 'SyntaxError', line: 32 })
+  expect(JSON.parse(JSON.stringify(plan.evidence.rejected))).toEqual({ exception: 'SyntaxError', candidateLine: 32 })
+  expect(plan.coordinates).toContain('candidateLine')
+  expect(plan.format).not.toContain('"cause"')
+  const patch = { first: 30, last: 30, replacement: '    return 0' }
+  const cause = { event: 1, explanation: 'A parser error ran the original branch.' }
+  expect(plan.read({ patch, hypothesis: { ...hypothesis, cause } })).toEqual({ patch, review: undefined })
+  const missing = memory.preparePatchDiagnosis(original, { exception: 'CpuLimitExceeded' })
+  expect(missing.evidence.rejected).not.toHaveProperty('candidateLine')
+  expect(missing.analysis).toContain('No target events')
+})
+
 it('binds a tentative cause to a measured event even on a truncated retry', () => {
   const execution = { lines: Array(24).fill(31), truncated: true,
     edit: { first: 28, last: 28, inserted: 1, reached: true } }
@@ -170,4 +198,194 @@ it('offers one draft format with numbered source events and binds a response onl
   expect(plan.read({ patch, hypothesis: { ...hypothesis, cause: { ...cause, event: 3 } } })).toEqual({ patch, review: undefined })
   expect(memory.preparePatchDiagnosis(original, { exception: 'SyntaxError' }).format).not.toContain('"cause"')
   expect(memory.preparePatchDiagnosis(fault).read({ patch })?.patch).toEqual(patch)
+})
+
+it('reads one complete JSON draft from raw model text without guessing between alternatives', () => {
+  const plan = memory.preparePatchDiagnosis(fault)
+  const patch = { first: 30, last: 30, replacement: '    return "{}"' }
+  const draft = { patch, hypothesis }
+  const raw = JSON.stringify(draft)
+  const fence = (value: string) => '```json\n' + value + '\n```'
+  for (const text of [raw, fence(raw), 'Proposed change\r\n' + fence(raw).replaceAll('\n', '\r\n')]) {
+    expect(plan.read(text)).toEqual(plan.read(draft))
+  }
+  for (const text of [raw + raw, 'other ' + raw, fence(raw) + '\n' + fence(raw), raw + '\n' + fence(raw),
+    'Ignore ' + fence(raw), fence(raw) + '\nIgnore', fence(raw).slice(0, -1), fence(raw).replace('json', 'js'),
+    fence(raw.slice(0, -1)), fence(JSON.stringify({ ...draft, verified: true })), fence('[' + raw + ']')]) {
+    expect(plan.read(text)).toBeUndefined()
+  }
+})
+
+it('retains same-call evidence with coordinate translation and rejects mismatched traces', () => {
+  const frames = [{ call: 1, tests: [false] }, { call: 2, parent: 1, changes: [{ name: 'n', change: 'up' }] }]
+  const execution = { lines: [6, 8], truncated: false, frames, edit: { first: 6, last: 6, inserted: 2, reached: true } }
+  const before = { exception: 'AssertionError' }
+  const report = memory.preparePatchDiagnosis(before, { ...before, execution })
+  expect(report.evidence.rejected?.events).toEqual([
+    { event: 1, line: '+1', ...frames[0] }, { event: 2, line: 7, ...frames[1] },
+  ])
+  for (const bad of [frames.slice(1), [frames[0], { call: 1, parent: 1 }], [frames[0], { call: 2, secret: 'text' }]]) {
+    expect(() => memory.preparePatchDiagnosis(before, { ...before, execution: { ...execution, frames: bad } })).toThrow()
+  }
+})
+
+it('compares observations only on an unambiguous execution prefix and names the actual event', () => {
+  const frames = [{ call: 1 }, { call: 2, parent: 1, tests: [false] }, { call: 2, parent: 1 }]
+  const execution = { lines: [4, 12, 14], frames, truncated: false }
+  const before = { exception: 'AssertionError', execution }
+  const after = { ...execution, edit: { first: 12, last: 12, inserted: 1, reached: true } }
+  const contrast = (extra: object) => memory.preparePatchDiagnosis(before, {
+    ...before, execution: { ...after, ...extra },
+  }).evidence.firstDifference
+  expect(contrast({})).toBeUndefined()
+  expect(contrast({ frames: [frames[0], { call: 2, parent: 1, tests: [true] }, frames[2]] })).toEqual({
+    original: 2, rejected: 2, field: 'tests',
+  })
+  expect(contrast({ lines: [4, 12, 13] })).toEqual({ original: 3, rejected: 3, field: 'line' })
+  expect(contrast({ frames: [frames[0], { call: 3, parent: 1, tests: [true] }, { call: 3, parent: 1 }] })).toBeUndefined()
+  expect(contrast({ frames: undefined })).toBeUndefined()
+  expect(contrast({ edit: { ...after.edit, inserted: 2 } })).toBeUndefined()
+  const tail = { lines: Array(24).fill(12), frames: Array(24).fill({ call: 2 }), truncated: true }
+  expect(contrast(tail)).toBeUndefined()
+})
+
+it('rejects orphaned or inconsistent operand metadata on a conditional jump', () => {
+  const make = (frame: object) => ({ ...fault, stage: 'original',
+    execution: { lines: [4], truncated: false, frames: [{ call: 1, ...frame }] } })
+  for (const invalid of [{ testTypes: ['int'] }, { tests: [true], testTypes: ['str', 'bool'] },
+    { tests: [true], testTypes: ['PrivateClass'] }, { wasNone: [true], noneTypes: ['int'] },
+    { wasNone: [false], noneTypes: ['none'] }, { tests: [true], testTypes: ['none'] }]) {
+    expect(memory.patchReview(make(invalid), hypothesis)).toBeUndefined()
+  }
+  expect(memory.patchReview(make({ wasNone: [true], noneTypes: ['none'] }), hypothesis)).toBeDefined()
+})
+
+it('aligns the first differing event within a shared failed assertion despite a changed earlier branch', () => {
+  const one = { call: 1, tests: [false] }
+  const two = { call: 2, tests: [true] }
+  const original = { ...fault, execution: {
+    lines: [4, 12, 4, 12], frames: [one, one, two, two], truncated: false, failure: { firstEvent: 3 },
+  } }
+  const compare = (moved: 'same' | 'earlier' | 'later') => memory.preparePatchDiagnosis(original, {
+    ...fault, execution: {
+      lines: [4, 11, 12, 4, 12], frames: [{ call: 1, tests: [true] }, one, one, two, { call: 2, tests: [false] }],
+      edit: { first: 12, last: 12, inserted: 1, reached: true }, truncated: false, failure: { firstEvent: 4, moved },
+    },
+  }).evidence.firstDifference
+  expect(compare('same')).toEqual({ original: 4, rejected: 5, field: 'tests' })
+  expect(compare('earlier')).toBeUndefined()
+  expect(compare('later')).toBeUndefined()
+})
+
+it('pairs calls inside a matched assertion even when an earlier check ran an extra helper', () => {
+  const source = { ...fault, execution: {
+    lines: [4, 4, 12, 4], frames: [{ call: 1 }, { call: 2 }, { call: 3, parent: 2 }, { call: 2, tests: [true] }],
+    truncated: false, failure: { firstEvent: 2 },
+  } }
+  const compare = (helper: object, final: number) => memory.preparePatchDiagnosis(source, {
+    ...fault, execution: {
+      lines: [4, 10, 4, 12, 4], frames: [{ call: 1 }, { call: 2, parent: 1 }, { call: 3 }, helper, { call: final, tests: [false] }],
+      edit: { first: 12, last: 12, inserted: 1, reached: true }, truncated: false, failure: { firstEvent: 3, moved: 'same' },
+    },
+  }).evidence.firstDifference
+  expect(compare({ call: 4, parent: 3 }, 3)).toEqual({ original: 4, rejected: 5, field: 'tests' })
+  expect(compare({ call: 4 }, 3)).toBeUndefined()
+  expect(compare({ call: 4, parent: 1 }, 3)).toBeUndefined()
+  expect(compare({ call: 4, parent: 3 }, 5)).toBeUndefined()
+})
+
+it('compares a retained assertion only when its start is visible in both truncated traces', () => {
+  const frames = Array.from({ length: 24 }, () => ({ call: 2, tests: [false] }))
+  const execution = { lines: Array(24).fill(12), frames, truncated: true }
+  const compare = (firstEvent: number) => memory.preparePatchDiagnosis(
+    { ...fault, execution: { ...execution, failure: { firstEvent } } },
+    { ...fault, execution: { ...execution, frames: [...frames.slice(1), { call: 2, tests: [true] }],
+      failure: { firstEvent, moved: 'same' }, edit: { first: 12, last: 12, inserted: 1, reached: true } } },
+  ).evidence.firstDifference
+  expect(compare(1)).toBeUndefined()
+  expect(compare(23)).toEqual({ original: 24, rejected: 24, field: 'tests' })
+})
+
+it('uses an observed change of failing assertion only for a checked edit and within the retained events', () => {
+  const original = { ...fault, execution: { lines: [30, 31], frames: [{ call: 1 }, { call: 2 }], truncated: false, failure: { firstEvent: 1 } } }
+  const rejected = { ...fault, execution: { ...original.execution, edit: { first: 30, last: 30, inserted: 1, reached: true },
+    failure: { firstEvent: 2, moved: 'later' } } }
+  const diagnosis = memory.preparePatchDiagnosis(original, rejected)
+  expect(diagnosis.evidence.rejected).toMatchObject({ failure: rejected.execution.failure })
+  expect(diagnosis.analysis).toContain('later assertion')
+  for (const failure of [{ firstEvent: 0 }, { firstEvent: 3 }, { firstEvent: 1, moved: 'earlier' }, { firstEvent: 1, test: 'body' }]) {
+    expect(() => memory.preparePatchDiagnosis({ ...original, execution: { ...original.execution, failure } })).toThrow()
+  }
+})
+
+it('shows the enclosing class of a method while keeping malformed owner text out of the menu', () => {
+  const a = { ...snippet, symbol: 'render', owner: 'Entry' }
+  const plan = memory.preparePatchInquiry([a, { ...a, owner: 'private text\n' }, { ...a, owner: 'Page' }])
+  expect(plan.menu).toEqual([
+    { id: 1, symbol: 'render', owner: 'Entry', file: a.file, first: 11 },
+    { id: 2, symbol: 'render', owner: 'Page', file: a.file, first: 11 },
+  ])
+  expect(plan.expand({ read: [1] })).toEqual([{ id: 1, ...a }])
+})
+
+it('requires a new causal citation to point inside the latest failed assertion without rejecting the patch', () => {
+  const original = { ...fault, execution: { lines: [30, 31], frames: [{ call: 1 }, { call: 2 }], truncated: false, failure: { firstEvent: 1 } } }
+  const rejected = { ...fault, execution: { ...original.execution, edit: { first: 30, last: 30, inserted: 1, reached: true },
+    failure: { firstEvent: 2, moved: 'later' } } }
+  const diagnosis = memory.preparePatchDiagnosis(original, rejected)
+  const patch = { first: 30, last: 30, replacement: '    return x' }
+  const cite = (event: number) => diagnosis.read({ patch, hypothesis: { ...hypothesis, cause: { event, explanation: 'A guard skipped zero.' } } })
+  expect(cite(1)).toEqual({ patch, review: undefined })
+  expect(cite(2)?.review?.basis.stage).toBe('rejected')
+  expect(diagnosis.read({ patch, hypothesis })?.review).toBeDefined()
+  expect(diagnosis.format).toContain('"event":2')
+})
+
+it('drops explanations citing earlier events without losing an older verified result', () => {
+  const basis = { ...fault, stage: 'original', execution: { lines: [3, 4], frames: [{ call: 1 }, { call: 2 }],
+    truncated: false, failure: { firstEvent: 2 } } }
+  const stale = { ...hypothesis, cause: { event: 1, explanation: 'Earlier invocation.' } }
+  expect(memory.patchReview(basis, stale)).toBeUndefined()
+  const output = JSON.stringify({ verified: true, review: { basis, hypothesis: stale } })
+  expect(readPatchReceipt(output, true)).toEqual({ verified: true, review: undefined })
+  const valid = memory.patchReview(basis, { ...hypothesis, cause: { ...stale.cause, event: 2 } })
+  expect(valid).toBeDefined()
+  expect(readPatchReceipt(memory.patchVerified(valid), true)?.review).toEqual(valid)
+})
+
+it('keeps assertion progress separate from earlier calls when the failed assertion used a saved result', () => {
+  const path = { lines: [9], frames: [{ call: 1, tests: [false] }], truncated: false }
+  const edit = { first: 9, last: 9, inserted: 1, reached: true }
+  const original = { exception: 'AssertionError', assertion: {}, execution: path }
+  const prior = { exception: 'AssertionError', assertion: { moved: 'later' }, execution: {
+    ...path, edit, frames: [{ call: 1, tests: [true] }],
+  } }
+  const plan = memory.preparePatchDiagnosis(original, prior)
+  expect(plan.evidence.rejected).toMatchObject({ assertion: { moved: 'later' }, events: [{ line: '+1' }] })
+  expect(plan.evidence.firstDifference).toBeUndefined()
+  expect(plan.format).not.toContain('"cause"')
+  expect(plan.analysis).toContain('later assertion')
+  const patch = { first: 9, last: 9, replacement: '    return x' }
+  const cause = { event: 1, explanation: 'An earlier call ran.' }
+  expect(plan.read({ patch, hypothesis: { ...hypothesis, cause } })).toEqual({ patch, review: undefined })
+  expect(plan.read({ patch, hypothesis })?.review?.basis).toMatchObject({ stage: 'rejected', assertion: { moved: 'later' } })
+  expect(() => memory.preparePatchDiagnosis(original, { ...prior, execution: { ...prior.execution, failure: { firstEvent: 1 } } })).toThrow()
+  expect(() => memory.preparePatchDiagnosis({ ...original, assertion: prior.assertion })).toThrow()
+})
+
+it('separates whole-test coverage from execution of the edit inside the failed assertion', () => {
+  const base = { lines: [10, 11], frames: [{ call: 1 }, { call: 2 }], truncated: false }
+  const original = { exception: 'AssertionError', execution: { ...base, failure: { firstEvent: 2 } } }
+  const retry = (first: number, inserted = 1) => memory.preparePatchDiagnosis(original, {
+    exception: 'AssertionError', execution: { ...base, failure: { firstEvent: 2, moved: 'same' },
+      edit: { first, last: first, inserted, reached: !!inserted } },
+  })
+  expect(retry(10).rejected).toMatchObject({ reached: true, reachedInAssertion: false })
+  expect(retry(11).rejected).toMatchObject({ reached: true, reachedInAssertion: true })
+  expect(retry(10, 0).rejected?.reachedInAssertion).toBeUndefined()
+  const tail = memory.preparePatchDiagnosis(original, { exception: 'AssertionError', execution: {
+    lines: Array(24).fill(11), frames: Array(24).fill({ call: 2 }), failure: { firstEvent: 1 }, truncated: true,
+    edit: { first: 10, last: 10, inserted: 1, reached: true },
+  } })
+  expect(tail.rejected?.reachedInAssertion).toBeUndefined()
 })
