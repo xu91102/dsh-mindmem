@@ -63,33 +63,7 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 
 [16 个新项目的纠错与复用评测](research/fidelity/repair/reconsider/README.md)中，MindMem 首稿通过 71/96，两次内通过 76/96。Mem0 默认组分别为 68、75，编程组为 67、74。重做曾经解决的 36 项，首稿分别通过 36、33、32 项。重做此前没解决的 12 项，各组首稿都只通过 2 项。**未稳定领先。** 排除网关异常和截断后可比样本很少。
 
-[15 个新开源项目的修复对比](research/fidelity/repair/revision/README.md)中，MindMem 首稿通过 66/102，两次内通过 79/102。Mem0 OSS 默认组分别为 59、82，编程组为 56、74。重复任务首稿 MindMem 通过 37/45，两个对照组分别为 31、27。**未稳定领先。** 编程组受网关故障影响较大。共享解析器的离线回放单独统计。
-
-[60 个 Python 包的局部代码修复](research/fidelity/repair/witness/README.md)中，MindMem 首修通过 387/471，两次内 417/471。Mem0 默认组分别为 386、423，编程组为 379、421。简化 MindMem 组为 394、424。**未稳定领先。** 独立跨项目实验受服务额度影响，完成 485/720 项。119 组四方均完成的输入中，MindMem 首修通过 100 项，Mem0 默认组 92、编程组 85，无记忆组 95。第二轮已无法满足两次内通过的门槛。[中断清单](research/fidelity/repair/witness/checkpoint.json)
-
-[50 个新 Python 项目的修复评测](research/fidelity/repair/observed/README.md)中，MindMem 首修通过 355/408，两次内通过 375/408。Mem0 OSS 默认组为 343、371，编程组为 352、368。前次两次都失败的 20 项重做首修，三组分别通过 11、8、7 项。按项目统计没有达到[稳定领先标准](research/fidelity/repair/observed/protocol.md)。独立跨项目实验首修分别为 120、116、117 项，无记忆组 121 项，均为 150 项中通过的数量。保留了 51 组发生记忆请求中断的配对。[实际客户端验收](research/fidelity/repair/contrast/hosts.md)
-
-[25 个新项目的修复评测](research/fidelity/repair/conditions/README.md)中，MindMem 重做首修通过 71/75，其中上次已修好的 67 次全部一次通过。Mem0 两组重做首修均为 68/75。向旧版本移植时，MindMem、Mem0 默认组、编程组首修分别通过 38、41、42 次，共 48 次。每组 198 次任务合计首修通过 166、166、167 次，两次内通过 180、183、182 次。另计的[跨项目迁移](research/fidelity/repair/conditions/transfer-results.json)每组 75 次，首修分别通过 55、62、59 次。**未达到稳定领先标准。**
-
-[20 个新项目的经验复用评测](research/fidelity/repair/contrast/README.md)中，冻结主实验首修通过 142/177，Mem0 默认组 139/177、编程组 143/177。调整模型看到的示例后，[同题复测](research/fidelity/repair/contrast/followup-results.json)首修 148/177，重复任务首修 61/66，两次内 156/177。首修领先编程组的净差集中在一个项目，未达到稳定领先标准。[跨项目复测](research/fidelity/repair/contrast/transfer-followup.json)两次内通过 55/66，与无记忆持平，低于 Mem0 默认组的 60/66 和编程组的 58/66。[三个客户端的验收](research/fidelity/repair/contrast/hosts.md)单列。
-
-[16 个新项目的调用路径评测](research/fidelity/repair/calls/README.md)中，MindMem 与 Mem0 OSS 编程组首试均通过 109/144，原题重做首试均通过 42/51，两次内分别通过 118 和 115。独立的跨项目实验中，两次内分别通过 36/51 和 40/51。未达到预先约定的稳定领先标准。
-
-[执行路径与失败纠错评测](research/fidelity/repair/path/README.md)覆盖 15 个新项目。初版 MindMem 首试 106/132，两次内 113/132。统一诊断与补丁格式后，同题复测首试 **123/132**，Mem0 默认组 120/132、编程组 123/132。三组两次内均通过 126/132。没有稳定领先。执行路径由[可信宿主](docs/dsh.zh-CN.md#对照原版和失败补丁的执行路径)提供。
-
-[18 个新开源项目的补丁复查评测](research/fidelity/repair/trust/README.md)中，开启[历史补丁校准](docs/dsh.zh-CN.md#让模型核实历史补丁)的 MindMem 首试通过 140/168，两次内通过 149/168。首试计入了一份在重试中断时丢失的失败草稿。Mem0 默认组分别为 144、152，编程组为 138、149。MindMem 的 54 次成功任务重做都能看到旧替换文本。**未稳定领先。** 校准默认关闭。
-
-[16 个新开源项目的按需读码和失败诊断评测](research/fidelity/repair/context/README.md)中，保留诊断的 MindMem 首试通过 126/171，两次内通过 147/171。Mem0 编程组分别为 124、142，默认组为 122、141。修正后的 MindMem 对照组保留失败补丁但不保留诊断，分别为 132、145。**未稳定领先。** [允许模型选读的代码由宿主指定](docs/dsh.zh-CN.md#模型选读源码和分析失败)。
-
-[16 个新开源项目的失败学习实测](research/fidelity/repair/recovery/README.md)中，MindMem 首试通过 149/180，与 Mem0 编程组持平，比默认组多 2 次。两次内分别为 159、158、154 次。初次未解决的 9 条失败记录在重做时全部可见，仅 2 次首试通过。没有稳定领先。[失败学习与纠错](docs/dsh.zh-CN.md#生成前检查与失败纠错)需宿主接入。
-
-[16 个新开源项目的补丁复用评测](research/fidelity/repair/patches/README.md)中，MindMem 在有初次成功记录的 51 次重复任务中均找回历史替换文本。总体首试通过 141/180，与 Mem0 编程组持平，比默认组多 2 次。两次内分别通过 146、149 和 148 次，尚未稳定领先。此功能默认关闭，需要[宿主提供回归检查工具](docs/dsh.zh-CN.md#让主模型判断历史补丁)。
-
-[14 个新开源项目的 Python 修复实测](research/fidelity/repair/README.md)覆盖 21 个历史缺陷。三轮首试通过数为 MindMem 开启预检 122/168、关闭预检 126/168、Mem0 默认 133/168、编程指令 139/168。重复任务首试分别通过 50、51、55、58 题，共 63 题。预检保持默认关闭。
-
-[12 个开源项目的 pytest 评测](research/fidelity/oss/README.md)中，MindMem 在受控 JUnit 发布任务上通过 68/216，修复文件跟踪后同题复测通过 142/216。Mem0 OSS 默认组通过 109/216，编程组通过 139/216。复测与编程组按项目各赢 6 个，尚未稳定领先。
-
-[PR #10 任务实测](research/fidelity/README.md)在合成项目上运行真实命令，每题最多两次尝试。审查修复前的 C 轮 #10 开启 `postTurnLessons` 后通过 30/36，#9 通过 17/36，Mem0 OSS 默认和编程指令组分别通过 34/36 和 32/36。这项测试只覆盖限定命令选择。另一个项目中，同一批 12 个任务执行三遍，#10 通过 33/36，两组 Mem0 各通过 32/36。一题之差来自第一遍。
+[评测与复现指南](research/README.md) · [往期对照、迁移失败与中断记录](https://github.com/xu91102/dsh-mindmem/blob/15ebb2246182777e84ae58d27fa7aeeac490410f/README.zh-CN.md#comparison)
 
 [PR #9 实测](research/v38/pr9.md)用 WorkBuddy DeepSeek V4.1 Flash 在 600 条中英文合成消息上对比三种配置。MindMem 开启 `autoExtract`。Mem0 OSS 3.3.1 分别使用默认配置和只保留长期信息的自定义指令。
 

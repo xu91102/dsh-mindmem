@@ -293,3 +293,23 @@ it('refuses a 97th unpinned note when 96 pinned notes fill the project and handl
     expect(after.prepare('SELECT COUNT(*) AS n FROM notes WHERE pinned = 1').get()?.n).toBe(96)
   } finally { after.close() }
 })
+
+it('selects requested notes and the first five safe notes within the same private 96-row window', async () => {
+  const { initialize, read } = await import('../plugins/mindmem/store.ts')
+  const db = new DatabaseSync(':memory:')
+  try {
+    initialize(db)
+    const add = db.prepare('INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?)')
+    const now = Date.now()
+    for (let i = 0; i < 97; ++i) add.run('a', 'item' + i, i === 2 ? 'password = sensitive' : 'note ' + i, 's', now - i, 0)
+    add.run('a', 'future', 'later', 's', now + 1, 1)
+    add.run('a', 'expired', 'older', 's', 0, 0)
+    add.run('b', 'item4', 'other project', 's', now, 0)
+    const rows = read(db, 'a', now)
+    expect(read(db, 'a', now, 'start')).toEqual(rows.slice(0, 5))
+    expect(read(db, 'a', now, { key: 'item4' }).map(r => r.quote)).toEqual(['note 4'])
+    for (const key of ['item2', 'item96', 'expired', 'future', 'missing']) {
+      expect(read(db, 'a', now, { key })).toEqual([])
+    }
+  } finally { db.close() }
+})

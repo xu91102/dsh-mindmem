@@ -123,3 +123,22 @@ it('looks up sparse two-hop matches without rereading every indexed item on each
   expect(recall('record1534', undefined, 4)).toEqual([rows[1534], rows[1998], rows[0], rows[1]])
   expect(reads).toBeLessThan(20)
 })
+
+it('uses current vectors, text and order even when a prior index exists', () => {
+  const cache = {}
+  const before = ['alpha', 'beta'].map((key, i) => ({
+    key, cue: 'guide', quote: 'build', session: 's', vector: [i],
+  }))
+  for (const prepare of [prepareSearch, prepareRecall]) {
+    expect(prepare(before, cache)('unrelated', [1], 1)[0]).toBe(before[1])
+    const live = before.map((row, i) => ({ ...row, vector: [1 - i] }))
+    expect(prepare(live, cache)('unrelated', [1], 1)[0]).toBe(live[0])
+    live[1]!.cue = 'deploy'
+    expect(prepare(live, cache)('deploy', undefined, 1)[0]).toBe(live[1])
+    live.reverse()
+    expect(prepare(live, cache)('deploy', undefined, 1)[0]).toBe(live[0])
+  }
+  const current = before.map((row, i) => ({ ...row, quote: i ? 'special' : row.quote }))
+  expect(prepareRecall(before, cache)('special', undefined, 1)[0]).toBe(before[0])
+  expect(prepareRecall(current, cache)('special', undefined, 1)[0]).toBe(current[1])
+})

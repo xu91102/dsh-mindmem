@@ -234,3 +234,45 @@ it('does not convert legacy unclassified feedback into checked patch outcomes', 
     } finally { await store.close() }
   } finally { await ctx.fiber.dispose() }
 })
+
+it('reuses only the index of the current verified inputs and always returns current objects', async () => {
+  const { prepareRecall, prepareSearch } = await import('../src/retrieval.ts')
+  const ctx = new Context()
+  try {
+    await ctx.plugin(Storage)
+    await ctx.plugin(sqlite, { path: ':memory:' })
+    await ctx.plugin(domains, { backend: 'sqlite' })
+    const store = new Projects(await ctx.storageDomain.open(spec), 96, 86400000, undefined)
+    const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment')
+    try {
+      const rows = Array.from({ length: 16 }, (_, i) => ({
+        key: 'build' + i, seq: i, kind: 'project' as const, time: 1, start: 0, length: 8,
+        cue: 'tool' + i, session: 's' + i, quote: 'release' + i, pinned: false,
+      }))
+      await store.candidates('release1', rows, 3, prepareRecall)
+      const fresh = rows.map(row => ({ ...row, pinned: true }))
+      segment.mockClear()
+      const linked = await store.candidates('release9', fresh, 3, prepareRecall)
+      expect(linked[0]).toBe(fresh[9])
+      expect(segment.mock.calls.map(call => call[0])).toEqual(['release9'])
+      await store.candidates('tool1', rows, 2)
+      segment.mockClear()
+      expect((await store.candidates('tool8', fresh, 1))[0]).toBe(fresh[8])
+      expect(segment.mock.calls.map(call => call[0])).toEqual(['tool8'])
+      fresh[9]!.session = fresh[12]!.session
+      expect((await store.candidates('release9', fresh, 2, prepareRecall))[1]).toBe(fresh[12])
+      fresh[9]!.quote = 'new convention'
+      fresh[8]!.cue = 'compile'
+      fresh.reverse()
+      for (const source of [fresh, fresh.slice(1, 8), []]) {
+        for (const prepare of [prepareSearch, prepareRecall]) {
+          const query = 'release9 compile convention'
+          expect(await store.candidates(query, source, 6, prepare)).toEqual(prepare(source)(query, undefined, 6))
+        }
+      }
+    } finally {
+      segment.mockRestore()
+      await store.close()
+    }
+  } finally { await ctx.fiber.dispose() }
+})

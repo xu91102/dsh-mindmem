@@ -3,9 +3,9 @@ import { strict as assert } from 'node:assert'
 import { stemmer } from 'stemmer'
 import { verifiedAsset } from './assets.ts'
 import { join } from 'node:path'
-import { prepareLinked, type Episode } from '../plugins/mindmem/ranking.ts'
+import { prepareLinked, type Episode, type RankCache } from '../plugins/mindmem/ranking.ts'
 
-export { prepareSearch } from '../plugins/mindmem/ranking.ts'
+export { prepareSearch, type RankCache } from '../plugins/mindmem/ranking.ts'
 
 /** Pinned Xenova/bge-small-zh-v1.5, revision 75c43b069aac4d136ba6bc1122f995fedcfd2781. */
 const files = {
@@ -57,8 +57,9 @@ export async function loadEncoder(root: string): Promise<LocalEncoder | undefine
 /**
  * Keep every eligible candidate available to the DSH selector, including lexical misses.
  * @param entries - Verified sources, newest first.
+ * @param cache - Optional index private to the current Projects instance.
  * @returns A ranker with English stemming and optional BGE vectors.
  */
-export function prepareRecall<T extends Episode>(entries: T[]) {
-  return prepareLinked(entries, stemmer, 'pool')
+export function prepareRecall<T extends Episode>(entries: T[], cache?: RankCache) {
+  return prepareLinked(entries, stemmer, 'pool', cache)
 }

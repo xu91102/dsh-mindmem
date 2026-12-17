@@ -9,8 +9,8 @@ import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-commands'
 import type { ModelSelection, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, HarnessError, type UserMessage } from '@deepseek-ai/dsh-llm'
-import { SessionId, SessionSeq, type Session } from '@deepseek-ai/dsh-session'
-import type {} from '@deepseek-ai/dsh-session-query'
+import { SessionId, SessionLogOffset, SessionSeq, type Session } from '@deepseek-ai/dsh-session'
+import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { project, revision } from './slots.ts'
@@ -316,11 +316,18 @@ function readCheckerSource(link: { root: string; profile: string }): CheckerSour
 
 async function verify(
   ctx: Context, cwd: string, item: MindMemEntry, signal: AbortSignal, tools?: string[], failures = false, peer?: CheckerSource,
+  source?: SessionObservation,
 ): Promise<Verified | undefined> {
   try {
-    const { session, target } = await ctx.sessionQuery.readEvent({
+    if (source && item.seq > source.cursor) return
+    const { session, target } = source ? {
+      session: source.header,
+      target: (await source.data.readEvents(SessionLogOffset(item.seq), SessionLogOffset(item.seq + 1)))[0],
+    } : await ctx.sessionQuery.readEvent({
       sessionId: SessionId(item.session), seq: SessionSeq(item.seq), before: 0, after: 0,
     }, signal)
+    signal.throwIfAborted()
+    if (!target || target.seq !== item.seq || session.id !== item.session) return
     const global = item.key.startsWith('global:')
     if (item.sourceKind === 'execution') {
       if (global || !item.key.startsWith('lesson:') || item.kind !== 'lesson' || !item.evidence?.length) return
@@ -457,8 +464,27 @@ async function verifyAll(
   for (let i = 0; i < entries.length; i += concurrency) {
     signal.throwIfAborted()
     const batch = entries.slice(i, i + concurrency)
-    const verified = await Promise.all(batch.map(entry => verify(ctx, cwd, entry, signal, tools, failures, peer)))
-    for (const [offset, item] of verified.entries()) results[i + offset] = item
+    // One live observation avoids cloning the whole log for every note. Persisted reads and
+    // multi-event tool receipts keep their independent event lookups.
+    const groups = Map.groupBy(batch.entries(), ([, entry]) => entry.session)
+    await Promise.all(Array.from(groups, async ([id, rows]) => {
+      const check = async (source?: SessionObservation) => {
+        await Promise.all(rows.map(async ([offset, entry]) => {
+          results[i + offset] = await verify(ctx, cwd, entry, signal, tools, failures, peer, source)
+        }))
+      }
+      const sessionId = SessionId(id)
+      if (rows.length === 1 || rows.some(([, entry]) => entry.sourceKind === 'execution') || !ctx.sessions.get(sessionId)) {
+        return check()
+      }
+      try {
+        using source = await ctx.sessionQuery.observeSession(sessionId, { signal, projectionMode: 'none' })
+        await check(source.source === 'live' ? source : undefined)
+      } catch {
+        signal.throwIfAborted()
+        // An unavailable source cannot authorize any rows from this group.
+      }
+    }))
   }
   return results.filter((item): item is Verified => item !== undefined)
 }
