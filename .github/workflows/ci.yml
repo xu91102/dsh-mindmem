@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} / Python 3.12
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node: 22
+            os: ubuntu-latest
+          - node: 24
+            os: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Enable Python integration tests
+        run: python -c 'import sys; assert sys.version_info[:2] == (3, 12); print("MINDMEM_TEST_PYTHON=" + sys.executable)' >> "$GITHUB_ENV"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Vitest
+        run: npm test -- --maxWorkers=2 --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+      # The patch checker uses Apple's sandbox. Its integration tests skip on Linux.
+      - name: Require full coverage of platform-specific tests
+        if: runner.os == 'macOS'
+        run: |
+          node -e 'const report = require(process.env.RUNNER_TEMP + "/vitest.json")
+            if (report.numPassedTests !== report.numTotalTests || !report.numPassedTests) process.exit(1)'
+          for suite in context path reconsider recovery; do
+            python -B -m unittest discover -s "research/fidelity/repair/$suite" -p 'test_*.py'
+          done

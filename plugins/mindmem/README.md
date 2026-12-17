@@ -10,6 +10,23 @@ Claude Code and Codex recognize English and Chinese task cues and explicit per-r
 
 Save a project decision once and recall it in a fresh session. This folder is the complete plugin. Claude Code, Codex and Cursor read their own manifests, use a shared TypeScript ranker and keep separate local records by default. These adapters run on Node.js 22.19+ (22.x) or 24+ with built-in TypeScript and SQLite. Ensure `node` is on the client's PATH. Default mode needs no package install, Python, embedding download or API key.
 
+<a id="terminal"></a>
+## Terminal setup and diagnostics
+
+On macOS or Linux, run the first line from the repository root. For the standalone [release archive](https://github.com/xu91102/dsh-mindmem/releases), extract `mindmem-v0.2.0.tar.gz` and use `export PATH="$PWD/mindmem:$PATH"` from its parent directory instead. The PATH change lasts for the current shell. Use the project directory where your client will run.
+
+```sh
+export PATH="$PWD/plugins/mindmem:$PATH"
+cd /path/to/your/project
+mindmem init
+mindmem doctor
+```
+
+- Press Enter for local use or run `mindmem init --local` to skip the prompt. To enable model features, enter an OpenAI-compatible HTTPS or loopback HTTP URL without credentials or query parameters, a model name and optionally the **name** of an environment variable such as `OPENAI_API_KEY`. Keep its value in the environment of the client and terminal.
+- Setup creates `~/.mindmem/config.json` with mode `0600` for the current directory and preserves any existing file. For multiple projects, see [configuration](#universal-memory-mode). The CLI leaves client installation and trust settings unchanged.
+- `mindmem doctor` checks Node.js, SQLite, the active configuration and each bundled hook in a disposable home. With a configured model it also sends one synthetic JSON probe, which may cost tokens. The probe contains no project text or notes. Use `mindmem doctor --offline` to skip the request. A failed check exits nonzero.
+- After [installation](#install-from-a-checkout), send `mindmem status` in the client to confirm that the host runs the hook.
+
 ## Install from a checkout
 
 Run the command pair for your client from the **repository root**, in a checkout that contains the marketplace files. Review the hooks and approve them in the host if prompted. Local registration changes that client's settings. Restart or reload the client after installation.

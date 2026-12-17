@@ -4,11 +4,24 @@
 
 # MindMem
 
+[![CI](https://github.com/xu91102/dsh-mindmem/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xu91102/dsh-mindmem/actions/workflows/ci.yml) · [Releases](https://github.com/xu91102/dsh-mindmem/releases)
+
 **English** · [简体中文](README.zh-CN.md)
 
 **Local-first project memory for AI coding assistants.** Save a test command, a release procedure or a lesson from an incident. When you start a new session, your assistant can find the relevant rule. You can inspect the original wording, correct it or forget it.
 
 [Quick start](#quick-start) · [Supported clients](#clients) · [Comparison with Mem0](#comparison) · [Paper and implementation](#paper) · [Apache 2.0](LICENSE)
+
+**[V13 benchmark](#comparison)** · [Results](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [Source labels](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v9/tasks.ts#L103-L115)
+
+| Historical run | Evidence recall ↑ | Answer accuracy ↑ | Candidate noise ↓ | Search p95 ↓ |
+|---|---:|---:|---:|---:|
+| MindMem V13 | 99.43% | 94.8% | 20% | 8.13 ms |
+| Mem0 OSS 3.3.1 | 97.79% | 88.4% | 90% | 310.45 ms |
+
+Recall, accuracy and search time cover 500 questions. Noise counts results outside the two labeled sources per question on 300 synthetic time and revision questions. Both found all 600 sources. MindMem returned 150 extra results out of 750 and Mem0 returned 5,400 out of 6,000. Extra results may still help. With both lists fixed at 20, overall recall was **97.56% vs 97.79%**. These figures describe the archived V13 configuration. The [code repair study](#comparison) found no consistent winner.
+
+**Claude Code, Codex and Cursor** · [Set up and check the hooks](plugins/mindmem/README.md#terminal) with `mindmem init` and `mindmem doctor` using Node.js alone.
 
 ## Pick up a project in a fresh session
 

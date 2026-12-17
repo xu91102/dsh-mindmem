@@ -15,19 +15,22 @@ function json(path: string) {
 }
 
 it('publishes one self-contained package in each supported marketplace', () => {
+  const version = json('package.json').version
+  expect(json(join(root, 'package.json')).version).toBe(version)
   for (const dir of ['.agents/plugins', '.codex-plugin', '.claude-plugin', '.cursor-plugin']) {
     const { name, plugins } = json(join(dir, 'marketplace.json'))
     expect(name).toBe('mindmem-plugins')
     const source = dir === '.agents/plugins' || dir === '.codex-plugin'
       ? { source: 'local', path: './plugins/mindmem' } : './plugins/mindmem'
     expect(plugins).toEqual([expect.objectContaining({ name: 'mindmem', source })])
+    if (dir === '.claude-plugin') expect(plugins).toHaveProperty('0.version', version)
     if (dir === '.cursor-plugin') expect(plugins).not.toHaveProperty('0.version')
   }
   expect(json(join(root, 'package.json')).license).toBe('Apache-2.0')
   expect(readFileSync(join(root, 'LICENSE'), 'utf8')).toBe(readFileSync('LICENSE', 'utf8'))
   for (const host of clients) {
     const manifest = json(join(root, '.' + host + '-plugin', 'plugin.json'))
-    expect(manifest).toMatchObject({ name: 'mindmem', version: '0.1.0', license: 'Apache-2.0' })
+    expect(manifest).toMatchObject({ name: 'mindmem', version, license: 'Apache-2.0' })
     const icon = './assets/icon.png'
     if (host === 'codex') expect(manifest.interface).toMatchObject({ logo: icon, composerIcon: icon })
     else expect(manifest[host === 'claude' ? 'icon' : 'logo']).toBe(icon)
