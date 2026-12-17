@@ -2683,3 +2683,48 @@ it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).eac
     const notices = events.filter(e => e.type === 'user/message' && JSON.stringify(e).includes('No successful mindmem_check'))
     expect(notices).toHaveLength(change === 'unchanged' ? 0 : 1)
   })
+
+it('automatically anchors workspace manifest files for bare runner commands and flags staleFiles on edit', async () => {
+  const env = await createEnv([])
+  const pkgPath = join(env.dir, 'package.json')
+  writeFileSync(pkgPath, JSON.stringify({ name: 'demo', scripts: { test: 'vitest run' } }))
+  registerShellTool(env.ctx, () => 'tests passed')
+  const quote = 'Run pnpm test in this package.'
+
+  vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (options) {
+    if (options.purpose === 'mindmem') {
+      const block = options.messages[0]!.content[0]!
+      const text = block.type === 'text' ? block.text : ''
+      if (text.includes('toolSteps')) {
+        const steps = (JSON.parse(text) as { toolSteps: { seq: number }[] }).toolSteps
+        yield* textResponse(JSON.stringify({
+          decision: 'store',
+          lesson: {
+            key: 'lesson:bare-pnpm-test',
+            slot: 'project.build_test',
+            cue: 'pnpm test command',
+            quote,
+            evidenceSeqs: steps.map(s => s.seq),
+          },
+        }))
+        return
+      }
+      yield* textResponse(JSON.stringify({ tau: 'Check package.json', S: ['lesson:bare-pnpm-test'], V: [] }))
+      return
+    }
+    const toolCount = options.messages.filter(m => m.role === 'tool').length
+    if (toolCount === 0) { yield* toolCallResponse('b1', 'run_shell', { cmd: 'pnpm test' }); return }
+    yield* textResponse(quote)
+  })
+
+  await env.send('m1', 'Run tests')
+  await vi.waitFor(async () => {
+    const listed = (await env.send('ml-' + Math.random().toString(36).slice(2), 'memory list')).mindmem.join('')
+    expect(listed).toContain(quote)
+    expect(listed).not.toContain('staleFiles')
+  })
+
+  writeFileSync(pkgPath, JSON.stringify({ name: 'demo', scripts: { test: 'node --test' } }))
+  const listedAfter = (await env.send('ml-after', 'memory list')).mindmem.join('')
+  expect(listedAfter).toContain('"staleFiles":["package.json"]')
+})

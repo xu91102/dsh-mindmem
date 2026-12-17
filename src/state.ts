@@ -20,6 +20,10 @@ export const factSchema = z.strictObject({
   slot: dimension.optional(),
   cue: z.string().trim().min(1),
   quote: z.string().trim().min(1),
+  spans: z.array(z.strictObject({
+    start: z.int().nonnegative(),
+    length: z.int().positive(),
+  })).min(2).max(2).optional(),
 })
 
 export const evidenceAnchor = z.strictObject({
@@ -91,9 +95,15 @@ export function isPatch(row: Pick<MindMemEntry, 'sourceKind' | 'key'>) {
 
 /** Memory revisions are independent of the Session format. */
 export const spec = defineDomain({
-  name: 'mindmem', version: 4, compatibleVersions: [1, 2, 3], layout: 'per-record',
-  tables: { projects: domainTable<string, MindMemEntry[]>(z.array(entry)) },
+  name: 'mindmem', version: 5, compatibleVersions: [1, 2, 3, 4], layout: 'per-record',
+  tables: {
+    projects: domainTable<string, MindMemEntry[]>(z.array(entry)),
+    vectors: domainTable<string, number[]>(z.array(z.number().min(-1).max(1)).length(512)),
+    archive: domainTable<string, MindMemEntry[]>(z.array(entry)),
+  },
 })
+
+const MAX_ARCHIVE_PER_BUCKET = 512
 
 /**
  * Ignore attachments, model text, and injected context without filtering credentials.
@@ -125,7 +135,12 @@ export class Projects {
     private readonly limit: number,
     private readonly maxAgeMs: number,
     private readonly encoder: Awaited<ReturnType<typeof loadEncoder>>,
+    private readonly archiveEvicted = false,
   ) {}
+
+  get rankCache(): RankCache {
+    return this.index
+  }
 
   /**
    * Read after previously scheduled mutations.
@@ -135,6 +150,18 @@ export class Projects {
   async read(cwd: string): Promise<MindMemEntry[]> {
     await this.tail
     return this.snapshot(cwd, Date.now())
+  }
+
+  /** Read cold-archived entries evicted past the active window when `archiveEvicted` is enabled. */
+  async readArchive(cwd: string): Promise<MindMemEntry[]> {
+    await this.tail
+    if (!this.archiveEvicted) return []
+    const now = Date.now()
+    const table = this.domain.table('archive')
+    return [fingerprint(cwd), 'lesson:' + fingerprint(cwd), 'global'].flatMap(id =>
+      (table.get(id) ?? []).filter(item => bucket(cwd, item.key) === id
+        && item.time <= now && now - item.time <= this.maxAgeMs))
+      .sort((a, b) => b.time - a.time)
   }
 
   /** Read linked and local eligibility at the same point after pending mutations. */
@@ -155,8 +182,14 @@ export class Projects {
   /** Permit explicit repair/removal by key after a clock rollback or capacity reduction. */
   async forManagement(cwd: string, key: string): Promise<MindMemEntry | undefined> {
     await this.tail
-    return this.domain.table('projects').get(bucket(cwd, key))?.find(
-      item => item.key === key && (item.pinned || Date.now() - item.time <= this.maxAgeMs),
+    const id = bucket(cwd, key)
+    const now = Date.now()
+    const active = this.domain.table('projects').get(id)?.find(
+      item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs),
+    )
+    if (active || !this.archiveEvicted) return active
+    return this.domain.table('archive').get(id)?.find(
+      item => item.key === key && now - item.time <= this.maxAgeMs,
     )
   }
 
@@ -173,7 +206,18 @@ export class Projects {
   ): Promise<T[]> {
     const index = this.index
     const query = entries.length ? await this.encoder?.encode(task) : undefined
-    return prepare(entries, index)(task, query, limit)
+    if (!this.encoder || !entries.length) return prepare(entries, index)(task, query, limit)
+    const vecTable = this.domain.table('vectors')
+    const originals = new WeakMap<T, T>()
+    const hydrated = entries.map((item) => {
+      if (item.vector) return item
+      const stored = vecTable.get(revision(item))
+      if (!stored) return item
+      const copy = { ...item, vector: stored }
+      originals.set(copy, item)
+      return copy
+    })
+    return prepare(hydrated, index)(task, query, limit).map(row => originals.get(row) ?? row)
   }
 
   /**
@@ -191,43 +235,77 @@ export class Projects {
     unavailable?: ReadonlySet<string>, check?: number | { enrichAt: number },
   ): Promise<boolean> {
     const table = this.domain.table('projects')
+    const vecTable = this.domain.table('vectors')
+    const archiveTable = this.domain.table('archive')
     const id = bucket(cwd, key)
     const pending = this.tail.then(async () => {
       const now = Date.now()
       const entries = table.get(id) ?? []
+      const archivedEntries = this.archiveEvicted ? (archiveTable.get(id) ?? []) : []
       const current = entries.find(item => item.key === key && (item.pinned || now - item.time <= this.maxAgeMs))
-      if (value && !value.manual && current
-        && (current.pinned || current.manual !== false || ((value.sourceKind === 'execution') !== (current.sourceKind === 'execution')))) {
+      const archivedCurrent = !current && this.archiveEvicted
+        ? archivedEntries.find(item => item.key === key && now - item.time <= this.maxAgeMs)
+        : undefined
+      const target = current ?? archivedCurrent
+      if (value && !value.manual && target
+        && (target.pinned || target.manual !== false || ((value.sourceKind === 'execution') !== (target.sourceKind === 'execution')))) {
         return false
       }
-      if (current && previous ? revision(current) !== revision(previous) : current !== previous) return false
+      if (previous ? (!target || revision(target) !== revision(previous)) : (value ? current !== undefined : target !== undefined)) {
+        return false
+      }
       // Feedback changes independently of revision. A later revalidation wins over slow reflection.
       if (typeof check === 'number' && current?.feedback && (current.feedback.lastAttemptAt > check
         || (current.feedback.lastAttemptAt === check && !current.feedback.needsReview))) return false
       if (typeof check === 'object' && (!current || !isPatch(current) || current.feedback?.needsReview
         || (current.feedback && current.feedback.lastAttemptAt > check.enrichAt))) return false
       const rest = entries.filter(item => item.key !== key && (item.pinned || now - item.time <= this.maxAgeMs))
+      let nextVector: number[] | undefined
+      let nextRev: string | undefined
       if (value) {
         const { quote, manual, ...row } = value
         const digest = fingerprint(quote)
         if (!manual && !current && !isPatch(row) && rest.some(item => !isPatch(item) && item.digest === digest && !unavailable?.has(revision(item)))) return true
-        const vector = await this.encoder?.encode(row.cue + '\n' + quote)
+        nextVector = await this.encoder?.encode(row.cue + '\n' + quote)
         const pinned = row.pinned ?? current?.pinned
-        const next: MindMemEntry = { ...row, manual, digest, vector }
+        const next: MindMemEntry = { ...row, manual, digest }
+        delete next.vector
         if (typeof check === 'object' && current?.feedback) {
           next.feedback = current.feedback
           if (current.verifiedReplays) next.verifiedReplays = current.verifiedReplays
         }
         if (pinned) next.pinned = true
         else delete next.pinned
+        nextRev = revision(next)
         rest.unshift(next)
       }
-      if (rest.length) {
-        const nextRows = trimEntries(rest, this.limit)
-        if (value && !nextRows.some(item => item.key === key)) return false
-        await table.put(id, nextRows)
-      } else {
-        await table.delete(id)
+      const nextRows = rest.length ? trimEntries(rest, this.limit) : []
+      if (value && !nextRows.some(item => item.key === key)) return false
+      const keptRevs = new Set(nextRows.map(revision))
+      let nextArchive = archivedEntries.filter(item => item.key !== key && now - item.time <= this.maxAgeMs)
+      if (this.archiveEvicted && value) {
+        const evicted = rest.filter(item =>
+          !keptRevs.has(revision(item)) && !item.pinned && now - item.time <= this.maxAgeMs
+          && !(isPatch(item) && item.key.startsWith('lesson:rejected-')))
+        if (evicted.length) {
+          const evictedKeys = new Set(evicted.map(item => item.key))
+          nextArchive = [...evicted, ...nextArchive.filter(item => !evictedKeys.has(item.key))]
+            .slice(0, MAX_ARCHIVE_PER_BUCKET)
+        }
+      }
+      const archiveRevs = new Set(nextArchive.map(revision))
+      if (nextVector && nextRev) await vecTable.put(nextRev, nextVector)
+      if (nextRows.length) await table.put(id, nextRows)
+      else await table.delete(id)
+      if (this.archiveEvicted) {
+        if (nextArchive.length) await archiveTable.put(id, nextArchive)
+        else if (archivedEntries.length) await archiveTable.delete(id)
+      }
+      for (const old of [...entries, ...archivedEntries]) {
+        const oldRev = revision(old)
+        if (!keptRevs.has(oldRev) && !archiveRevs.has(oldRev) && oldRev !== nextRev && vecTable.get(oldRev)) {
+          await vecTable.delete(oldRev)
+        }
       }
       this.index = {}
       return true
@@ -291,7 +369,17 @@ export class Projects {
           else delete copy.pinned
           return copy
         })
-      await table.put(id, trimEntries(next, this.limit))
+      const nextRows = trimEntries(next, this.limit)
+      await table.put(id, nextRows)
+      const vecTable = this.domain.table('vectors')
+      const archiveRevs = new Set((this.archiveEvicted ? (this.domain.table('archive').get(id) ?? []) : []).map(revision))
+      const keptRevs = new Set(nextRows.map(revision))
+      for (const old of entries) {
+        const oldRev = revision(old)
+        if (!keptRevs.has(oldRev) && !archiveRevs.has(oldRev) && vecTable.get(oldRev)) {
+          await vecTable.delete(oldRev)
+        }
+      }
       this.index = {}
       return true
     })

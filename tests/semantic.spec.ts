@@ -364,3 +364,28 @@ it('clears and recovers VectorCache automatically if the embedding dimension cha
     expect([...cache.values()].every(vector => vector.length === 6)).toBe(true)
   } finally { post.mockRestore() }
 })
+
+it('forwards semanticModel and RankCache in semanticPool without re-indexing unchanged rows', async () => {
+  const { createVectorCache, semanticPool } = await import('../src/semantic.ts')
+  const models: string[] = []
+  const post = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const body = JSON.parse(String(init?.body)) as { model: string; input: string[] }
+    models.push(body.model)
+    return Response.json({ data: body.input.map((_, index) => ({ index, embedding: [1, 0] })) })
+  })
+  const cache = createVectorCache()
+  const rankCache = {}
+  const rows = [
+    { key: 'build', cue: 'pnpm', quote: 'Build uses pnpm', session: 's1' },
+    { key: 'test', cue: 'vitest', quote: 'Run vitest', session: 's2' },
+  ]
+  try {
+    await semanticPool(48626, rows, 'pnpm?', 1, 4096, AbortSignal.timeout(1000), undefined, true, undefined, cache, 'Custom-Embed-1', rankCache)
+    const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment')
+    try {
+      await semanticPool(48626, rows, 'vitest?', 1, 4096, AbortSignal.timeout(1000), undefined, true, undefined, cache, 'Custom-Embed-1', rankCache)
+      expect(models).toEqual(['Custom-Embed-1', 'Custom-Embed-1'])
+      expect(segment.mock.calls.map(c => c[0])).toEqual(['vitest?'])
+    } finally { segment.mockRestore() }
+  } finally { post.mockRestore() }
+})

@@ -98,7 +98,7 @@ it('protects pinned entries from 90-day TTL expiry and 96-entry capacity evictio
   }
 })
 
-it.each([1, 2, 3])('reads version %i and only upgrades its SQLite version when a mutation commits', async oldVersion => {
+it.each([1, 2, 3, 4])('reads version %i and only upgrades its SQLite version when a mutation commits', async oldVersion => {
   const { DatabaseSync } = await import('node:sqlite')
   const dir = mkdtempSync(join(tmpdir(), 'mindmem-upgrade-'))
   const file = join(dir, 'state.sqlite')
@@ -127,7 +127,7 @@ it.each([1, 2, 3])('reads version %i and only upgrades its SQLite version when a
       })).toBe(false)
       expect(version()).toBe(oldVersion)
       expect(await store.setPinned('p', 'build', row!, true)).toBe(true)
-      expect(version()).toBe(4)
+      expect(version()).toBe(5)
     } finally { await store.close() }
     await expect(ctx.storageDomain.open({ ...spec, version: oldVersion, compatibleVersions: [] })).rejects.toThrow()
   } finally {
@@ -275,4 +275,153 @@ it('reuses only the index of the current verified inputs and always returns curr
       await store.close()
     }
   } finally { await ctx.fiber.dispose() }
+})
+
+it('stores 512-dim vectors outside projects rows, reads legacy v4 vectors, and manages archiveEvicted', async () => {
+  const { fingerprint } = await import('../src/state.ts')
+  const { revision } = await import('../src/slots.ts')
+  const ctx = new Context()
+  const vec = Array.from({ length: 512 }, (_, i) => i === 0 ? 1 : 0)
+  const encoder = { encode: async (text: string) => text.includes('pnpm') ? vec : vec.map((v, i) => i === 1 ? 1 : 0), close: async () => {} }
+  try {
+    await ctx.plugin(Storage)
+    await ctx.plugin(sqlite, { path: ':memory:' })
+    await ctx.plugin(domains, { backend: 'sqlite' })
+    const domain = await ctx.storageDomain.open(spec)
+    const store = new Projects(domain, 2, 86400000, encoder, true)
+    try {
+      const now = Date.now()
+      expect(await store.change('proj', 'one', undefined, {
+        key: 'one', kind: 'project', cue: 'pnpm', quote: 'Use pnpm', manual: true, session: 's', seq: 1, time: now - 300, start: 0, length: 8,
+      })).toBe(true)
+      const storedRows = domain.table('projects').get(fingerprint('proj'))!
+      expect(storedRows[0]?.vector).toBeUndefined()
+      expect(domain.table('vectors').get(revision(storedRows[0]!))).toEqual(vec)
+
+      // Evict 'one' into cold archive by writing two newer entries
+      expect(await store.change('proj', 'two', undefined, {
+        key: 'two', kind: 'project', cue: 'two', quote: 'Two', manual: true, session: 's', seq: 2, time: now - 200, start: 0, length: 3,
+      })).toBe(true)
+      expect(await store.change('proj', 'three', undefined, {
+        key: 'three', kind: 'project', cue: 'three', quote: 'Three', manual: true, session: 's', seq: 3, time: now - 100, start: 0, length: 5,
+      })).toBe(true)
+      const archived = await store.readArchive('proj')
+      expect(archived.map(r => r.key)).toEqual(['one'])
+      // Vector for archived row stays alive and hydrates candidates cleanly
+      expect(domain.table('vectors').get(revision(archived[0]!))).toEqual(vec)
+      const ranked = await store.candidates('pnpm', [storedRows[0]!, ...await store.read('proj')], 1)
+      expect(ranked[0]?.key).toBe('one')
+
+      // Delete archived entry -> cleans both archive and orphaned vector
+      const archPrev = await store.forManagement('proj', 'one')
+      expect(archPrev?.key).toBe('one')
+      expect(await store.change('proj', 'one', archPrev)).toBe(true)
+      expect(await store.readArchive('proj')).toEqual([])
+      expect(domain.table('vectors').get(revision(archPrev!))).toBeUndefined()
+
+      // Re-learning an evicted auto key succeeds and pops it from archive
+      expect(await store.change('proj-relearn', 'auto-k', undefined, {
+        key: 'auto-k', kind: 'project', cue: 'auto', quote: 'Auto 1', manual: false, session: 's', seq: 1, time: now - 50, start: 0, length: 6,
+      })).toBe(true)
+      expect(await store.change('proj-relearn', 'fill-a', undefined, {
+        key: 'fill-a', kind: 'project', cue: 'filla', quote: 'Fill A', manual: false, session: 's', seq: 2, time: now - 40, start: 0, length: 6,
+      })).toBe(true)
+      expect(await store.change('proj-relearn', 'fill-b', undefined, {
+        key: 'fill-b', kind: 'project', cue: 'fillb', quote: 'Fill B', manual: false, session: 's', seq: 3, time: now - 30, start: 0, length: 6,
+      })).toBe(true)
+      expect((await store.readArchive('proj-relearn')).map(r => r.key)).toEqual(['auto-k'])
+      expect(await store.change('proj-relearn', 'auto-k', undefined, {
+        key: 'auto-k', kind: 'project', cue: 'auto2', quote: 'Auto refreshed', manual: false, session: 's', seq: 4, time: now - 20, start: 0, length: 14,
+      })).toBe(true)
+      expect((await store.read('proj-relearn')).some(r => r.key === 'auto-k')).toBe(true)
+      expect((await store.readArchive('proj-relearn')).some(r => r.key === 'auto-k')).toBe(false)
+
+      // Evicted manual entry stays protected against auto overwrite
+      expect(await store.change('proj', 'man-k', undefined, {
+        key: 'man-k', kind: 'project', cue: 'man', quote: 'Manual 1', manual: true, session: 's', seq: 5, time: now - 40, start: 0, length: 8,
+      })).toBe(true)
+      expect(await store.change('proj', 'fill-1', undefined, {
+        key: 'fill-1', kind: 'project', cue: 'fill1', quote: 'Fill 1', manual: true, session: 's', seq: 6, time: now - 30, start: 0, length: 6,
+      })).toBe(true)
+      expect((await store.readArchive('proj')).map(r => r.key)).toEqual(['three', 'two'])
+      expect(await store.change('proj', 'three', undefined, {
+        key: 'three', kind: 'project', cue: 'three2', quote: 'Overwrite blocked', manual: false, session: 's', seq: 7, time: now - 10, start: 0, length: 17,
+      })).toBe(false)
+    } finally { await store.close() }
+  } finally { await ctx.fiber.dispose() }
+})
+
+it('reads genuine v4 inline-vector SQLite records from v5 Projects and cleans vectors on setPinned expiry', async () => {
+  const { fingerprint } = await import('../src/state.ts')
+  const { revision } = await import('../src/slots.ts')
+  const dir = mkdtempSync(join(tmpdir(), 'mindmem-v4-'))
+  const dbPath = join(dir, 'memory.sqlite')
+  const vecA = Array.from({ length: 512 }, (_, i) => i === 0 ? 1 : 0)
+  const vecB = Array.from({ length: 512 }, (_, i) => i === 1 ? 1 : 0)
+  const encoder = { encode: async (text: string) => text.includes('pnpm') ? vecA : vecB, close: async () => {} }
+  const v4Spec = domains.defineDomain({
+    name: 'mindmem', version: 4, compatibleVersions: [], layout: 'per-record',
+    tables: { projects: spec.tables.projects },
+  })
+  const base = 1_700_000_000_000
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(base)
+    const legacyA: MindMemEntry = {
+      key: 'v4-hit', kind: 'project', cue: 'misc', manual: true, vector: vecA,
+      session: 's1', seq: 1, time: base - 30000, start: 0, length: 6,
+    }
+    const legacyB: MindMemEntry = {
+      key: 'v4-other', kind: 'project', cue: 'other', manual: true, vector: vecB,
+      session: 's1', seq: 2, time: base - 1000, start: 0, length: 8,
+    }
+    const ctxV4 = new Context()
+    try {
+      await ctxV4.plugin(Storage)
+      await ctxV4.plugin(sqlite, { path: dbPath })
+      await ctxV4.plugin(domains, { backend: 'sqlite' })
+      const domV4 = await ctxV4.storageDomain.open(v4Spec)
+      await domV4.table('projects').put(fingerprint('legacy'), [legacyB, legacyA])
+    } finally { await ctxV4.fiber.dispose() }
+
+    const ctxV5 = new Context()
+    try {
+      await ctxV5.plugin(Storage)
+      await ctxV5.plugin(sqlite, { path: dbPath })
+      await ctxV5.plugin(domains, { backend: 'sqlite' })
+      const domV5 = await ctxV5.storageDomain.open(spec)
+      const store = new Projects(domV5, 10, 50000, encoder, false)
+      try {
+        expect(domV5.table('vectors').get(revision(legacyA))).toBeUndefined()
+        const rows = await store.read('legacy')
+        expect(rows.map(r => r.key)).toEqual(['v4-other', 'v4-hit'])
+        // Ranking uses legacy v4 inline vectors even though vectors table has no rows for them
+        const ranked = await store.candidates('pnpm', rows, 1)
+        expect(ranked[0]?.key).toBe('v4-hit')
+
+        // Seed a fresh v5 vector row near expiry, advance clock, and verify setPinned cleans its dropped vector
+        const expRow = {
+          key: 'expiring', kind: 'project' as const, cue: 'old', quote: 'old quote', manual: true,
+          session: 's2', seq: 1, time: base - 40000, start: 0, length: 9,
+        }
+        const liveRow = {
+          key: 'keeper', kind: 'project' as const, cue: 'keep', quote: 'keep quote', manual: true,
+          session: 's2', seq: 2, time: base - 500, start: 0, length: 10,
+        }
+        expect(await store.change('proj', 'expiring', undefined, expRow)).toBe(true)
+        expect(await store.change('proj', 'keeper', undefined, liveRow)).toBe(true)
+        const [savedKeeper, savedExpiring] = await store.read('proj')
+        expect(savedKeeper?.key).toBe('keeper')
+        expect(savedExpiring?.key).toBe('expiring')
+        expect(domV5.table('vectors').get(revision(savedExpiring!))).toBeDefined()
+
+        vi.setSystemTime(base + 20000)
+        expect(await store.setPinned('proj', 'keeper', savedKeeper!, true)).toBe(true)
+        expect(domV5.table('vectors').get(revision(savedExpiring!))).toBeUndefined()
+      } finally { await store.close() }
+    } finally { await ctxV5.fiber.dispose() }
+  } finally {
+    vi.useRealTimers()
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

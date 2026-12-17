@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { loadEncoder, prepareRecall, prepareSearch } from '../src/retrieval.ts'
+import { prepareLinked, stemEnglish } from '../plugins/mindmem/ranking.ts'
 import type { MindMemEntry } from '../src/state.ts'
 
 function rank(task: string, entries: MindMemEntry[], vector: number[] | undefined, limit: number) {
@@ -141,4 +142,41 @@ it('uses current vectors, text and order even when a prior index exists', () => 
   const current = before.map((row, i) => ({ ...row, quote: i ? 'special' : row.quote }))
   expect(prepareRecall(before, cache)('special', undefined, 1)[0]).toBe(before[0])
   expect(prepareRecall(current, cache)('special', undefined, 1)[0]).toBe(current[1])
+})
+
+it('stems English inflections conservatively without mangling identifiers or Chinese', () => {
+  expect(stemEnglish('tests')).toBe('test')
+  expect(stemEnglish('testing')).toBe('test')
+  expect(stemEnglish('tested')).toBe('test')
+  expect(stemEnglish('builds')).toBe('build')
+  expect(stemEnglish('building')).toBe('build')
+  expect(stemEnglish('retries')).toBe('retry')
+  expect(stemEnglish('retried')).toBe('retry')
+  expect(stemEnglish('running')).toBe('run')
+  expect(stemEnglish('pinned')).toBe('pin')
+  expect(stemEnglish('string')).toBe('string')
+  expect(stemEnglish('series')).toBe('series')
+  expect(stemEnglish('snake_case')).toBe('snake_case')
+  expect(stemEnglish('测试')).toBe('测试')
+})
+
+it('retains multiple datasets in RankCache LRU without thrashing', () => {
+  const cache = {}
+  const setA = [{ key: 'a1', cue: 'alpha', quote: 'alpha rule', session: 's1' }]
+  const setB = [{ key: 'b1', cue: 'beta', quote: 'beta rule', session: 's2' }]
+  prepareSearch(setA, cache)('alpha', undefined, 1)
+  prepareSearch(setB, cache)('beta', undefined, 1)
+  prepareLinked(setA, stemEnglish, 'matches', cache)('alpha', undefined, 1)
+  prepareLinked(setB, stemEnglish, 'matches', cache)('beta', undefined, 1)
+  const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment')
+  try {
+    expect(prepareSearch(setA, cache)('alpha', undefined, 1)).toEqual(setA)
+    expect(prepareSearch(setB, cache)('beta', undefined, 1)).toEqual(setB)
+    expect(prepareLinked(setA, stemEnglish, 'matches', cache)('alpha', undefined, 1)).toEqual(setA)
+    expect(prepareLinked(setB, stemEnglish, 'matches', cache)('beta', undefined, 1)).toEqual(setB)
+    // Only the 4 query segmentations ran; none of the cached datasets were re-indexed.
+    expect(segment).toHaveBeenCalledTimes(4)
+  } finally {
+    segment.mockRestore()
+  }
 })

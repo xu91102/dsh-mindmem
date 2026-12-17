@@ -248,3 +248,164 @@ it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).eac
     expect(sent).toHaveLength(calls)
   }, 30000,
 )
+
+it('supports universal auto-memory in non-Python repos with endpoint + apiKeyEnv + fileRefs staleness', async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'client-universal-')))
+  const cwd = join(home, 'ts-app')
+  mkdirSync(cwd)
+  const pkg = join(cwd, 'package.json')
+  writeFileSync(pkg, JSON.stringify({ name: 'ts-app', scripts: { test: 'vitest run' } }))
+
+  const requests: { auth?: string; body: Record<string, unknown> }[] = []
+  const server = createServer(async (request, response) => {
+    let text = ''
+    for await (const chunk of request) text += chunk
+    const body = JSON.parse(text) as Record<string, unknown>
+    requests.push({ auth: request.headers.authorization, body })
+    const payload = JSON.parse((body.messages as { content: string }[])[1]!.content) as { notes: { key: string }[] }
+    const answer = payload.notes.length
+      ? { selected: [payload.notes[0]!.key] }
+      : {
+          selected: [],
+          remember: {
+            key: 'test-cmd',
+            quotes: ['Always run pnpm test', 'check package.json scripts'],
+            scope: 'durable',
+          },
+        }
+    response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(answer) } }] }))
+  })
+  onTestFinished(() => { server.close(); rmSync(home, { recursive: true, force: true }) })
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
+
+  const cfgPath = join(home, 'universal.json')
+  const port = (server.address() as { port: number }).port
+  writeFileSync(cfgPath, JSON.stringify({
+    scope: 'all',
+    endpoint: `http://127.0.0.1:${port}/v1`,
+    model: 'gpt-compatible',
+    apiKeyEnv: 'MINDMEM_TEST_KEY',
+    archive: true,
+  }), { mode: 0o600 })
+
+  const hook = (prompt?: string) => new Promise<Record<string, unknown>>((ok, fail) => {
+    const p = execFile(process.execPath, [resolve('plugins/mindmem/hook.ts'), 'claude'], {
+      cwd,
+      env: { HOME: home, MINDMEM_CONFIG: cfgPath, MINDMEM_TEST_KEY: 'env-secret-value', PATH: process.env.PATH },
+    }, (error, stdout) => error ? fail(error) : ok(JSON.parse(stdout)))
+    p.stdin!.end(JSON.stringify({
+      cwd, session_id: 'univ-1', prompt,
+      hook_event_name: prompt ? 'UserPromptSubmit' : 'Stop',
+      last_assistant_message: prompt ? undefined : 'Done.',
+    }))
+  })
+
+  expect(await hook('Always run pnpm test before pushing, and check package.json scripts.')).toEqual({})
+  expect(requests).toHaveLength(1)
+  expect(requests[0]!.auth).toBe('Bearer env-secret-value')
+  expect(requests[0]!.body).not.toHaveProperty('thinking')
+  expect(await hook()).toEqual({})
+
+  const recalledFresh = await hook('How do I test?')
+  expect(recalledFresh.hookSpecificOutput).toMatchObject({
+    hookEventName: 'UserPromptSubmit',
+    additionalContext: expect.stringContaining('Always run pnpm test … check package.json scripts'),
+  })
+  expect(JSON.stringify(recalledFresh)).not.toContain('staleFiles')
+
+  writeFileSync(pkg, JSON.stringify({ name: 'ts-app', scripts: { test: 'node --test' } }))
+  const recalledStale = await hook('How do I test now?')
+  const staleContext = (recalledStale.hookSpecificOutput as { additionalContext: string }).additionalContext
+  expect(staleContext).toContain('"staleFiles":["package.json"]')
+})
+
+it('rejects insecure universal configs (non-loopback http, world-readable mode, or literal secrets)', async () => {
+  const { loadClientConfig } = await import('../plugins/mindmem/config.ts')
+  const { chmodSync } = await import('node:fs')
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'cfg-sec-')))
+  const cwd = join(home, 'app')
+  mkdirSync(cwd)
+  onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+
+  const writeCfg = (name: string, obj: unknown, mode = 0o600) => {
+    const file = join(home, name)
+    writeFileSync(file, JSON.stringify(obj), { mode })
+    chmodSync(file, mode)
+    return file
+  }
+  expect(() => loadClientConfig(writeCfg('http.json', { scope: 'all', endpoint: 'http://example.com/v1', model: 'm' }), cwd))
+    .toThrow('https or loopback')
+  expect(() => loadClientConfig(writeCfg('literal.json', { scope: 'all', endpoint: 'https://example.com/v1', model: 'm', apiKey: 'sk-123' }), cwd))
+    .toThrow('apiKeyEnv')
+  expect(() => loadClientConfig(writeCfg('perm.json', { scope: 'all', endpoint: 'https://example.com/v1', model: 'm' }, 0o644), cwd))
+    .toThrow('Unsafe config')
+  expect(() => loadClientConfig(writeCfg('secret.json', { scope: 'all', endpoint: 'https://example.com/v1', model: 'sk-proj-1234567890abcdef' }), cwd))
+    .toThrow('Sensitive')
+  const normalized = loadClientConfig(writeCfg('slash.json', { scope: 'all', endpoint: 'https://example.com/v1/chat/completions/', model: 'gpt-compatible' }), cwd)
+  expect(normalized?.model?.url).toBe('https://example.com/v1/chat/completions')
+})
+
+it('pre-ranks >131 KB cold archived notes in universal mode without dropping or failing revision checks', async () => {
+  const { hash, initialize, open } = await import('../plugins/mindmem/store.ts')
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'client-archive-cap-')))
+  const cwd = join(home, 'app')
+  mkdirSync(cwd)
+
+  const seenBytes: number[] = []
+  const sentArchivedCounts: number[] = []
+  const server = createServer(async (request, response) => {
+    let text = ''
+    for await (const chunk of request) text += chunk
+    seenBytes.push(Buffer.byteLength(text))
+    const body = JSON.parse(text) as { messages: { content: string }[] }
+    const payload = JSON.parse(body.messages[1]!.content) as { notes: { key: string; archived?: boolean }[] }
+    const archivedHits = payload.notes.filter(n => n.archived)
+    sentArchivedCounts.push(archivedHits.length)
+    const target = archivedHits.find(n => n.key === 'arch-target')
+    response.end(JSON.stringify({
+      choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ selected: target ? [target.key] : [] }) } }],
+    }))
+  })
+  onTestFinished(() => { server.close(); rmSync(home, { recursive: true, force: true }) })
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
+
+  const prevHome = process.env.HOME
+  process.env.HOME = home
+  try {
+    const db = open('claude', 'write')!
+    try {
+      initialize(db, { archive: true })
+      const now = Date.now()
+      const project = hash(cwd)
+      const insert = db.prepare('INSERT INTO archived_notes VALUES (?, ?, ?, ?, ?, NULL)')
+      const pad = 'x'.repeat(1100)
+      for (let i = 0; i < 130; i++) {
+        insert.run(project, `arch-pad-${i}`, `Filler note ${i} ${pad}`, 'auto:1', now - 1000 - i)
+      }
+      insert.run(project, 'arch-target', 'Use zig build release-safe for firmware binaries', 'auto:1', now - 5000)
+    } finally { db.close() }
+  } finally { process.env.HOME = prevHome }
+
+  const cfgPath = join(home, 'universal.json')
+  const port = (server.address() as { port: number }).port
+  writeFileSync(cfgPath, JSON.stringify({
+    scope: 'all', endpoint: `http://127.0.0.1:${port}/v1`, model: 'gpt-compatible', archive: true,
+  }), { mode: 0o600 })
+
+  const reply = await new Promise<Record<string, unknown>>((ok, fail) => {
+    const p = execFile(process.execPath, [resolve('plugins/mindmem/hook.ts'), 'claude'], {
+      cwd,
+      env: { HOME: home, MINDMEM_CONFIG: cfgPath, PATH: process.env.PATH },
+    }, (error, stdout) => error ? fail(error) : ok(JSON.parse(stdout)))
+    p.stdin!.end(JSON.stringify({ cwd, session_id: 'arch-1', prompt: 'How do we build firmware binaries?', hook_event_name: 'UserPromptSubmit' }))
+  })
+
+  expect(seenBytes).toHaveLength(1)
+  expect(seenBytes[0]!).toBeLessThan(131072)
+  expect(sentArchivedCounts[0]!).toBeGreaterThan(0)
+  expect(sentArchivedCounts[0]!).toBeLessThanOrEqual(8)
+  expect(reply.hookSpecificOutput).toMatchObject({
+    hookEventName: 'UserPromptSubmit',
+    additionalContext: expect.stringContaining('Use zig build release-safe for firmware binaries'),
+  })
+})

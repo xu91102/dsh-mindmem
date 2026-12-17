@@ -25,10 +25,57 @@ export function terms(text: string, stemmer: (token: string) => string) {
 
 const common = (stemmer: (token: string) => string) => terms('what did does when where why which who how would could should is are was were have has do the a an to of for in and on', stemmer)
 
-/** At most one index of each kind per owner. Entries, quotes and vectors stay with the current caller. */
+const MAX_RANK_CACHE = 8
+
+/** Bounded owner-local LRU index cache. Entries, quotes and vectors stay with the current caller. */
 export interface RankCache {
-  search?: { digest: string; data: ReturnType<typeof scores> }
-  linked?: { digest: string; stemmer: (token: string) => string; data: ReturnType<typeof linkedIndex> }
+  search?: Map<string, ReturnType<typeof scores>>
+  linked?: Map<string, { stemmer: (token: string) => string; data: ReturnType<typeof linkedIndex> }>
+}
+
+function lruGet<V>(map: Map<string, V> | undefined, key: string): V | undefined {
+  const hit = map?.get(key)
+  if (!hit) return undefined
+  map!.delete(key)
+  map!.set(key, hit)
+  return hit
+}
+
+function lruSet<V>(map: Map<string, V>, key: string, value: V) {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size > MAX_RANK_CACHE) {
+    const oldest = map.keys().next().value
+    if (oldest !== undefined) map.delete(oldest)
+  }
+}
+
+/** Conservative zero-dependency English inflectional stemmer for lowercase ASCII words. */
+export function stemEnglish(token: string): string {
+  if (!/^[a-z]{4,32}$/u.test(token) || token === 'series' || token === 'species') return token
+  if (token.endsWith('ies') && token.length >= 5) {
+    return token.slice(0, -3) + 'y'
+  }
+  if (token.endsWith('ied') && token.length >= 5) {
+    return token.slice(0, -3) + 'y'
+  }
+  if (/(?:sses|shes|ches|xes|zes)$/u.test(token) && token.length >= 5) {
+    return token.slice(0, -2)
+  }
+  if (token.endsWith('s') && !/(?:ss|us|is)$/u.test(token)) {
+    return token.slice(0, -1)
+  }
+  const undouble = (stem: string) =>
+    stem.length >= 4 && /([bdfglmnprtz])\1$/u.test(stem) ? stem.slice(0, -1) : stem
+  if (token.endsWith('ing')) {
+    const stem = token.slice(0, -3)
+    if (stem.length >= 3 && /[aeiouy]/u.test(stem)) return undouble(stem)
+  }
+  if (token.endsWith('ed') && !token.endsWith('eed')) {
+    const stem = token.slice(0, -2)
+    if (stem.length >= 3 && /[aeiouy]/u.test(stem)) return undouble(stem)
+  }
+  return token
 }
 
 function scores(tokens: Set<string>[]) {
@@ -70,9 +117,12 @@ function scores(tokens: Set<string>[]) {
  */
 export function prepareSearch<T extends RecordText>(entries: T[], cache?: RankCache) {
   const digest = cache && hash('sha256', JSON.stringify(entries.map(item => [item.key, item.cue])))
-  const data = digest && cache?.search?.digest === digest ? cache.search.data
-    : scores(entries.map(item => words(item.key + ' ' + item.cue)))
-  if (cache && digest) cache.search = { digest, data }
+  const cached = digest ? lruGet(cache.search, digest) : undefined
+  const data = cached ?? scores(entries.map(item => words(item.key + ' ' + item.cue)))
+  if (cache && digest && !cached) {
+    cache.search ??= new Map()
+    lruSet(cache.search, digest, data)
+  }
   return (task: string, vector: number[] | undefined, limit: number) =>
     data.direct(entries, words(task), vector, limit).slice(0, limit).map(row => row.item)
 }
@@ -106,9 +156,12 @@ export function prepareLinked<T extends Episode>(
   entries: T[], stemmer: (token: string) => string, selection: 'matches' | 'pool', cache?: RankCache,
 ) {
   const digest = cache && hash('sha256', JSON.stringify(entries.map(item => [item.key, item.cue, item.quote, item.session])))
-  const data = digest && cache?.linked?.digest === digest && cache.linked.stemmer === stemmer
-    ? cache.linked.data : linkedIndex(entries, stemmer)
-  if (cache && digest) cache.linked = { digest, stemmer, data }
+  const hit = digest ? lruGet(cache.linked, digest) : undefined
+  const data = hit && hit.stemmer === stemmer ? hit.data : linkedIndex(entries, stemmer)
+  if (cache && digest && !(hit && hit.stemmer === stemmer)) {
+    cache.linked ??= new Map()
+    lruSet(cache.linked, digest, { stemmer, data })
+  }
   const { direct, postings, functionWords, neighbors, tokens } = data
   return (task: string, vector: number[] | undefined, limit: number, stage: 'direct' | 'linked' = 'linked') => {
     const query = terms(task, stemmer)

@@ -1,10 +1,11 @@
 /** Native plugin hooks. Input comes only from stdin, never from a shell interpolation. */
 import { realpathSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
+import { loadClientConfig } from './config.ts'
 import { declinesMemory, privateInput } from './privacy.ts'
 import { learn } from './learning.ts'
 import { sensitive } from './sensitive.ts'
-import { memory, sensitiveNote, validKey, validText, type Client, type Request } from './store.ts'
+import { memory, sensitiveNote, validKey, validText, type Client, type Request, type StoreOptions } from './store.ts'
 
 const usage = 'Usage: mindmem set KEY TEXT | show KEY | search TEXT | pin KEY | unpin KEY | forget KEY | list | pause | resume | status'
 
@@ -59,7 +60,12 @@ async function handle(client: Client, input: Record<string, unknown>) {
     const cwd = project(client, input)
     if (!cwd) return command ? reply('MindMem needs one local project directory.') : skip
     const session = input.session_id ?? input.conversation_id
-    const path = process.env.MINDMEM_AGENT_PROFILE
+    const path = process.env.MINDMEM_AGENT_PROFILE || process.env.MINDMEM_CONFIG
+    let storeOptions: StoreOptions | undefined
+    try {
+      const cfg = loadClientConfig(path, cwd)
+      if (cfg) storeOptions = { sharedStore: cfg.sharedStore, archive: cfg.archive }
+    } catch { /* Handled consistently below by learn() or command fallback. */ }
     if (!cursor && typeof session === 'string' && session.trim()) {
       const learned = await learn(client, cwd, session, input, path, command).catch(() => ({}))
       if (!command && learned) return learned
@@ -69,7 +75,7 @@ async function handle(client: Client, input: Record<string, unknown>) {
     if (typeof request === 'string') return reply(request)
     const id = input.session_id ?? input.conversation_id
     if (typeof id !== 'string' || !id.trim()) return command ? reply('MindMem needs a session ID.') : skip
-    const text = memory(client, cwd, id, request)
+    const text = memory(client, cwd, id, request, storeOptions)
     if (command) return reply(text)
     if (!text) return skip
     return cursor ? { additional_context: text }

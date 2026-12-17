@@ -9,6 +9,7 @@ import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-session'
 import { z } from 'zod'
 import type { Config } from './index.ts'
+import { inferManifestPaths } from '../plugins/mindmem/manifests.ts'
 import { declinesMemory, privateInput } from './intake.ts'
 import { readPatchReceipt, type PatchProblem } from './repair.ts'
 import { patchDigest, parsePatch, type HistoricalPatch } from './patch.ts'
@@ -217,9 +218,11 @@ function version(cwd: string, path: string) {
 
 /** Only tool arguments can introduce file dependencies. Do not read model-invented paths. */
 function snapshotArguments(cwd: string, args: string, file?: string) {
-  const paths = file ? [file] : args.split(/[\s"'=,;{}[\]()]+/u).filter(part =>
+  const tokens = args.split(/[\s"'=,;{}[\]()]+/u).filter(Boolean)
+  const paths = file ? [file] : tokens.filter(part =>
     part.length <= 512 && (part.includes('/') || part.includes('.') || part === 'Makefile')
     && !part.includes('..') && !isAbsolute(part) && !sensitive(part) && !privateInput(part))
+  if (!file && !paths.length) paths.push(...inferManifestPaths(tokens))
   // A script may resolve input filenames relative to its own directory.
   const script = paths.find(path => path.includes('/'))
   if (script) {

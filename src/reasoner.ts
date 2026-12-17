@@ -63,9 +63,9 @@ const policy = [
 ].join(' ')
 
 const quotation = [
-  'For every store or update, remember.quote must be one complete verbatim span from task. Keep the original language.',
+  'For every store or update, remember.quote must be one complete verbatim span from task (or pass remember.quotes with two exact non-overlapping verbatim spans when the rule is split across two clauses). Keep the original language.',
   'Include the lasting rule, its scope, conditions, commands and parameters. Exclude instructions that only affect this reply, unrelated requests and temporary overrides.',
-  'Do not paraphrase or join separate spans. Skip if one span cannot support the rule.',
+  'Do not paraphrase. Skip if one span or two verbatim spans cannot support the rule.',
 ].join(' ')
 
 const update = [
@@ -94,7 +94,8 @@ const autoDecision = z.object({
   kind: z.string().trim().min(1),
   slot: z.string().optional(),
   cue: z.string().trim().min(1),
-  quote: z.string().trim().min(1),
+  quote: z.string().trim().min(1).optional(),
+  quotes: z.array(z.string().trim().min(1)).length(2).optional(),
 })
 const disposition = {
   scope: z.enum(['durable', 'temporary', 'unknown']).optional(),
@@ -140,9 +141,29 @@ function normalizeRemember(
   const slot = slotParsed.success ? slotParsed.data : undefined
   const cue = raw.cue.trim()
   if (!cue) return
-  const { quote } = raw
-  if (!task.includes(quote)) return
-  return { key: candidateKey, kind, ...(slot ? { slot } : {}), cue, quote }
+  if (raw.quote !== undefined) {
+    if (!task.includes(raw.quote)) return
+    return { key: candidateKey, kind, ...(slot ? { slot } : {}), cue, quote: raw.quote }
+  }
+  if (raw.quotes?.length === 2) {
+    const [a, b] = raw.quotes
+    if (!a || !b || a === b) return
+    const posA = task.indexOf(a)
+    const posB = task.indexOf(b)
+    if (posA < 0 || posB < 0) return
+    const first = posA <= posB ? { text: a, start: posA } : { text: b, start: posB }
+    const second = posA <= posB ? { text: b, start: posB } : { text: a, start: posA }
+    if (first.start + first.text.length > second.start) return
+    return {
+      key: candidateKey, kind, ...(slot ? { slot } : {}), cue,
+      quote: `${first.text} … ${second.text}`,
+      spans: [
+        { start: first.start, length: first.text.length },
+        { start: second.start, length: second.text.length },
+      ],
+    }
+  }
+  return
 }
 
 function identifier(channel: 'S' | 'V') {

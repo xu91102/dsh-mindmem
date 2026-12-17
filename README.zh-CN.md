@@ -28,11 +28,11 @@ Atlas 通过 Cobalt 发布，团队把验证命令写在 Cobalt 的说明里。�
 
 | 客户端 | 召回与提取能力 | 存储与同步 | 安装与使用 |
 |---|---|---|---|
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 模型筛选和提取、10 个工程维度、原文核验、可选向量检索与 [Python 补丁验证](docs/repair.zh-CN.md)。 | `$DSH_HOME/storages/mindmem.sqlite` | [构建与配置](docs/dsh.zh-CN.md) |
-| Claude Code、Codex | 默认手动管理和词法召回。使用[私有配置](docs/repair.zh-CN.md)可启用模型筛选、自动学习、回归检查与失败纠正。 | `~/.mindmem/<client>.sqlite` | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
-| Cursor | 仅主动 `mindmem set/pin/forget` 笔记 + 会话开始载入最近最多 5 条（不能按后续提问过滤）。 | `~/.mindmem/cursor.sqlite`（独立） | [安装本地插件](plugins/mindmem/README.zh-CN.md) |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 模型筛选和提取、10 个工程维度、原文核验、独立向量/归档表、可选向量检索与 [Python 补丁验证](docs/repair.zh-CN.md)。 | `$DSH_HOME/storages/mindmem.sqlite` | [构建与配置](docs/dsh.zh-CN.md) |
+| Claude Code、Codex | 默认手动管理与支持英文词干还原的词法召回。使用[通用记忆配置](plugins/mindmem/README.zh-CN.md#universal-memory-mode)（`endpoint`/`apiKeyEnv`）可启用跨语言自动提取、模型筛选与文件变更过期检查；可选[修复配置](docs/repair.zh-CN.md)提供回归检查与失败纠正。 | `~/.mindmem/<client>.sqlite`（或可选 `shared.sqlite`） | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
+| Cursor | 仅主动 `mindmem set/pin/forget` 笔记 + 会话开始载入最近最多 5 条（不能按后续提问过滤）。 | `~/.mindmem/cursor.sqlite`（或可选 `shared.sqlite`） | [安装本地插件](plugins/mindmem/README.zh-CN.md) |
 
-各客户端独立存储，互不同步。Claude Code 和 Codex 默认只保存手动笔记，Cursor 只支持手动写入。敏感信息过滤改用凭据格式与赋值模式检测（如 `sk-...`、`password: ...`、`api_key=...`），不会误伤讨论 `JWT token` 或 `bearer token` 的正常开发对话。安装后在聊天框单独发送 `mindmem status` 检查插件，再用 `mindmem set check Cobalt 发布前需要运行 pnpm verify` 保存第一条笔记。
+默认情况下各客户端独立存储、互不同步；显式开启 `sharedStore` 后可共享 `~/.mindmem/shared.sqlite`。Claude Code 和 Codex 默认只保存手动笔记，Cursor 只支持手动写入。敏感信息过滤改用凭据格式与赋值模式检测（如 `sk-...`、`password: ...`、`api_key=...`），不会误伤讨论 `JWT token` 或 `bearer token` 的正常开发对话。安装后在聊天框单独发送 `mindmem status` 检查插件，再用 `mindmem set check Cobalt 发布前需要运行 pnpm verify` 保存第一条笔记。
 
 <a id="quick-start"></a>
 ## 快速开始 · DSH
