@@ -5,7 +5,8 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { prepareLinked, stemEnglish } from './ranking.ts'
-import { optedOut } from './intent.ts'
+import { memoryAccess } from './intent.ts'
+import { privateInput } from './privacy.ts'
 import { sensitive } from './sensitive.ts'
 
 export type Client = 'claude' | 'codex' | 'cursor'
@@ -154,6 +155,19 @@ export function format(notes: readonly FormattedNote[], automatic: boolean): str
   return output
 }
 
+/** A shared database does not make session IDs portable across hosts. */
+export function noteSession(client: Client, session: string, options?: StoreOptions) {
+  const shared = options?.sharedStore ?? process.env.MINDMEM_SHARED_STORE === '1'
+  return shared ? JSON.stringify([client, session]) : session
+}
+
+/** The model can consider lexical misses. Direct local recall requires a match. */
+export function rankNotes(rows: Note[], query: string, limit: number, mode: 'matches' | 'pool') {
+  const rank = prepareLinked(rows.map(row => ({ ...row, cue: '' })), stemEnglish, mode)
+  const byKey = new Map(rows.map(row => [row.key, row]))
+  return rank(query, undefined, limit).map(hit => byKey.get(hit.key)!)
+}
+
 export function open(client: Client, mode: 'read' | 'write' | 'existing', options?: StoreOptions) {
   const root = join(homedir(), '.mindmem')
   const shared = options?.sharedStore ?? process.env.MINDMEM_SHARED_STORE === '1'
@@ -189,6 +203,7 @@ export function change(
     db.prepare('DELETE FROM note_refs WHERE project = ? AND key IN (SELECT key FROM notes WHERE project = ? AND pinned = 0 AND time < ?)').run(project, project, now - retention)
   }
   db.prepare('DELETE FROM notes WHERE project = ? AND pinned = 0 AND time < ?').run(project, now - retention)
+  if (schema.archived) db.prepare('DELETE FROM archived_notes WHERE project = ? AND time < ?').run(project, now - retention)
   if (request.action === 'pause' || request.action === 'forget') {
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='turns'").get()) {
       db.prepare('DELETE FROM turns WHERE project = ?').run(project)
@@ -295,7 +310,7 @@ function hydrateRows(
   for (const { key, quote, session, time, pinned, file_refs } of rows) {
     if (select && select !== 'start' && key !== select.key) continue
     if (typeof key !== 'string' || typeof quote !== 'string' || typeof session !== 'string' || typeof time !== 'number'
-      || !validKey(key) || !validText(quote) || sensitiveNote(key, quote)) continue
+      || !validKey(key) || !validText(quote) || sensitiveNote(key, quote) || privateInput(quote)) continue
     const fileRefs = parseFileRefs(file_refs)
     notes.push({
       key, quote, session, time,
@@ -324,8 +339,8 @@ export function read(db: DatabaseSync, project: string, now: number, select?: 's
 /** Read cold-archived entries when archive storage is present. */
 export function readArchived(db: DatabaseSync, project: string, now: number, select?: { key: string }): Note[] {
   if (!schemaOf(db).archived) return []
-  const query = `SELECT key, quote, session, time, 0 AS pinned, file_refs FROM archived_notes WHERE project = ? AND time BETWEEN ? AND ? ORDER BY time DESC, rowid DESC LIMIT ${MAX_ARCHIVE_NOTES}`
-  return hydrateRows(db.prepare(query).iterate(project, now - retention, now), select, true)
+  const query = 'SELECT key, quote, session, time, 0 AS pinned, file_refs FROM archived_notes WHERE project = ? AND time BETWEEN ? AND ? ORDER BY time DESC, rowid DESC LIMIT ?'
+  return hydrateRows(db.prepare(query).iterate(project, now - retention, now, MAX_ARCHIVE_NOTES), select, true)
 }
 
 /** Screen the same normalized key and quote on the way into and out of local storage. */
@@ -362,7 +377,7 @@ export function memory(client: Client, cwd: string, session: string, request: Re
     const paused = Boolean(db.prepare('SELECT 1 FROM paused WHERE project = ?').get(project))
     if (paused && !['status', 'resume', 'forget'].includes(action)) return automatic ? '' : 'MindMem paused.'
     if (write) {
-      const result = change(db, project, session, request, now, false, options)
+      const result = change(db, project, noteSession(client, session, options), request, now, false, options)
       db.exec('COMMIT')
       return result
     }
@@ -372,7 +387,7 @@ export function memory(client: Client, cwd: string, session: string, request: Re
       return format(withStaleFiles(cwd, hit), false)
     }
     if (action === 'start') return format(withStaleFiles(cwd, read(db, project, now, 'start')), true)
-    if (action === 'recall' && optedOut(request.query)) return ''
+    if (action === 'recall' && memoryAccess(request.query) === 'off') return ''
     const rows = read(db, project, now)
     if (action === 'status') {
       const archivedCount = options?.archive ? readArchived(db, project, now).length : 0
@@ -381,18 +396,11 @@ export function memory(client: Client, cwd: string, session: string, request: Re
     }
     if (action === 'search' || action === 'recall') {
       const limit = automatic ? 5 : 20
-      const rank = prepareLinked(rows.map(row => ({ ...row, cue: '' })), stemEnglish, 'matches')
-      const hits = rank(request.query, undefined, limit)
-      if (options?.archive && hits.length < limit) {
+      if (options?.archive) {
         const activeKeys = new Set(rows.map(row => row.key))
-        const cold = readArchived(db, project, now).filter(row => !activeKeys.has(row.key))
-        if (cold.length) {
-          const coldRank = prepareLinked(cold.map(row => ({ ...row, cue: '' })), stemEnglish, 'matches')
-          for (const item of coldRank(request.query, undefined, limit - hits.length)) {
-            if (!hits.some(existing => existing.key === item.key)) hits.push(item)
-          }
-        }
+        rows.push(...readArchived(db, project, now).filter(row => !activeKeys.has(row.key)))
       }
+      const hits = rankNotes(rows, request.query, limit, 'matches')
       return format(withStaleFiles(cwd, hits), automatic)
     }
     return format(withStaleFiles(cwd, rows), false)

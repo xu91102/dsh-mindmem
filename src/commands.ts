@@ -95,17 +95,18 @@ export async function manage(
       pool = [...verified, ...extra]
     }
     const rows = arg ? await projects.candidates(arg, pool, config.maxCandidates) : verified
-    const activeRevs = new Set((await projects.read(cwd)).map(revision))
-    const archiveRevs = config.archiveEvicted ? new Set((await projects.readArchive(cwd)).map(revision)) : new Set<string>()
+    const { active, cold } = await projects.readLocal(cwd)
+    const live = new Set((arg ? active.concat(cold) : active).map(revision))
     signal.throwIfAborted()
-    return present(rows.filter(item => activeRevs.has(revision(item)) || archiveRevs.has(revision(item))), config, interactive, renderFn)
+    return present(rows.filter(item => live.has(revision(item))), config, interactive, renderFn)
   }
   if (!arg) return usage
   const [name, ...words] = arg.split(' ')
   const parsed = keySchema.safeParse(name)
   if (!parsed.success) return usage
   const key = parsed.data
-  const previous = entries.find(item => item.key === key) ?? (match[1] === 'show' && !config.archiveEvicted ? undefined : await projects.forManagement(cwd, key))
+  const mayAccessCold = match[1] === 'set' || match[1] === 'forget' || (match[1] === 'show' && config.archiveEvicted)
+  const previous = entries.find(item => item.key === key) ?? await projects.forManagement(cwd, key, Boolean(mayAccessCold))
   if (match[1] === 'set') {
     const quote = words.join(' ').trim()
     if (!quote) return usage
@@ -124,11 +125,10 @@ export async function manage(
   if (!previous) return 'Project memory not found.'
   if (match[1] === 'show') {
     const item = await verify(ctx, cwd, previous, signal, config.verifiedPatchTools, config.learnPatchFailures)
-    const activeValid = item && (await projects.read(cwd)).some(row => revision(row) === revision(item))
-    const archiveValid = !activeValid && item && config.archiveEvicted
-      && (await projects.readArchive(cwd)).some(row => revision(row) === revision(item))
+    const { active, cold } = await projects.readLocal(cwd)
     signal.throwIfAborted()
-    return (activeValid || archiveValid) ? present([item], config, interactive, renderFn) : 'Missing source.'
+    return item && active.concat(cold).some(row => revision(row) === revision(item))
+      ? present([item], config, interactive, renderFn) : 'Missing source.'
   }
   if (match[1] === 'pin' || match[1] === 'unpin') {
     const pinned = match[1] === 'pin'

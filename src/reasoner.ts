@@ -358,7 +358,8 @@ export async function reason(
     write.forgetKey = parsed.forget.key
   }
   if (mayWrite && (decision === 'store' || decision === 'update') && remember && !write.temporary
-    && parsed.scope !== 'unknown' && (decision !== 'update' || keySchema.safeParse(remember.key).success)) {
+    && parsed.scope !== 'unknown' && (decision !== 'update' || (keySchema.safeParse(remember.key).success
+      && (visible.some(item => item.key === remember.key) || candidates.some(item => item.key === remember.key && !item.relatedProject))))) {
     const normalized = normalizeRemember(remember, task)
     if (normalized && (normalized.quote === task || parsed.scope === 'durable')) {
       write.remember = normalized

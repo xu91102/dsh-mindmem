@@ -1,5 +1,6 @@
 /** Shared lexical and linked ranking, independent of the host and its storage. */
 import { hash } from 'node:crypto'
+import { stemmer } from './porter.ts'
 
 const segmenter = new Intl.Segmenter('zh', { granularity: 'word' })
 
@@ -50,32 +51,10 @@ function lruSet<V>(map: Map<string, V>, key: string, value: V) {
   }
 }
 
-/** Conservative zero-dependency English inflectional stemmer for lowercase ASCII words. */
 export function stemEnglish(token: string): string {
   if (!/^[a-z]{4,32}$/u.test(token) || token === 'series' || token === 'species') return token
-  if (token.endsWith('ies') && token.length >= 5) {
-    return token.slice(0, -3) + 'y'
-  }
-  if (token.endsWith('ied') && token.length >= 5) {
-    return token.slice(0, -3) + 'y'
-  }
-  if (/(?:sses|shes|ches|xes|zes)$/u.test(token) && token.length >= 5) {
-    return token.slice(0, -2)
-  }
-  if (token.endsWith('s') && !/(?:ss|us|is)$/u.test(token)) {
-    return token.slice(0, -1)
-  }
-  const undouble = (stem: string) =>
-    stem.length >= 4 && /([bdfglmnprtz])\1$/u.test(stem) ? stem.slice(0, -1) : stem
-  if (token.endsWith('ing')) {
-    const stem = token.slice(0, -3)
-    if (stem.length >= 3 && /[aeiouy]/u.test(stem)) return undouble(stem)
-  }
-  if (token.endsWith('ed') && !token.endsWith('eed')) {
-    const stem = token.slice(0, -2)
-    if (stem.length >= 3 && /[aeiouy]/u.test(stem)) return undouble(stem)
-  }
-  return token
+  const stem = stemmer(token)
+  return stem.endsWith('i') && /(?:ied|ies|y)$/u.test(token) ? stem.slice(0, -1) + 'y' : stem
 }
 
 function scores(tokens: Set<string>[]) {
@@ -118,13 +97,13 @@ function scores(tokens: Set<string>[]) {
 export function prepareSearch<T extends RecordText>(entries: T[], cache?: RankCache) {
   const digest = cache && hash('sha256', JSON.stringify(entries.map(item => [item.key, item.cue])))
   const cached = digest ? lruGet(cache.search, digest) : undefined
-  const data = cached ?? scores(entries.map(item => words(item.key + ' ' + item.cue)))
+  const data = cached ?? scores(entries.map(item => terms(item.key + ' ' + item.cue, stemEnglish)))
   if (cache && digest && !cached) {
     cache.search ??= new Map()
     lruSet(cache.search, digest, data)
   }
   return (task: string, vector: number[] | undefined, limit: number) =>
-    data.direct(entries, words(task), vector, limit).slice(0, limit).map(row => row.item)
+    data.direct(entries, terms(task, stemEnglish), vector, limit).slice(0, limit).map(row => row.item)
 }
 
 function linkedIndex(entries: Episode[], stemmer: (token: string) => string) {

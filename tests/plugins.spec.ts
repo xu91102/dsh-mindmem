@@ -112,6 +112,8 @@ it.each(['claude', 'codex'] as const)('uses a literal note search and honors a r
   run(host, 'mindmem set check Run pnpm test')
   expect(run(host, '修好了，帮我验证 pnpm').hookSpecificOutput?.additionalContext).toContain('pnpm test')
   expect(run(host, 'Do not use saved memories to verify the test')).toEqual({})
+  expect(run(host, 'Do not save this to memory. How do I run the test?').hookSpecificOutput?.additionalContext).toContain('pnpm test')
+  expect(run(host, 'Do not save this to memory. Do not use memory for the test.')).toEqual({})
 })
 
 it.each(['claude', 'codex'] as const)('keeps local DSH topic expansion out of %s prompts', host => {
@@ -403,4 +405,15 @@ it('falls back cleanly to default lexical recall when ~/.mindmem/config.json tar
   expect(run('claude', 'mindmem set pkg Always use pnpm test in cwd').reason).toContain('Saved')
   const recalled = run('claude', 'How should I run pnpm test here?').hookSpecificOutput?.additionalContext ?? ''
   expect(recalled).toContain('Always use pnpm test in cwd')
+})
+
+it('cleans expired archived notes before checking for protected keys, even after disabling archive', async () => {
+  const { initialize, change } = await import('../plugins/mindmem/store.ts')
+  const db = new DatabaseSync(':memory:')
+  try {
+    initialize(db, { archive: true })
+    db.prepare('INSERT INTO archived_notes VALUES (?, ?, ?, ?, ?, NULL)').run('p', 'auto-rule', 'old manual', 's', 1)
+    expect(change(db, 'p', 's', { action: 'set', key: 'auto-rule', quote: 'new' }, Date.now(), true)).toContain('Saved')
+    expect(db.prepare('SELECT * FROM archived_notes').all()).toEqual([])
+  } finally { db.close() }
 })

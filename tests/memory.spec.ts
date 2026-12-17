@@ -2123,3 +2123,12 @@ it('recalls evicted archive entries when archiveEvicted is enabled and deletes t
   expect((await send('forget-old', 'memory forget old-rule')).join('')).toContain('Project memory removed')
   expect((await send('search-old', 'memory search pnpm')).join('')).not.toContain('Build uses pnpm verify')
 })
+
+it('offers a bounded archive pool for cross-language selection alongside unrelated active notes', async () => {
+  const { send } = await setup([
+    'ok', 'ok', '{"tau":"deploy","S":[],"V":["release"]}', 'ok',
+  ], { ...config, maxEntries: 1, consolidateEvery: 1, archiveEvicted: true })
+  await send('s1', 'memory set release Deploy to production using the release workflow')
+  await send('s2', 'memory set build Use pnpm build')
+  expect((await send('ask', '怎样发布到正式环境？')).join('')).toContain('Deploy to production')
+})

@@ -180,3 +180,20 @@ it('retains multiple datasets in RankCache LRU without thrashing', () => {
     segment.mockRestore()
   }
 })
+
+it.each([['merge', 'merging'], ['import', 'importer'], ['build', 'building'], ['test', 'tests']])(
+  'matches %s with %s across manual search, DSH and standalone clients', (cue, query) => {
+    const rows = [{ key: 'a', cue: 'padding' }, { key: 'b', cue }].map(row =>
+      ({ ...row, quote: row.cue, session: row.key }))
+    for (const rank of [prepareSearch(rows), prepareRecall(rows), prepareLinked(rows, stemEnglish, 'matches')]) {
+      expect(rank(query, undefined, 1)).toEqual([rows[1]])
+    }
+  },
+)
+
+it('keeps the standalone Porter implementation in sync with the pinned DSH dependency', async () => {
+  const { stemmer } = await import('stemmer')
+  const { stemmer: standalone } = await import('../plugins/mindmem/porter.ts')
+  const words = 'deploying checked release string series dependencies axes boxes using corrected migrations runs returned running agreed caresses skies ponies cats tested happy relational disabled revival conditional electronic'.split(' ')
+  expect(words.map(standalone)).toEqual(words.map(stemmer))
+})

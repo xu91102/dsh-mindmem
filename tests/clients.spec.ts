@@ -1,4 +1,5 @@
 import { it, expect, onTestFinished } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -74,6 +75,11 @@ it.skipIf(process.platform !== 'darwin' || !process.env.MINDMEM_TEST_PYTHON).eac
         expect((await hook('mindmem list')).reason).not.toContain('pnpm')
         writeFileSync(file, baseline)
       }
+      await hook('Fix blank inputs. Run pnpm test')
+      writeFileSync(profile, JSON.stringify({ ...JSON.parse(original), archive: true }))
+      await hook()
+      expect((await hook('mindmem list')).reason).not.toContain('pnpm')
+      writeFileSync(profile, original)
       await hook('Fix blank inputs')
       const before = sent.length
       writeFileSync(file, baseline.replace('    return None', '    unused = 0\n'.repeat(7) + '    return x'))
@@ -408,4 +414,184 @@ it('pre-ranks >131 KB cold archived notes in universal mode without dropping or 
     hookEventName: 'UserPromptSubmit',
     additionalContext: expect.stringContaining('Use zig build release-safe for firmware binaries'),
   })
+})
+
+type ClientFrame = { prompt: string; notes: { key: string; archived?: boolean }[]; observedFiles?: string[] }
+
+async function clientFixture(reply?: (payload: ClientFrame) => object) {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'client-shared-')))
+  const cwd = join(home, 'project')
+  mkdirSync(cwd)
+  const file = join(home, 'private.json')
+  const sent: ClientFrame[] = []
+  const server = createServer(async (request, response) => {
+    let text = ''
+    for await (const chunk of request) text += chunk
+    const payload = JSON.parse(JSON.parse(text).messages[1].content)
+    sent.push(payload)
+    const answer = reply?.(payload) ?? { selected: ['auto-release'], remember: { key: 'release', quote: payload.prompt, scope: 'durable' } }
+    response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(answer) } }] }))
+  })
+  onTestFinished(() => { server.close(); rmSync(home, { recursive: true, force: true }) })
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
+  const config = {
+    root: cwd, model: 'mock', port: (server.address() as { port: number }).port,
+    sharedStore: true, archive: true,
+  }
+  const configure = (overrides: object = {}) =>
+    writeFileSync(file, JSON.stringify({ ...config, ...overrides }), { mode: 0o600 })
+  configure()
+  function hook(prompt?: string, host = 'codex', session = 's') {
+    return new Promise<{ reason?: string; hookSpecificOutput?: { additionalContext: string } }>((ok, fail) => {
+      const p = execFile(process.execPath, [resolve('plugins/mindmem/hook.ts'), host], {
+        cwd, env: { HOME: home, USERPROFILE: home, MINDMEM_CONFIG: file, PATH: process.env.PATH },
+      }, (error, stdout) => error ? fail(error) : ok(JSON.parse(stdout)))
+      p.stdin!.end(JSON.stringify({
+        cwd, session_id: session, prompt, hook_event_name: prompt ? 'UserPromptSubmit' : 'Stop',
+        last_assistant_message: prompt ? undefined : 'Done.',
+      }))
+    })
+  }
+  return { hook, sent, configure, cwd, file, dbPath: join(home, '.mindmem', 'shared.sqlite') }
+}
+
+it.each(['claude', 'codex'])('keeps refusal read-only in %s and revokes an earlier shared write even when settings disappear', async host => {
+  const { hook, sent, configure, file } = await clientFixture()
+  await hook('mindmem set policy Release with pnpm', host)
+  const recall = await hook('Do not save this to memory. How to release?', host)
+  expect(recall.hookSpecificOutput?.additionalContext).toContain('Release with pnpm')
+  expect(await hook('Do not use memory to release', host)).toEqual({})
+  expect(sent).toHaveLength(0)
+  await hook('Always use cargo test', host)
+  rmSync(file)
+  await hook('不要记住这条信息', host)
+  configure()
+  await hook(undefined, host)
+  expect((await hook('mindmem show auto-release', host)).reason).toContain('No matching')
+  expect(sent).toHaveLength(1)
+})
+
+it('shares committed notes without sharing the pending write of a same-ID host session', async () => {
+  const { hook } = await clientFixture()
+  await hook('Run pnpm test', 'codex')
+  await hook(undefined, 'claude')
+  expect((await hook('mindmem show auto-release', 'claude')).reason).toContain('No matching')
+  await hook(undefined, 'codex')
+  expect((await hook('mindmem show auto-release', 'claude')).reason).toContain('Run pnpm test')
+})
+
+it('sends no prompt or notes if the explicitly required credential is absent', async () => {
+  const { hook, sent, configure } = await clientFixture()
+  configure({ apiKeyEnv: 'UNSET_TEST_VARIABLE' })
+  await hook('mindmem set policy Release with pnpm')
+  await hook('Always use cargo test')
+  await hook()
+  expect(sent).toHaveLength(0)
+  expect((await hook('mindmem show auto-release')).reason).toContain('No matching')
+})
+
+it('ignores selections and replacements of a key cut from the actual model input', async () => {
+  const { hook, sent, dbPath } = await clientFixture()
+  await hook('Release with pnpm')
+  await hook()
+  const db = new DatabaseSync(dbPath)
+  try {
+    const row = db.prepare("SELECT project, time FROM notes WHERE key='auto-release'").get()!
+    db.prepare("UPDATE notes SET time = time - 10000 WHERE key = 'auto-release'").run()
+    const add = db.prepare('INSERT INTO notes VALUES (?, ?, ?, ?, ?, 0)')
+    for (let i = 0; i < 95; i++) add.run(String(row.project), 'z'.repeat(50) + i, 'x'.repeat(1199), 'aux-' + i, Number(row.time))
+  } finally { db.close() }
+  const response = await hook('Deploy every Monday')
+  expect(sent.at(-1)!.notes.length).toBeGreaterThan(0)
+  expect(sent.at(-1)!.notes.some(n => n.key === 'auto-release')).toBe(false)
+  expect(response.hookSpecificOutput).toBeUndefined()
+  await hook()
+  expect((await hook('mindmem show auto-release')).reason).toContain('Release with pnpm')
+})
+
+it('uses the observed manifest version from submit even if the file changes before Stop', async () => {
+  const { cwd, hook, sent } = await clientFixture()
+  writeFileSync(join(cwd, 'package.json'), '{}')
+  await hook('Run pnpm --filter @scope/app test')
+  writeFileSync(join(cwd, 'package.json'), '{"name":"new"}')
+  await hook()
+  expect(sent[0]?.observedFiles).toContain('package.json')
+  expect((await hook('mindmem show auto-release')).reason).toContain('"staleFiles":["package.json"]')
+})
+
+it('lets the model correct only an offered archived rule across clients, even with no shared query words', async () => {
+  const { hook, sent, dbPath } = await clientFixture(({ prompt, notes }) => ({
+    decision: notes.some(n => n.key === 'auto-release') ? 'update' : 'store',
+    selected: ['auto-release'], remember: { key: 'release', quote: prompt, scope: 'durable' },
+  }))
+  await hook('Use pnpm for deployment')
+  await hook()
+  const db = new DatabaseSync(dbPath)
+  try {
+    db.exec("INSERT INTO archived_notes SELECT project, key, quote, session, time, NULL FROM notes WHERE key='auto-release'")
+    db.exec("DELETE FROM notes WHERE key='auto-release'")
+  } finally { db.close() }
+  const reply = await hook('发布流程改为通过构建平台执行', 'claude')
+  expect(sent.at(-1)?.notes).toContainEqual(expect.objectContaining({ key: 'auto-release', archived: true }))
+  expect(reply.hookSpecificOutput?.additionalContext).toContain('Use pnpm for deployment')
+  await hook(undefined, 'claude')
+  expect((await hook('mindmem show auto-release')).reason).toContain('发布流程改为通过构建平台执行')
+  expect((await hook('mindmem status')).reason).not.toContain('archived')
+})
+
+it('binds only configuration files chosen by the model from observed project inputs', async () => {
+  const { cwd, hook, sent } = await clientFixture(({ prompt }) => ({
+    remember: { key: 'release', quote: prompt, scope: 'durable', filePaths: ['config/ci.yml', 'package.json'] },
+  }))
+  mkdirSync(join(cwd, 'config'))
+  for (const name of ['config/ci.yml', 'package.json', 'pyproject.toml']) writeFileSync(join(cwd, name), 'old')
+  await hook('Build with config/ci.yml and the workspace runner')
+  await hook()
+  expect(sent.at(-1)?.observedFiles).toEqual(expect.arrayContaining(['config/ci.yml', 'package.json', 'pyproject.toml']))
+  for (const name of ['config/ci.yml', 'package.json', 'pyproject.toml']) writeFileSync(join(cwd, name), 'new')
+  const note = (await hook('mindmem show auto-release')).reason
+  expect(note).toContain('config/ci.yml')
+  expect(note).toContain('package.json')
+  expect(note).not.toContain('pyproject.toml')
+})
+
+it('does not link independent manual notes by a shared session string across hosts', async () => {
+  const { hook, dbPath } = await clientFixture()
+  await hook('mindmem set policy Release with pnpm', 'claude')
+  await hook('mindmem set formatting Prefer black', 'codex')
+  const db = new DatabaseSync(dbPath)
+  try {
+    expect(db.prepare('SELECT count(DISTINCT session) AS n FROM notes').get()?.n).toBe(2)
+  } finally { db.close() }
+})
+
+it.each([false, true])('keeps the same file warnings and update rules under a repair profile (archived %s)', async archived => {
+  const { cwd, hook, configure, dbPath, sent } = await clientFixture(({ prompt }) => ({
+    decision: prompt.startsWith('Replace') ? 'update' : 'store',
+    selected: ['auto-release'], remember: { key: 'release', quote: prompt, scope: 'durable', filePaths: ['package.json'] },
+  }))
+  writeFileSync(join(cwd, 'package.json'), '{}')
+  await hook('Use pnpm for deployment')
+  await hook()
+  if (archived) {
+    const db = new DatabaseSync(dbPath)
+    try {
+      db.exec('INSERT INTO archived_notes SELECT n.project,n.key,n.quote,n.session,n.time,r.file_refs FROM notes n JOIN note_refs r USING(project,key)')
+      db.exec('DELETE FROM notes')
+      db.exec('DELETE FROM note_refs')
+    } finally { db.close() }
+  }
+  writeFileSync(join(cwd, 'package.json'), '{"changed":true}')
+  writeFileSync(join(cwd, 'case.py'), 'x = 1\n')
+  configure({ file: 'case.py', line: 1, test: 'assert True', python: process.execPath })
+  const recall = await hook('Deploy with yarn', 'claude')
+  await hook(undefined, 'claude')
+  expect((await hook('mindmem show auto-release', 'codex')).reason).toContain('Use pnpm for deployment')
+  expect(sent.at(-1)?.notes).toContainEqual(expect.objectContaining({ key: 'auto-release', staleFiles: ['package.json'] }))
+  expect(recall.hookSpecificOutput?.additionalContext).toContain('"staleFiles":["package.json"]')
+  await hook('Replace the deployment step with bun', 'claude')
+  await hook(undefined, 'claude')
+  const corrected = (await hook('mindmem show auto-release')).reason
+  expect(corrected).toContain('Replace the deployment step with bun')
+  expect(corrected).not.toContain('staleFiles')
 })

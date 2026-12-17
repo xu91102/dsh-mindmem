@@ -31,7 +31,7 @@ import { createVectorCache, semanticPool } from './semantic.ts'
 import { project, revision } from './slots.ts'
 import { directText, fingerprint, isPatch, Projects, rawDirectText, sensitive, spec, type MindMemEntry } from './state.ts'
 import { render, replayTargets, verifyAll } from './verify.ts'
-import { optedOut } from '../plugins/mindmem/intent.ts'
+import { memoryAccess, optedOut } from '../plugins/mindmem/intent.ts'
 import { prepareLinked, stemEnglish } from '../plugins/mindmem/ranking.ts'
 
 export { Config } from './config.ts'
@@ -78,7 +78,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     await domain.close()
     throw error
   })
-  const projects = new Projects(domain, config.maxEntries, config.maxAgeMs, encoder, Boolean(config.archiveEvicted))
+  const projects = new Projects(domain, config.maxEntries, config.maxAgeMs, encoder, Boolean(config.archiveEvicted),
+    () => ctx.logger.warn('mindmem: retrying vector cleanup on the next write or restart'))
 
   const linkedLessons = async (cwd: string, local: MindMemEntry[], signal: AbortSignal): Promise<Evidence[]> => {
     const imported: Evidence[] = []
@@ -88,7 +89,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         if (row.staleFiles?.length || !row.reuseDigest) continue
         const key = linkedKey(from, row)
         if (local.some(item => item.key === key)) continue
-        imported.push({ ...row, key, relatedProject: true, synthesis: undefined, reuseDigest: undefined, pinned: undefined })
+        imported.push({ ...row, vector: projects.vectorFor(row), key, relatedProject: true, synthesis: undefined, reuseDigest: undefined, pinned: undefined })
         if (imported.length >= config.maxCandidates) return imported
       }
     }
@@ -98,7 +99,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   const liveEvidence = async (cwd: string, local: MindMemEntry[], linked: boolean, signal: AbortSignal) => {
     const peers = linked ? [...sources.get(cwd) ?? []] : []
     const verified = peers.length ? await linkedLessons(cwd, local, signal) : []
-    const snapshot = await projects.readTogether([cwd, ...peers])
+    const snapshot = await projects.readTogether([cwd, ...peers], cwd)
     const current = snapshot.get(cwd)!
     const aliases = new Map(peers.flatMap(from => snapshot.get(from)!.filter(shareable)
       .map(row => [linkedKey(from, row), row] as const)))
@@ -251,7 +252,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       trackJob(session, (async () => {
         using timer = deadline(lifetime.signal, config.timeoutMs, 'MINDMEM_TIMEOUT')
         if (patchUpdates.length) await Promise.all(patchUpdates)
-        const entries = await projects.read(trace.cwd)
+        const { active, cold } = await projects.readLocal(trace.cwd)
+        const entries = active.concat(cold.filter(row => isPatch(row) || trace.recalled?.has(row.key)))
         const checked = trace.tools.some(t => t.name && tools.includes(t.name))
         if (checked) {
           await repairBridge.publishCheckedPatches(session, trace, entries, timer.signal)
@@ -277,7 +279,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           } else if (seen?.entry.reuseDigest && candidate.fact.evidence.some(anchor =>
             anchor.type === 'tool/call' && anchor.digest === seen.entry.reuseDigest)) return
         }
-        if (!previous && entries.some(item => item.key === key)) {
+        if (!previous && (entries.some(item => item.key === key) || cold.some(item => item.key === key))) {
           key += '-' + fingerprint(candidate.fact.quote).slice(0, 16)
           if (entries.some(item => item.key === key)) return
         }
@@ -288,7 +290,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         if (Buffer.byteLength(JSON.stringify(payload)) > config.maxContextBytes) return
         const validLessonRevs = new Set(verifiedLessons.map(revision))
         const unavailable = new Set(
-          entries.filter(item => item.key.startsWith('lesson:')).map(revision).filter(id => !validLessonRevs.has(id)),
+          active.concat(cold).filter(item => item.key.startsWith('lesson:')).map(revision).filter(id => !validLessonRevs.has(id)),
         )
         const stored = await projects.change(trace.cwd, key, previous, payload, unavailable, failedAt)
         if (stored) await maybeConsolidate(session, trace.cwd, trace.route, true)
@@ -360,22 +362,19 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         pending.set(session, { cwd, message, manual: true, fact, previous })
         return respond('Project memory scheduled for storage after successful completion.')
       }
-      if (recallOptedOut.has(session) || sensitive(raw)) {
+      if (recallOptedOut.has(session) || Buffer.byteLength(raw) > config.maxInputBytes || memoryAccess(raw) === 'off') {
         startSuppressedTrace()
         return decision
       }
       const task = raw
-      const entries = await projects.read(cwd)
+      const { active: entries, cold } = await projects.readLocal(cwd)
       timer.signal.throwIfAborted()
-      if (Buffer.byteLength(task) > config.maxInputBytes || optedOut(task) || privateInput(task)) {
-        startSuppressedTrace()
-        return decision
-      }
       const declined = declinesMemory(task) || writeRefused.has(session)
+      const local = entries.concat(cold)
       if (steerSuppressed || declined) {
         startSuppressedTrace()
       } else if (config.postTurnLessons && traces.get(session)?.turn !== turn) {
-        const patchRevisions = tools.length ? new Map(entries.filter(isPatch).map(row => [row.key, revision(row)])) : undefined
+        const patchRevisions = tools.length ? new Map(local.filter(isPatch).map(row => [row.key, revision(row)])) : undefined
         traces.set(session, {
           turn, cwd, route: modelSelection, userPrompt: task, verifiedPatchTools: tools,
           patchTaskChanged: userMessages.some(item => rawDirectText(item) !== task),
@@ -383,34 +382,28 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         })
       }
       const mayWrite = !declined && writeIntent(task, config).mayWrite
-      const own = await verifyAll(ctx, cwd, entries, timer.signal, tools, config.learnPatchFailures)
-      const imported = await linkedLessons(cwd, entries, timer.signal)
+      const active = await verifyAll(ctx, cwd, entries, timer.signal, tools, config.learnPatchFailures)
+      const imported = await linkedLessons(cwd, local, timer.signal)
+      // Only verified records can enter selection. Archived edits use the same menu as live edits.
+      const limit = Math.min(8, config.maxCandidates)
+      const candidates = cold.length ? prepareLinked(cold.map(row => ({ ...row, quote: row.cue })), stemEnglish, 'pool')(
+        task, undefined, limit,
+      ) : []
+      const archivedVerified = await verifyAll(ctx, cwd, candidates, timer.signal, tools, config.learnPatchFailures)
+      const own = active.concat(archivedVerified)
       const disputed = config.calibratePatches ? counterexamples(own) : undefined
       const patches = await shortlist(task, own, config.directLessonLimit ?? 0, disputed,
         (system, input) => request(ctx, session, modelSelection, system, input, config, timer.signal),
         config.maxInputBytes, config.reviewPatchRecall)
       timer.signal.throwIfAborted()
-      let all = own.filter(row => !row.historicalPatch && !row.rejectedEdits).concat(imported)
-      let archivedEntries: MindMemEntry[] = []
-      if (config.archiveEvicted) {
-        const activeKeys = new Set(entries.map(active => active.key))
-        const cold = (await projects.readArchive(cwd)).filter(row => !activeKeys.has(row.key))
-        if (cold.length) {
-          const matched = prepareLinked(cold.map(row => ({ ...row, quote: row.cue })), stemEnglish, 'matches')(
-            task, undefined, Math.min(8, config.maxCandidates),
-          )
-          archivedEntries = matched.length ? matched : (all.length === 0 ? cold.slice(0, Math.min(8, config.maxCandidates)) : [])
-        }
-      }
-      const archivedVerified = archivedEntries.length
-        ? await verifyAll(ctx, cwd, archivedEntries, timer.signal, tools, config.learnPatchFailures) : []
-      if (archivedVerified.length) all = all.concat(archivedVerified)
+      const all = own.filter(row => !isPatch(row)).concat(imported)
       const transfer = config.synthesizeRepairs && !repairBridge.inspectFirst && !steerSuppressed
         ? await repairBridge.synthesizeFor(session, cwd, modelSelection, task, timer.signal).catch(() => undefined) : undefined
       if (!all.length && !patches.length && !mayWrite && !transfer) return decision
-      const executions = all.filter(row => row.sourceKind === 'execution')
+      // Only the active window is eligible for direct lessons. Archive candidates require selection.
+      const executions = active.filter(row => row.sourceKind === 'execution' && !isPatch(row)).concat(imported)
       const direct = executions.length + patches.length <= (config.directLessonLimit ?? 0) ? executions : []
-      const verifiedEntries = direct.length ? all.filter(row => row.sourceKind !== 'execution') : all
+      const verifiedEntries = direct.length ? all.filter(row => !direct.includes(row)) : all
       const history = await recent(session, config.recentTurns)
       const context = history.filter(text => !privateInput(text) && !declinesMemory(text) && !optedOut(text))
       const limits = config
@@ -433,10 +426,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       let pool = semantic ?? await projects.candidates(query, verifiedEntries, limits.maxCandidates, prepareRecall)
       const stillCurrent = async () => {
         const peers = imported.length ? [...sources.get(cwd) ?? []] : []
-        const snapshot = await projects.readTogether([cwd, ...peers])
-        const archiveList = archivedVerified.length ? await projects.readArchive(cwd) : []
+        const snapshot = await projects.readTogether([cwd, ...peers], cwd)
         timer.signal.throwIfAborted()
-        const currentRevs = new Set([...snapshot.get(cwd)!, ...archiveList].map(revision))
+        const currentRevs = new Set(snapshot.get(cwd)!.map(revision))
         const peerKeys = new Set(peers.flatMap(from => snapshot.get(from)!.filter(shareable).map(row => linkedKey(from, row))))
         return workspace(ctx, session) === cwd && all.every(item =>
           item.relatedProject ? peerKeys.has(item.key) : currentRevs.has(revision(item)))
@@ -468,12 +460,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         && !row.pinned && !row.relatedProject && row.sourceKind !== 'execution' && !row.key.startsWith('global:'))) {
         return respond('Deletion proposed only. Ask the user to confirm with memory forget ' + choice.forgetKey)
       }
-      const write = mayWrite && !writeRefused.has(session) ? proposal(choice, task, entries, own) : undefined
+      const write = mayWrite && !writeRefused.has(session) ? proposal(choice, task, local, own) : undefined
       const fact = write?.fact
       let status = ''
       if (write && Buffer.byteLength(JSON.stringify(write.fact)) <= config.maxContextBytes) {
         const valid = new Set(own.map(revision))
-        const unavailable = new Set(entries.map(revision).filter(id => !valid.has(id)))
+        const unavailable = new Set(local.map(revision).filter(id => !valid.has(id)))
         pending.set(session, { cwd, message, manual: false, route: modelSelection, ...write, sourceTask: task, unavailable })
         status = 'DSH project memory update scheduled for successful turn completion. This does not edit project files.'
       }
@@ -481,7 +473,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const selection = choice ?? { slots: [], episodes: [] as string[] }
       if (direct.length) selection.episodes.push(...direct.map(row => row.key))
       const sourcesList = selection.slots.flatMap(slot => slot.sources)
-      const byKey = new Map([...entries, ...archivedVerified].map(item => [item.key, item]))
+      const byKey = new Map(local.map(item => [item.key, item]))
       const chosenItems: MindMemEntry[] = []
       for (const key of new Set([...sourcesList, ...selection.episodes])) {
         const item = byKey.get(key)
@@ -511,12 +503,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           && (pass.key === positiveKey(row.key) || pass.key === row.retryKey))),
         timer.signal, tools, config.learnPatchFailures) : []
       const hint = transfer?.current(await repairBridge.repairCases(cwd, timer.signal)) ? transfer.text : undefined
-      const { current, related } = await liveEvidence(cwd, entries, !!imported.length, timer.signal)
-      const liveArchive = archivedVerified.length ? await projects.readArchive(cwd) : []
+      const { current, related } = await liveEvidence(cwd, local, !!imported.length, timer.signal)
       selected.push(...related.filter(item => eligible(item) && selectedKeys.has(item.key)
         && imported.some(prior => revision(prior) === revision(item))).slice(0, config.maxEvidence - selected.length))
       const budget = config.maxContextBytes - Buffer.byteLength(status) - Number(Boolean(status))
-      const live = new Map([...current, ...liveArchive, ...related].map(row => [revision(row), row]))
+      const live = new Map([...current, ...related].map(row => [revision(row), row]))
       const currentDisputes = disputed && counterexamples(negatives.filter(row => live.has(revision(row))))
       const verified = selected.flatMap(item => {
         const latest = live.get(revision(item))

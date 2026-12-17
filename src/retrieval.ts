@@ -1,9 +1,8 @@
 /** Local BGE encoding and lexical retrieval over project-scoped candidates. */
 import { strict as assert } from 'node:assert'
-import { stemmer } from 'stemmer'
 import { verifiedAsset } from './assets.ts'
 import { join } from 'node:path'
-import { prepareLinked, type Episode, type RankCache } from '../plugins/mindmem/ranking.ts'
+import { prepareLinked, stemEnglish, type Episode, type RankCache } from '../plugins/mindmem/ranking.ts'
 
 export { prepareSearch, type RankCache } from '../plugins/mindmem/ranking.ts'
 
@@ -61,5 +60,5 @@ export async function loadEncoder(root: string): Promise<LocalEncoder | undefine
  * @returns A ranker with English stemming and optional BGE vectors.
  */
 export function prepareRecall<T extends Episode>(entries: T[], cache?: RankCache) {
-  return prepareLinked(entries, stemmer, 'pool', cache)
+  return prepareLinked(entries, stemEnglish, 'pool', cache)
 }

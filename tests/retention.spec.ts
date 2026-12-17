@@ -319,7 +319,7 @@ it('stores 512-dim vectors outside projects rows, reads legacy v4 vectors, and m
       expect(await store.readArchive('proj')).toEqual([])
       expect(domain.table('vectors').get(revision(archPrev!))).toBeUndefined()
 
-      // Re-learning an evicted auto key succeeds and pops it from archive
+      // A same-key correction must target the exact archived version.
       expect(await store.change('proj-relearn', 'auto-k', undefined, {
         key: 'auto-k', kind: 'project', cue: 'auto', quote: 'Auto 1', manual: false, session: 's', seq: 1, time: now - 50, start: 0, length: 6,
       })).toBe(true)
@@ -330,7 +330,11 @@ it('stores 512-dim vectors outside projects rows, reads legacy v4 vectors, and m
         key: 'fill-b', kind: 'project', cue: 'fillb', quote: 'Fill B', manual: false, session: 's', seq: 3, time: now - 30, start: 0, length: 6,
       })).toBe(true)
       expect((await store.readArchive('proj-relearn')).map(r => r.key)).toEqual(['auto-k'])
+      const [oldAuto] = await store.readArchive('proj-relearn')
       expect(await store.change('proj-relearn', 'auto-k', undefined, {
+        ...oldAuto!, manual: false, quote: 'Unreviewed overwrite', seq: 4,
+      })).toBe(false)
+      expect(await store.change('proj-relearn', 'auto-k', oldAuto, {
         key: 'auto-k', kind: 'project', cue: 'auto2', quote: 'Auto refreshed', manual: false, session: 's', seq: 4, time: now - 20, start: 0, length: 14,
       })).toBe(true)
       expect((await store.read('proj-relearn')).some(r => r.key === 'auto-k')).toBe(true)
@@ -424,4 +428,147 @@ it('reads genuine v4 inline-vector SQLite records from v5 Projects and cleans ve
     vi.useRealTimers()
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+async function archiveFixture(path = ':memory:') {
+  const ctx = new Context()
+  await ctx.plugin(Storage)
+  await ctx.plugin(sqlite, { path })
+  await ctx.plugin(domains, { backend: 'sqlite' })
+  const domain = await ctx.storageDomain.open(spec)
+  const encoder = { encode: async () => Array<number>(512).fill(0), close: async () => {} }
+  const open = (archive = true) => new Projects(domain, 1, 86400000, encoder, archive)
+  const store = open()
+  let seq = 0
+  const save = (target: Projects, key: string, quote: string) => target.change('p', key,
+    undefined, { key, kind: 'project', cue: quote, quote, manual: true, session: 's', seq: ++seq,
+      time: Date.now(), start: 0, length: quote.length })
+  return { ctx, domain, open, store, save }
+}
+
+it('forgets archived keys and retires their vectors even while archive recall is off', async () => {
+  const { ctx, domain, open, store, save } = await archiveFixture()
+  try {
+    await save(store, 'a', 'old')
+    await save(store, 'b', 'second')
+    await save(store, 'c', 'third')
+    const disabled = open(false)
+    expect(await disabled.readArchive('p')).toEqual([])
+    const second = await disabled.forManagement('p', 'b')
+    expect(second?.cue).toBe('second')
+    expect(await disabled.change('p', 'b', second)).toBe(true)
+    const old = await disabled.forManagement('p', 'a')
+    expect(old?.cue).toBe('old')
+    expect(await disabled.change('p', 'a', old, { ...old!, manual: true, quote: 'new', cue: 'new', seq: 8 })).toBe(true)
+    expect(await disabled.change('p', 'a', await disabled.forManagement('p', 'a'))).toBe(true)
+    expect(await store.readArchive('p')).toEqual([])
+    expect(domain.table('vectors').size).toBe(0)
+  } finally { await ctx.fiber.dispose() }
+})
+
+it.each(['archive', 'projects'] as const)('keeps the old revision and its vector when %s publication fails', async table => {
+  const { ctx, domain, store, save } = await archiveFixture()
+  try {
+    await save(store, 'a', 'old')
+    const fail = vi.spyOn(domain.table(table), 'put').mockRejectedValueOnce(new Error('write failed'))
+    await expect(save(store, 'b', 'next')).rejects.toThrow('write failed')
+    fail.mockRestore()
+    expect((await store.read('p')).map(row => row.key)).toEqual(['a'])
+    expect(await store.readArchive('p')).toEqual([])
+    expect(domain.table('vectors').size).toBe(1)
+    expect(await save(store, 'b', 'next')).toBe(true)
+    expect((await store.readArchive('p')).map(row => row.key)).toEqual(['a'])
+  } finally { await ctx.fiber.dispose() }
+})
+
+it('records a failed replay against the exact evicted patch, never against a newer replacement', async () => {
+  const { ctx, store } = await archiveFixture()
+  try {
+    const key = 'lesson:patch-' + 'a'.repeat(24) + '-' + 'b'.repeat(32)
+    const row = { key, seq: 4, kind: 'lesson' as const, cue: 'ci', quote: 'test', start: 0, length: 4,
+      session: 's', time: Date.now(), manual: false, sourceKind: 'execution' as const,
+      evidence: [{ seq: 3, type: 'tool/result' as const, time: Date.now(), digest: 'a'.repeat(64) }] }
+    await store.change('p', key, undefined, row)
+    const [seen] = await store.read('p')
+    await store.change('p', 'lesson:other', undefined, { ...row, key: 'lesson:other', quote: 'more' })
+    await store.feedback('p', seen!, false, 20, true)
+    const [failed] = await store.readArchive('p')
+    expect(failed?.feedback).toMatchObject({ failureCount: 1, needsReview: true })
+    expect(failed?.verifiedReplays).toEqual({ passed: 0, failed: 1 })
+    expect(await store.change('p', key, failed, { ...row, seq: 8, quote: 'done' })).toBe(true)
+    await store.feedback('p', seen!, true, 30, true)
+    expect((await store.read('p'))[0]?.feedback).toBeUndefined()
+  } finally { await ctx.fiber.dispose() }
+})
+
+it('restores both buckets and discards the orphan vector on reopening after an interrupted rollback', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mindmem-recover-'))
+  const path = join(dir, 'memory.sqlite')
+  try {
+    const first = await archiveFixture(path)
+    try {
+      await first.save(first.store, 'a', 'old')
+      const failed = vi.spyOn(first.domain.table('projects'), 'put').mockRejectedValue(new Error('disk offline'))
+      await expect(first.save(first.store, 'b', 'new')).rejects.toThrow('disk offline')
+      await expect(first.store.read('p')).rejects.toThrow('disk offline')
+      expect(first.domain.table('undo').size).toBe(1)
+      failed.mockRestore()
+      await expect(first.store.close()).rejects.toThrow('disk offline')
+    } finally { await first.ctx.fiber.dispose() }
+    const next = await archiveFixture(path)
+    try {
+      expect((await next.store.read('p')).map(row => row.key)).toEqual(['a'])
+      expect(await next.store.readArchive('p')).toEqual([])
+      expect(next.domain.table('undo').size).toBe(0)
+      expect(next.domain.table('vectors').size).toBe(1)
+      await next.store.close()
+    } finally { await next.ctx.fiber.dispose() }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+it('moves displaced notes into the archive when pinning after a capacity reduction', async () => {
+  const { ctx, domain, store, save } = await archiveFixture()
+  try {
+    const larger = new Projects(domain, 2, 86400000, undefined, true)
+    await save(larger, 'a', 'old')
+    await save(larger, 'b', 'new')
+    expect(await store.setPinned('p', 'a', (await store.forManagement('p', 'a'))!, true)).toBe(true)
+    expect((await store.read('p')).map(row => row.key)).toEqual(['a'])
+    expect((await store.readArchive('p')).map(row => row.key)).toEqual(['b'])
+  } finally { await ctx.fiber.dispose() }
+})
+
+it('keeps a committed forget successful and retries deferred vector cleanup on the next write', async () => {
+  const { ctx, domain, store, save } = await archiveFixture()
+  try {
+    await save(store, 'a', 'old')
+    await save(store, 'b', 'new')
+    const [old] = await store.readArchive('p')
+    const gc = vi.spyOn(domain.table('vectors'), 'deleteMany').mockRejectedValueOnce(new Error('cleanup failed'))
+    expect(await store.change('p', 'a', old)).toBe(true)
+    expect(await store.readArchive('p')).toEqual([])
+    expect(domain.table('undo').size).toBe(0)
+    expect(await save(store, 'c', 'third')).toBe(true)
+    expect(domain.table('vectors').size).toBe(2)
+    expect(gc).toHaveBeenCalledTimes(2)
+    gc.mockRestore()
+  } finally { await ctx.fiber.dispose() }
+})
+
+it('deduplicates a verified archived quote without evicting the current rule, and permits relearning a missing source', async () => {
+  const { ctx, store } = await archiveFixture()
+  const { revision } = await import('../src/slots.ts')
+  try {
+    const save = (key: string, quote: string, seq: number, missing = new Set<string>()) =>
+      store.change('p', key, undefined, { key, kind: 'project', cue: quote, quote, manual: false, session: 's',
+        seq, time: Date.now(), start: 0, length: quote.length }, missing)
+    await save('pm', 'Always use pnpm', 1)
+    await save('release', 'Release on Friday', 2)
+    await save('pm-alt', 'Always use pnpm', 3)
+    expect((await store.read('p')).map(row => row.key)).toEqual(['release'])
+    const [old] = await store.readArchive('p')
+    expect(old?.key).toBe('pm')
+    await save('pm-alt', 'Always use pnpm', 4, new Set([revision(old!)]))
+    expect((await store.read('p')).map(row => row.key)).toEqual(['pm-alt'])
+  } finally { await ctx.fiber.dispose() }
 })

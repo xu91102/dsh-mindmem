@@ -8,7 +8,7 @@ Claude Code and Codex recognize English and Chinese task cues and explicit per-r
 
 **English** · [简体中文](README.zh-CN.md) · [Apache 2.0](LICENSE)
 
-Save a project decision once and recall it in a fresh session. This folder is the complete plugin. Claude Code, Codex and Cursor read their own manifests, use a shared TypeScript ranker and keep separate local records. These adapters run on Node.js 22.19+ (22.x) or 24+ with built-in TypeScript and SQLite. Ensure `node` is on the client's PATH. Default mode needs no package install, Python, embedding download or API key.
+Save a project decision once and recall it in a fresh session. This folder is the complete plugin. Claude Code, Codex and Cursor read their own manifests, use a shared TypeScript ranker and keep separate local records by default. These adapters run on Node.js 22.19+ (22.x) or 24+ with built-in TypeScript and SQLite. Ensure `node` is on the client's PATH. Default mode needs no package install, Python, embedding download or API key.
 
 ## Install from a checkout
 
@@ -58,6 +58,7 @@ Start a new session in the same client and directory. Ask “How do I verify Atl
 
 - By default Claude Code and Codex use English-stemmed lexical search at `UserPromptSubmit` and expand to adjacent and linked notes. The host model decides applicability.
 - <a id="universal-memory-mode"></a>**Universal memory mode (no Python required):** Create an owner-only (`chmod 600`) `~/.mindmem/config.json` (or set `MINDMEM_CONFIG`) with an OpenAI-compatible `endpoint` (HTTPS or loopback HTTP), `model`, optional `apiKeyEnv` (environment variable name; never store raw keys), and scope (`root`, `projects`, or `scope: "all"`). This enables language-agnostic model selection, durable single- or dual-span (`quotes`) auto-extraction at `Stop`, automatic workspace `fileRefs` staleness detection (`staleFiles`), opt-in `sharedStore`, and opt-in cold `archive` spillover past 96 entries.
+- When Claude Code or Codex recognizes a request to skip saving, it still allows local read-only recall and cancels the pending write. An explicit refusal of memory use also suppresses recall. If a configured `apiKeyEnv` is empty or missing, the hook sends no model request.
 - With a [private Python repair profile](../../docs/repair.md), a configured model also diagnoses checked edits and proposes corrections at `Stop`. Review both hooks, including after updates.
 - Cursor loads up to five recent notes at `sessionStart`. `beforeSubmitPrompt` handles local commands. Its prompt hook cannot attach search results as extra context. Use `mindmem search` for older notes. Workspaces with multiple roots are skipped.
 - Claude Code and Codex support [one-way sources](../../docs/repair.md#using-experience-from-another-project) via `learnFrom` in the target repair profile. The model must cite a current event. A single past case supports a question only.
@@ -65,8 +66,12 @@ Start a new session in the same client and directory. Ask “How do I verify Atl
 
 ### Data and limits
 
+In universal mode, the model decides relevance and retention. Candidate notes include up to eight ranked archive entries when enabled. The model can correct a previously learned rule only with `decision: "update"`, an offered key, verbatim evidence and an unchanged revision at Stop. It can suggest deletion for confirmation. The hook snapshots project files named in the prompt and known root manifests at submission. It sends their relative paths as `observedFiles`. The model selects dependencies with `remember.filePaths`. An empty list skips them. If omitted, observed root manifests are retained.
+
 The default mode saves only explicit management messages and makes no network requests. Universal memory mode sends eligible prompts and candidate notes to the configured model `endpoint`, and hashes referenced workspace files (max 6 files, 256 KiB each) in `note_refs` to flag `staleFiles` when files change. The optional repair profile additionally runs the target Python regression on a copy. Never store secrets. A client can log hook output.
 
-By default each client uses a separate plaintext SQLite file under `~/.mindmem/` (`sharedStore: true` or `MINDMEM_SHARED_STORE=1` shares `~/.mindmem/shared.sqlite`). Records are keyed by the canonical directory supplied by the host. Each directory keeps up to 96 active notes (with `archive: true`, non-expired evicted notes spill to `archived_notes`, up to 512 entries, searchable via `mindmem search` and recall fallback). Pinned notes (`mindmem pin KEY`) are exempt from 90-day expiry and capacity eviction; unpinned notes drop out of recall after 90 days and are removed on a later write. Forgetting removes a key from both active and archived tables and leaves previous conversations and backups intact. Disable or uninstall the plugin in the client to stop loading hooks. Local databases remain.
+By default each client uses a separate plaintext SQLite file under `~/.mindmem/` (`sharedStore: true` or `MINDMEM_SHARED_STORE=1` shares `~/.mindmem/shared.sqlite`). Records are keyed by the canonical directory supplied by the host. Each directory keeps up to 96 active notes (with `archive: true`, non-expired evicted notes spill to `archived_notes`, up to 512 entries, ranked alongside active notes in local search and recall). Pinned notes (`mindmem pin KEY`) are exempt from 90-day expiry and capacity eviction; unpinned notes drop out of recall after 90 days and are removed on a later write. Forgetting removes a key from both active and archived tables and leaves previous conversations and backups intact. Disable or uninstall the plugin in the client to stop loading hooks. Local databases remain.
 
-These clients have no access to DSH logs, cannot recheck original transcript events and do not synchronize notes. The DSH study does not measure the client adapters.
+Sharing uses the same local file for committed notes and project pause state. It leaves existing private files in place. Only the originating client session can complete a pending write. These adapters cannot access DSH logs or recheck original transcript events. The DSH study does not measure the client adapters.
+
+The standalone English stemmer in [porter.ts](porter.ts) is adapted from `stemmer@2.0.1` by Titus Wormer under the MIT license included in the file.
