@@ -5,7 +5,7 @@
 <a id="quick-start"></a>
 ## Quick start
 
-The plugin uses TypeScript. Node.js runs builds, tests and offline score checks. Python is only needed for upstream evaluation and training experiments.
+The plugin uses TypeScript and converges security policy, verbatim quotation alignment, and retention invariants in shared zero-dependency primitives under `plugins/mindmem/core/`. Node.js runs builds, tests and offline score checks. Python is only needed for upstream evaluation and optional repair verification.
 
 Use Node.js 22.19 or later in the 22.x series, or Node.js 24+. DSH dependencies are pinned to `0.3.0-rc.1`. From the repository root, build the standalone `dist/` directory without a Harness checkout, model download or API key.
 

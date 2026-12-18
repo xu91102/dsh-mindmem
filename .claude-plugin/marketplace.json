@@ -10,8 +10,8 @@
     {
       "name": "mindmem",
       "source": "./plugins/mindmem",
-      "description": "Local project memory with linked recall, explicit corrections and per-client isolation.",
-      "version": "0.2.0"
+      "description": "Local project memory with linked recall, explicit corrections, MCP server, and optional embeddings.",
+      "version": "0.3.0"
     }
   ]
 }

@@ -1,9 +1,20 @@
 /** One private SQLite file per client (or opt-in shared store), scoped to a canonical project directory. */
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
+import { lstatSync, mkdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import {
+  canAutoOverwrite,
+  detectWorkspaceStaleFiles,
+  MAX_ARCHIVE_ENTRIES,
+  MAX_FILE_REFS,
+  resolveWorkspaceFileRefs,
+  RETENTION_MS,
+  type WorkspaceFileRef,
+} from './core/policy.ts'
+import type { EmbeddingEndpoint } from './config.ts'
+import { syncAndHydrateVectors } from './embeddings.ts'
 import { prepareLinked, stemEnglish } from './ranking.ts'
 import { memoryAccess } from './intent.ts'
 import { privateInput } from './privacy.ts'
@@ -16,8 +27,10 @@ export type Request =
   | { action: 'search' | 'recall'; query: string }
   | { action: 'start' | 'list' | 'pause' | 'resume' | 'status' }
 
-export interface ClientFileRef { path: string; digest: string }
-export interface StoreOptions { sharedStore?: boolean; archive?: boolean }
+export type ClientFileRef = WorkspaceFileRef
+export const resolveClientFileRefs = resolveWorkspaceFileRefs
+export const detectClientStaleFiles = detectWorkspaceStaleFiles
+export interface StoreOptions { sharedStore?: boolean; archive?: boolean; embedding?: EmbeddingEndpoint }
 export interface Note {
   key: string
   quote: string
@@ -29,14 +42,13 @@ export interface Note {
 }
 export type FormattedNote = Omit<Note, 'quote'> & { quote: string | Record<string, unknown>; staleFiles?: string[] }
 
-const retention = 90 * 86400000
-const MAX_ARCHIVE_NOTES = 512
-const MAX_CLIENT_FILE_REFS = 6
-const MAX_CLIENT_FILE_BYTES = 256 * 1024
+const retention = RETENTION_MS
+const MAX_ARCHIVE_NOTES = MAX_ARCHIVE_ENTRIES
+const MAX_CLIENT_FILE_REFS = MAX_FILE_REFS
 const missing = 'No matching note.'
 export const hash = (text: string) => createHash('sha256').update(text).digest('hex')
 
-interface DbSchema { pinned: boolean; noteRefs: boolean; archived: boolean }
+interface DbSchema { pinned: boolean; noteRefs: boolean; archived: boolean; noteVectors: boolean }
 const schemas = new WeakMap<DatabaseSync, DbSchema>()
 
 function inspectSchema(db: DatabaseSync): DbSchema {
@@ -44,65 +56,14 @@ function inspectSchema(db: DatabaseSync): DbSchema {
   const names = new Set(cols.map(col => String(col.name)))
   const noteRefs = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='note_refs'").get())
   const archived = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='archived_notes'").get())
-  const info = { pinned: names.has('pinned'), noteRefs, archived }
+  const noteVectors = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='note_vectors'").get())
+  const info = { pinned: names.has('pinned'), noteRefs, archived, noteVectors }
   schemas.set(db, info)
   return info
 }
 
 function schemaOf(db: DatabaseSync): DbSchema {
   return schemas.get(db) ?? inspectSchema(db)
-}
-
-function resolveInsideWorkspace(realCwd: string, candidate: string) {
-  const trimmed = candidate.trim()
-  if (!trimmed || isAbsolute(trimmed) || trimmed.split(/[\\/]/u).includes('..')) return
-  const referenced = resolve(realCwd, trimmed)
-  const rel = relative(realCwd, referenced)
-  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return
-  const realTarget = realpathSync(referenced)
-  const target = relative(realCwd, realTarget)
-  if (!target || target.startsWith('..') || isAbsolute(target)) return
-  const stat = lstatSync(realTarget)
-  if (!stat.isFile() || stat.size > MAX_CLIENT_FILE_BYTES) return
-  return { posixPath: rel.split(sep).join('/'), realTarget }
-}
-
-/** Hash validated regular workspace files strictly inside canonical `cwd`. */
-export function resolveClientFileRefs(cwd: string, paths: readonly string[]): ClientFileRef[] {
-  let realCwd: string
-  try { realCwd = realpathSync(cwd) } catch { return [] }
-  const refs: ClientFileRef[] = []
-  const seen = new Set<string>()
-  for (const candidate of paths) {
-    if (refs.length >= MAX_CLIENT_FILE_REFS) break
-    try {
-      const target = resolveInsideWorkspace(realCwd, candidate)
-      if (!target || seen.has(target.posixPath)) continue
-      const digest = createHash('sha256').update(readFileSync(target.realTarget)).digest('hex')
-      seen.add(target.posixPath)
-      refs.push({ path: target.posixPath, digest })
-    } catch { /* Missing, escaping or unreadable paths never block note writes. */ }
-  }
-  return refs
-}
-
-/** Flag referenced workspace files that are missing, modified, oversized, unreadable, or outside `cwd`. */
-export function detectClientStaleFiles(cwd: string, refs: readonly ClientFileRef[]): string[] {
-  if (!refs.length) return []
-  let realCwd: string
-  try { realCwd = realpathSync(cwd) } catch { return refs.map(ref => ref.path) }
-  const stale: string[] = []
-  for (const ref of refs) {
-    try {
-      const target = resolveInsideWorkspace(realCwd, ref.path)
-      if (!target || createHash('sha256').update(readFileSync(target.realTarget)).digest('hex') !== ref.digest) {
-        stale.push(ref.path)
-      }
-    } catch {
-      stale.push(ref.path)
-    }
-  }
-  return stale
 }
 
 function parseFileRefs(raw: unknown): ClientFileRef[] | undefined {
@@ -162,20 +123,27 @@ export function noteSession(client: Client, session: string, options?: StoreOpti
 }
 
 /** The model can consider lexical misses. Direct local recall requires a match. */
-export function rankNotes(rows: Note[], query: string, limit: number, mode: 'matches' | 'pool') {
+export function rankNotes<T extends Note & { vector?: number[] }>(
+  rows: T[], query: string, limit: number, mode: 'matches' | 'pool', vector?: number[],
+): T[] {
   const rank = prepareLinked(rows.map(row => ({ ...row, cue: '' })), stemEnglish, mode)
   const byKey = new Map(rows.map(row => [row.key, row]))
-  return rank(query, undefined, limit).map(hit => byKey.get(hit.key)!)
+  return rank(query, vector, limit).map(hit => byKey.get(hit.key)!)
 }
 
-export function open(client: Client, mode: 'read' | 'write' | 'existing', options?: StoreOptions) {
-  const root = join(homedir(), '.mindmem')
-  const shared = options?.sharedStore ?? process.env.MINDMEM_SHARED_STORE === '1'
+export function storeDir(): string {
+  return join(homedir(), '.mindmem')
+}
+
+export function open(client: Client | 'shared', mode: 'read' | 'write' | 'existing', options?: StoreOptions) {
+  const root = storeDir()
+  const shared = client === 'shared' || (options?.sharedStore ?? process.env.MINDMEM_SHARED_STORE === '1')
   const file = join(root, (shared ? 'shared' : client) + '.sqlite')
   const stat = lstatSync(file, { throwIfNoEntry: false })
   if (mode !== 'write' && !stat) return
-  if (mode === 'write') mkdirSync(root, { recursive: true, mode: 0o700 })
-  if (!lstatSync(root).isDirectory() || (stat && !stat.isFile())) {
+  if (mode === 'write') mkdirSync(root, { recursive: true, ...(process.platform !== 'win32' ? { mode: 0o700 } : {}) })
+  const rootStat = lstatSync(root)
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink() || (stat && (!stat.isFile() || stat.isSymbolicLink()))) {
     throw new Error('Unexpected MindMem storage path')
   }
   return new DatabaseSync(file, { readOnly: mode === 'read' })
@@ -212,6 +180,7 @@ export function change(
   if (request.action === 'forget') {
     const result = db.prepare('DELETE FROM notes WHERE project = ? AND key = ?').run(project, request.key)
     if (schema.noteRefs) db.prepare('DELETE FROM note_refs WHERE project = ? AND key = ?').run(project, request.key)
+    if (schema.noteVectors) db.prepare('DELETE FROM note_vectors WHERE project = ? AND key = ?').run(project, request.key)
     const archivedResult = schema.archived
       ? db.prepare('DELETE FROM archived_notes WHERE project = ? AND key = ?').run(project, request.key)
       : { changes: 0 }
@@ -224,10 +193,12 @@ export function change(
   }
   if (request.action === 'set') {
     const exists = db.prepare('SELECT session, pinned FROM notes WHERE project = ? AND key = ?').get(project, request.key)
-    if (learned && exists && (exists.pinned || !String(exists.session).startsWith('auto:'))) return 'Protected note.'
+    const activeTarget = exists ? { pinned: Boolean(exists.pinned), manual: !String(exists.session).startsWith('auto:') } : undefined
+    if (learned && !canAutoOverwrite(activeTarget)) return 'Protected note.'
     if (learned && !exists && schema.archived) {
       const archived = db.prepare('SELECT session FROM archived_notes WHERE project = ? AND key = ?').get(project, request.key)
-      if (archived && !String(archived.session).startsWith('auto:')) return 'Protected note.'
+      const archivedTarget = archived ? { manual: !String(archived.session).startsWith('auto:') } : undefined
+      if (!canAutoOverwrite(archivedTarget)) return 'Protected note.'
     }
     if (!exists) {
       const { n } = db.prepare('SELECT COUNT(*) AS n FROM notes WHERE project = ? AND pinned = 1').get(project) as { n: number }
@@ -291,6 +262,15 @@ export function change(
       SELECT rowid FROM notes WHERE project = ?
       ORDER BY pinned DESC, (time <= ?) DESC, time DESC, rowid DESC LIMIT -1 OFFSET 96
     )`).run(project, now)
+    if (schema.noteVectors) {
+      if (schema.archived) {
+        db.prepare(`DELETE FROM note_vectors WHERE project = ?
+          AND key NOT IN (SELECT key FROM notes WHERE project = ?)
+          AND key NOT IN (SELECT key FROM archived_notes WHERE project = ?)`).run(project, project, project)
+      } else {
+        db.prepare('DELETE FROM note_vectors WHERE project = ? AND key NOT IN (SELECT key FROM notes WHERE project = ?)').run(project, project)
+      }
+    }
     return 'Saved ' + request.key
   }
   if (request.action === 'pause') {
@@ -404,6 +384,50 @@ export function memory(client: Client, cwd: string, session: string, request: Re
       return format(withStaleFiles(cwd, hits), automatic)
     }
     return format(withStaleFiles(cwd, rows), false)
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * Semantic + lexical recall for clients without requiring a chat LLM.
+ * Hydrates / caches per-note vectors via an optional /v1/embeddings endpoint and falls back to lexical recall on error.
+ */
+export async function recallWithEmbeddings(
+  client: Client | 'shared',
+  cwd: string,
+  query: string,
+  options: StoreOptions | undefined,
+  budget: AbortSignal,
+  limit = 5,
+  automatic = true,
+): Promise<string> {
+  if (automatic && memoryAccess(query) === 'off') return ''
+  if (!automatic && (!validText(query) || sensitive(query))) return 'Refused a potentially sensitive note or query.'
+  const db = open(client, 'existing', options)
+  if (!db) return automatic ? '' : missing
+  const project = hash(cwd)
+  const now = Date.now()
+  try {
+    db.exec('PRAGMA busy_timeout = 1200')
+    if (db.prepare('SELECT 1 FROM paused WHERE project = ?').get(project)) return automatic ? '' : 'MindMem paused.'
+    const rows = read(db, project, now)
+    if (options?.archive) {
+      const activeKeys = new Set(rows.map(row => row.key))
+      rows.push(...readArchived(db, project, now).filter(row => !activeKeys.has(row.key)))
+    }
+    if (!rows.length) return automatic ? '' : missing
+    let queryVector: number[] | undefined
+    let rankedPool: (Note & { vector?: number[] })[] = rows
+    if (options?.embedding) {
+      const res = await syncAndHydrateVectors(
+        db, project, rows, options.embedding, query, AbortSignal.any([budget, AbortSignal.timeout(3000)]), true,
+      )
+      queryVector = res.queryVector
+      rankedPool = res.hydrated
+    }
+    const hits = rankNotes(rankedPool, query, limit, 'matches', queryVector)
+    return format(withStaleFiles(cwd, hits), automatic)
   } finally {
     db.close()
   }

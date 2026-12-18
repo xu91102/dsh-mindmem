@@ -5,7 +5,7 @@ if (!(major === 22 && minor >= 19 || major >= 24)) {
   console.error('FAIL Node.js 22.19+ (22.x) or 24+ required.')
   process.exitCode = 1
 } else {
-  process.umask(0o077)
+  if (process.platform !== 'win32') process.umask(0o077)
   try {
     const { main } = await import('./setup.ts')
     process.exitCode = await main(process.argv.slice(2))

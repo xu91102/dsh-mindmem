@@ -8,7 +8,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**Local-first project memory for AI coding assistants.** Save a test command, a release procedure or a lesson from an incident. When you start a new session, your assistant can find the relevant rule. You can inspect the original wording, correct it or forget it.
+**Zero-dependency, source-verified local project memory for AI coding assistants.** Save a test command, release workflow, or lesson from an incident once—across Claude Code, Codex, Cursor, Windsurf, Cline, Zed, and DeepSeek Harness. Recall exact original wordings, detect when referenced workspace files drift (`staleFiles`), audit or export rules cleanly, and run entirely on local SQLite with Node.js 22.19+ or 24+.
 
 [Quick start](#quick-start) · [Supported clients](#clients) · [Comparison with Mem0](#comparison) · [Paper and implementation](#paper) · [Apache 2.0](LICENSE)
 
@@ -21,7 +21,7 @@
 
 Recall, accuracy and search time cover 500 questions. Noise counts results outside the two labeled sources per question on 300 synthetic time and revision questions. Both found all 600 sources. MindMem returned 150 extra results out of 750 and Mem0 returned 5,400 out of 6,000. Extra results may still help. With both lists fixed at 20, overall recall was **97.56% vs 97.79%**. These figures describe the archived V13 configuration. The [code repair study](#comparison) found no consistent winner.
 
-**Claude Code, Codex and Cursor** · [Set up and check the hooks](plugins/mindmem/README.md#terminal) with `mindmem init` and `mindmem doctor` using Node.js alone.
+**Claude Code, Codex, Cursor & MCP clients** · Run `mindmem init`, `mindmem add`, `mindmem doctor`, `mindmem audit`, `mindmem export`, or `mindmem mcp` using Node.js alone ([terminal & MCP setup](plugins/mindmem/README.md#terminal)).
 
 ## Pick up a project in a fresh session
 
@@ -41,11 +41,11 @@ Memory grants no permission to run commands. DSH isolates projects by directory 
 
 | Client | Recall & extraction capabilities | Storage & sync | Get started |
 |---|---|---|---|
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Model selection and extraction, 10 engineering dimensions, source verification, separated vector/archive tables, optional embeddings and [checked Python repairs](docs/repair.md). | `$DSH_HOME/storages/mindmem.sqlite` | [Build and configure](docs/dsh.md) |
-| Claude Code and Codex | Manual notes with English-stemmed lexical recall by default. A private [universal config](plugins/mindmem/README.md#universal-memory-mode) (`endpoint`/`apiKeyEnv`) adds language-agnostic auto-learning and file staleness checks; an optional [repair profile](docs/repair.md) adds checked edits and correction at Stop. | `~/.mindmem/<client>.sqlite` (or opt-in `shared.sqlite`) | [Install from the marketplace](plugins/mindmem/README.md) |
-| Cursor | Manual `mindmem set/pin/forget` notes + recent 5 notes at `sessionStart` (cannot filter by prompt). | `~/.mindmem/cursor.sqlite` (or opt-in `shared.sqlite`) | [Install the local plugin](plugins/mindmem/README.md) |
+| Claude Code & Codex (Hooks) | Native hooks with English Porter stemming + optional OpenAI-compatible chat `endpoint` (auto-learning & dual-span `quotes`) + optional `/v1/embeddings` cross-language retrieval + workspace `staleFiles` drift detection. Optional [Python repair profile](docs/repair.md) loads dynamically when configured. | `~/.mindmem/<client>.sqlite` (or opt-in `shared.sqlite`) | [Install & CLI setup](plugins/mindmem/README.md) |
+| Cursor, Windsurf, Cline, Zed (`mindmem mcp`) | Zero-dependency stdio MCP server (`mindmem_recall`, `mindmem_remember`, `mindmem_list`, `mindmem_show`, `mindmem_forget`, `mindmem_status`), supporting optional `/v1/embeddings` cross-language search and `staleFiles`. Cursor also includes native `sessionStart` hooks. | `~/.mindmem/shared.sqlite` (default for MCP) | [Configure MCP](plugins/mindmem/README.md#mcp) |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Model selection and extraction, 10 engineering dimensions, source verification, separated v5 `vectors`/`archive` tables, optional embeddings and [checked Python repairs](docs/repair.md). | `$DSH_HOME/storages/mindmem.sqlite` | [Build and configure](docs/dsh.md) |
 
-By default clients keep separate databases and do not sync; opt-in `sharedStore` (`~/.mindmem/shared.sqlite`) shares notes across installed local clients. Claude Code and Codex save only explicit notes by default. Cursor always requires manual writes. Credential detection checks secret formats and assignments (e.g., `sk-...`, `password: ...`, `api_key=...`) without blocking engineering prose about `JWT token` or `bearer token`. After installation, send `mindmem status` as a chat message to check the hook. Then send `mindmem set check Cobalt requires pnpm verify` to save your first note.
+All adapters share the canonical zero-dependency policy and quotation engine in `plugins/mindmem/core/`. By default native hooks keep separate per-client databases (`--shared` or `sharedStore: true` shares `~/.mindmem/shared.sqlite`; `mindmem mcp` defaults to `shared.sqlite` so all MCP hosts interoperate). Credential detection checks secret formats and assignments (e.g., `sk-...`, `password: ...`, `api_key=...`) without blocking engineering prose about `JWT token` or `bearer token`. Run `mindmem doctor` in a project directory or send `mindmem status` in chat to verify setup.
 
 <a id="quick-start"></a>
 ## Quick start with DSH

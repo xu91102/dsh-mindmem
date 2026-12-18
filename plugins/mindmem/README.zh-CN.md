@@ -13,19 +13,39 @@ Claude Code 和 Codex 的提交钩子支持中英文任务提示和本次停用�
 <a id="terminal"></a>
 ## 终端初始化与诊断
 
-在 macOS 或 Linux 上，从仓库根目录执行第一行。如果使用[独立发布包](https://github.com/xu91102/dsh-mindmem/releases)，解压 `mindmem-v0.2.0.tar.gz` 后，在解压目录的上一级把第一行换成 `export PATH="$PWD/mindmem:$PATH"`。PATH 仅在当前终端生效。第二行切换到客户端实际打开的项目目录。
+在 macOS 或 Linux 上，从仓库根目录执行第一行。如果使用[独立发布包](https://github.com/xu91102/dsh-mindmem/releases)，解压 `mindmem-v0.3.0.tar.gz` 后，在解压目录的上一级把第一行换成 `export PATH="$PWD/mindmem:$PATH"`。PATH 仅在当前终端生效。第二行切换到客户端实际打开的项目目录。
 
 ```sh
 export PATH="$PWD/plugins/mindmem:$PATH"
 cd /path/to/your/project
-mindmem init
-mindmem doctor
+mindmem init          # 初始化第一个项目（可选 --all / --shared / --archive）
+mindmem add           # 在第二个仓库追加到 ~/.mindmem/config.json
+mindmem doctor        # 检查 SQLite、Hook、对话模型与向量端点
+mindmem audit         # 审查活跃/归档笔记与 staleFiles 过期文件
+mindmem export --pinned > MINDMEM.md
 ```
 
-- 直接回车即可在本地使用，也可执行 `mindmem init --local` 跳过交互。启用模型时，依次输入兼容 OpenAI 的 HTTPS 或回环 HTTP 地址、模型名和可选的环境变量名，例如 `OPENAI_API_KEY`。地址中不要带凭据或查询参数。密钥值只在客户端和终端的环境中设置。
-- 初始化仅为当前目录创建权限为 `0600` 的 `~/.mindmem/config.json`，保留已有文件。多个项目共用配置时参见[通用记忆模式](#universal-memory-mode)。命令不会更改客户端安装和信任设置。
-- `mindmem doctor` 检查 Node.js、SQLite、当前配置，并在临时主目录中实际运行三个客户端的内置 Hook。配置模型后还会发送一次可能计费的固定 JSON 测试请求，不含项目内容或记忆。用 `mindmem doctor --offline` 可跳过网络请求。检查失败时返回非零退出码。
-- 安装后，在客户端聊天框单独发送 `mindmem status`，确认客户端确实启用了 Hook。
+- 直接回车或使用 `mindmem init --local` 启用纯本地模式；在新项目中运行 `mindmem add`（或加 `--all` / `--shared` / `--archive`）即可扩展配置，无需手改 JSON。
+- `mindmem doctor` 检查 Node.js、SQLite、三端 Hook 以及配置好的对话/向量端点（非 `--offline` 时向已配置端点发送一条最小探测请求）。
+- `mindmem audit [--json] [--client ...]` 列出当前项目规则与 `staleFiles` 警示；`mindmem export [--format md|json] [--pinned]` 导出经过过滤的规则快照用于团队审阅。
+
+<a id="mcp"></a>
+## 零依赖 MCP 服务端（`mindmem mcp`）
+
+Cursor、Windsurf、Cline、Zed 等任意支持 stdio MCP 的客户端均可通过以下配置零依赖接入：
+
+```json
+{
+  "mcpServers": {
+    "mindmem": {
+      "command": "mindmem",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+提供 `mindmem_recall`、`mindmem_remember`、`mindmem_forget`、`mindmem_list`、`mindmem_show`、`mindmem_status` 六个工具，默认写入 `~/.mindmem/shared.sqlite`（传 `--client cursor|claude|codex` 可指定独立库）。
 
 ## 从本地仓库安装
 
@@ -74,8 +94,8 @@ mindmem search Atlas
 ### 助手能看到什么
 
 - Claude Code 和 Codex 默认在 `UserPromptSubmit` 使用支持英文词干还原的词法检索和相邻、关联记录补检候选，宿主模型判断适用性。
-- <a id="universal-memory-mode"></a>**通用记忆模式（无需 Python）：** 创建仅自己可读写的（`chmod 600`）`~/.mindmem/config.json`（或通过 `MINDMEM_CONFIG` 指定路径），配置 OpenAI 兼容的 `endpoint`（HTTPS 或回环 HTTP）、`model`、可选 `apiKeyEnv`（环境变量名，禁止明文写密钥）以及作用域（`root`、`projects` 或 `scope: "all"`）。即可在任意语言仓库启用模型筛选、跨两句原文（`quotes`）的自动提取、基于 `note_refs` 的工作区文件变更过期检测（`staleFiles`），以及可选的 `sharedStore` 与冷归档 `archive`。
-- 使用[私有 Python 修复配置](../../docs/repair.zh-CN.md)时，还会在 `Stop` 阶段运行回归检查与失败诊断。安装或升级后须复核两个钩子。
+- <a id="universal-memory-mode"></a>**通用记忆模式与可选 `/v1/embeddings`（无需 Python）：** 通过 `mindmem init` 创建 `~/.mindmem/config.json`（或指定 `MINDMEM_CONFIG`）。可配置 OpenAI 兼容对话 `endpoint` + `model` 启用模型筛选、跨两句原文（`quotes`）自动提取与 `staleFiles` 检测；也可单独或同时配置 `"embedding": { "endpoint": "http://127.0.0.1:11434/v1", "model": "nomic-embed-text" }`（可选 `apiKeyEnv`）开启零三方依赖的向量缓存（`note_vectors` SQLite BLOB）与跨语言混合召回，离线时自动回退词法排序。可选 `sharedStore: true` 与冷归档 `archive: true`。
+- 使用[私有 Python 修复配置](../../docs/repair.zh-CN.md)时，插件才按需动态加载 `repair-loop.ts` 在 `Stop` 阶段运行回归检查与失败诊断，不影响常规记忆主路径。安装或升级后须复核两个钩子。
 - Claude Code 和 Codex 识别到“不要保存”时取消待写入内容，仍允许本地只读召回。识别到“不要使用记忆”时也跳过召回。显式指定的 `apiKeyEnv` 缺失或为空时，不向模型发送请求。
 - Cursor 在 `sessionStart` 阶段载入最近最多 5 条记录。`beforeSubmitPrompt` 处理本地命令，不能把检索结果追加到这次提问里。更早的记录可以手动搜索。多根工作区跳过召回。
 - 两个客户端可在目标修复配置中用 `learnFrom` 单向授权同一客户端下的来源项目。模型可引用当前执行事件和成败记录给出建议，单条证据只支持提出待验证的问题。[数据范围和撤回](../../docs/repair.zh-CN.md#借用另一个项目的经验)。

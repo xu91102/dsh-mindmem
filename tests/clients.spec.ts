@@ -348,8 +348,10 @@ it('rejects insecure universal configs (non-loopback http, world-readable mode, 
     .toThrow('https or loopback')
   expect(() => loadClientConfig(writeCfg('literal.json', { scope: 'all', endpoint: 'https://example.com/v1', model: 'm', apiKey: 'sk-123' }), cwd))
     .toThrow('apiKeyEnv')
-  expect(() => loadClientConfig(writeCfg('perm.json', { scope: 'all', endpoint: 'https://example.com/v1', model: 'm' }, 0o644), cwd))
-    .toThrow('Unsafe config')
+  if (process.platform !== 'win32') {
+    expect(() => loadClientConfig(writeCfg('perm.json', { scope: 'all', endpoint: 'https://example.com/v1', model: 'm' }, 0o644), cwd))
+      .toThrow('Unsafe config')
+  }
   expect(() => loadClientConfig(writeCfg('secret.json', { scope: 'all', endpoint: 'https://example.com/v1', model: 'sk-proj-1234567890abcdef' }), cwd))
     .toThrow('Sensitive')
   const normalized = loadClientConfig(writeCfg('slash.json', { scope: 'all', endpoint: 'https://example.com/v1/chat/completions/', model: 'gpt-compatible' }), cwd)

@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { dimension, revision, type Slot } from './slots.ts'
 import { prepareSearch, type loadEncoder, type RankCache } from './retrieval.ts'
 import { sensitive } from '../plugins/mindmem/sensitive.ts'
+import { canAutoOverwrite, MAX_ARCHIVE_ENTRIES } from '../plugins/mindmem/core/policy.ts'
 
 export { sensitive } from '../plugins/mindmem/sensitive.ts'
 
@@ -107,7 +108,7 @@ export const spec = defineDomain({
   },
 })
 
-const MAX_ARCHIVE_PER_BUCKET = 512
+const MAX_ARCHIVE_PER_BUCKET = MAX_ARCHIVE_ENTRIES
 
 /**
  * Ignore attachments, model text, and injected context without filtering credentials.
@@ -327,8 +328,7 @@ export class Projects {
         ? archivedEntries.find(item => item.key === key && now - item.time <= this.maxAgeMs)
         : undefined
       const target = current ?? archivedCurrent
-      if (value && !value.manual && target
-        && (target.pinned || target.manual !== false || ((value.sourceKind === 'execution') !== (target.sourceKind === 'execution')))) {
+      if (value && !value.manual && !canAutoOverwrite(target, value.sourceKind)) {
         return false
       }
       if (previous ? (!target || revision(target) !== revision(previous)) : target !== undefined) {

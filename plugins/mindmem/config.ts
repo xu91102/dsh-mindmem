@@ -1,8 +1,9 @@
 /** Opt-in client memory configuration, decoupled from Python regression settings. */
 import { createHash } from 'node:crypto'
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs'
+import { lstatSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
+import { outside, readOwnerFile } from './core/policy.ts'
 import { sensitive } from './sensitive.ts'
 
 export interface Profile {
@@ -24,33 +25,23 @@ export interface ModelEndpoint {
   disableThinking: boolean
 }
 
+export interface EmbeddingEndpoint {
+  url: string
+  model: string
+  apiKeyEnv?: string
+}
+
 export interface ClientMemoryConfig {
   root: string
   digest: string
   model?: ModelEndpoint
+  embedding?: EmbeddingEndpoint
   repair?: Profile
   sharedStore?: boolean
   archive?: boolean
 }
 
-function outside(root: string, file: string) {
-  const path = relative(root, file)
-  return path === '..' || path.startsWith('..' + sep)
-}
-
-function readOwnerFile(path: string, limit: number): string {
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-  try {
-    const stat = fstatSync(fd)
-    if (!stat.isFile() || stat.size > limit || stat.nlink !== 1
-      || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) throw Error('Unsafe config file')
-    const bytes = readFileSync(fd)
-    if (bytes.length !== stat.size) throw Error('Unstable config file')
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
-  } finally { closeSync(fd) }
-}
-
-function normalizeEndpoint(raw: string): string {
+function normalizeEndpoint(raw: string, leaf: '/chat/completions' | '/embeddings' = '/chat/completions'): string {
   if (raw.length > 512) throw Error('Endpoint URL too long')
   const url = new URL(raw)
   if (url.username || url.password || url.hash) throw Error('Invalid endpoint URL')
@@ -59,9 +50,9 @@ function normalizeEndpoint(raw: string): string {
     throw Error('Endpoint must use https or loopback http')
   }
   const cleanPath = url.pathname.replace(/\/+$/u, '')
-  url.pathname = cleanPath.endsWith('/chat/completions')
+  url.pathname = cleanPath.endsWith(leaf)
     ? cleanPath
-    : cleanPath.endsWith('/v1') ? `${cleanPath}/chat/completions` : `${cleanPath}/v1/chat/completions`
+    : cleanPath.endsWith('/v1') ? `${cleanPath}${leaf}` : `${cleanPath}/v1${leaf}`
   return url.toString()
 }
 
@@ -95,6 +86,10 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
   const raw = parsed as Record<string, unknown>
   for (const forbidden of ['apiKey', 'api_key', 'token', 'secret', 'password']) {
     if (Object.hasOwn(raw, forbidden)) throw Error('Use apiKeyEnv instead of literal credentials')
+    if (raw.embedding && typeof raw.embedding === 'object' && !Array.isArray(raw.embedding)
+      && Object.hasOwn(raw.embedding as Record<string, unknown>, forbidden)) {
+      throw Error('Use apiKeyEnv instead of literal credentials')
+    }
   }
   if (sensitive(JSON.stringify({ ...raw, test: undefined }))) {
     throw Error('Sensitive credentials are not allowed in config')
@@ -154,11 +149,28 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
     model = { url, model: raw.model.trim(), ...(raw.apiKeyEnv ? { apiKeyEnv: raw.apiKeyEnv } : {}), disableThinking }
   }
 
+  let embedding: EmbeddingEndpoint | undefined
+  if (raw.embedding !== undefined) {
+    if (!raw.embedding || typeof raw.embedding !== 'object' || Array.isArray(raw.embedding)) {
+      throw Error('Invalid embedding config')
+    }
+    const emb = raw.embedding as Record<string, unknown>
+    if (typeof emb.endpoint !== 'string') throw Error('Invalid embedding endpoint')
+    if (typeof emb.model !== 'string' || !emb.model.trim() || emb.model.length > 160) throw Error('Invalid embedding model')
+    if (emb.apiKeyEnv !== undefined && !validKeyEnv(emb.apiKeyEnv)) throw Error('Invalid embedding apiKeyEnv')
+    embedding = {
+      url: normalizeEndpoint(emb.endpoint, '/embeddings'),
+      model: emb.model.trim(),
+      ...(emb.apiKeyEnv ? { apiKeyEnv: emb.apiKeyEnv } : {}),
+    }
+  }
+
   const repair = hasRepair ? repairProfile(target, root, raw, model) : undefined
   return {
     root,
     digest: createHash('sha256').update(rawText).digest('hex'),
     ...(model ? { model } : {}),
+    ...(embedding ? { embedding } : {}),
     ...(repair ? { repair } : {}),
     ...(sharedStore !== undefined ? { sharedStore } : {}),
     ...(archive !== undefined ? { archive } : {}),

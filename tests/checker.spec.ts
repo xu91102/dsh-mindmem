@@ -27,11 +27,13 @@ it('refuses project settings, different roots, insecure permissions and symlinks
   expect(() => loadProfile(inside, root)).toThrow()
   expect(() => loadProfile(path, tmpdir())).toThrow()
   const profile = loadProfile(path, root)
-  chmodSync(path, 0o644)
-  expect(() => loadProfile(path, root)).toThrow()
-  rmSync(subject)
-  symlinkSync(path, subject)
-  await expect(runCheck(profile)).rejects.toThrow()
+  if (process.platform !== 'win32') {
+    chmodSync(path, 0o644)
+    expect(() => loadProfile(path, root)).toThrow()
+    rmSync(subject)
+    symlinkSync(path, subject)
+    await expect(runCheck(profile)).rejects.toThrow()
+  }
 })
 
 it('requires explicit, disjoint source roots and external profile paths', () => {

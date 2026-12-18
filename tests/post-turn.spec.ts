@@ -437,7 +437,7 @@ it('AC-4: protects pinned/manual/user entries from execution overwrite, deduplic
   })
 })
 
-it('rechecks the referenced symlink on retarget, deletion and workspace escape', async () => {
+it.skipIf(process.platform === 'win32')('rechecks the referenced symlink on retarget, deletion and workspace escape', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lesson-links-'))
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
   const root = join(dir, 'project')
@@ -471,7 +471,11 @@ it('AC-5: tracks workspace fileRefs inside cwd, rejects escaping symlinks, and f
   const scriptPath = join(env.dir, 'scripts/helper.mjs')
   mkdirSync(dirname(scriptPath), { recursive: true })
   writeFileSync(scriptPath, 'console.log("v1")\n')
-  symlinkSync(join(outsideFile, 'secret.txt'), join(env.dir, 'escaped-link.txt'))
+  try {
+    symlinkSync(join(outsideFile, 'secret.txt'), join(env.dir, 'escaped-link.txt'))
+  } catch (error) {
+    if (process.platform !== 'win32') throw error
+  }
   registerShellTool(env.ctx, () => 'v1 ok')
 
   vi.spyOn(env.adapter, 'stream').mockImplementation(async function* (options) {

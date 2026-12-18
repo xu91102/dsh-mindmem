@@ -1,4 +1,4 @@
-import type { Config } from './index.ts'
+import type { Config } from './config.ts'
 import { memoryAccess } from '../plugins/mindmem/intent.ts'
 export { privateInput, declinesMemory } from '../plugins/mindmem/privacy.ts'
 

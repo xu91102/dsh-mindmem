@@ -7,7 +7,8 @@ import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { z } from 'zod'
 import type { PatchReview } from './investigation.ts'
 import type { HistoricalPatch, RejectedEdit } from './patch.ts'
-import type { Config } from './index.ts'
+import type { Config } from './config.ts'
+import { resolveVerbatimMatch } from '../plugins/mindmem/core/quotes.ts'
 import { devDimensions, dimension, group, legacyDimensions, normalizeDimension, project, type Slot } from './slots.ts'
 import { directText, sensitive, factSchema, keySchema, type MindMemEntry } from './state.ts'
 
@@ -141,29 +142,12 @@ function normalizeRemember(
   const slot = slotParsed.success ? slotParsed.data : undefined
   const cue = raw.cue.trim()
   if (!cue) return
-  if (raw.quote !== undefined) {
-    if (!task.includes(raw.quote)) return
-    return { key: candidateKey, kind, ...(slot ? { slot } : {}), cue, quote: raw.quote }
+  const match = resolveVerbatimMatch(task, raw.quote, raw.quotes)
+  if (!match) return
+  return {
+    key: candidateKey, kind, ...(slot ? { slot } : {}), cue, quote: match.quote,
+    ...(match.spans ? { spans: match.spans } : {}),
   }
-  if (raw.quotes?.length === 2) {
-    const [a, b] = raw.quotes
-    if (!a || !b || a === b) return
-    const posA = task.indexOf(a)
-    const posB = task.indexOf(b)
-    if (posA < 0 || posB < 0) return
-    const first = posA <= posB ? { text: a, start: posA } : { text: b, start: posB }
-    const second = posA <= posB ? { text: b, start: posB } : { text: a, start: posA }
-    if (first.start + first.text.length > second.start) return
-    return {
-      key: candidateKey, kind, ...(slot ? { slot } : {}), cue,
-      quote: `${first.text} … ${second.text}`,
-      spans: [
-        { start: first.start, length: first.text.length },
-        { start: second.start, length: second.text.length },
-      ],
-    }
-  }
-  return
 }
 
 function identifier(channel: 'S' | 'V') {

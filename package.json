@@ -1,8 +1,8 @@
 {
   "name": "dsh-mindmem",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Source-linked project memory for DeepSeek Harness",
+  "description": "Zero-dependency, source-verified local project memory for AI coding assistants and DeepSeek Harness",
   "license": "Apache-2.0",
   "repository": "github:xu91102/dsh-mindmem",
   "type": "module",

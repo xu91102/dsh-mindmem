@@ -8,7 +8,7 @@
 
 [English](README.md) · **简体中文**
 
-**给 AI 编程助手的本地项目记忆插件。** 把测试命令、发布流程和踩过的坑留在项目里。下次打开新会话，助手可以找到相关约定，你也能查看原话、纠正旧规则，或让它忘掉某条记忆。
+**零三方依赖、原文可溯源的 AI 编程助手本地项目记忆插件。** 支持 Claude Code、Codex、Cursor、Windsurf、Cline、Zed 与 DeepSeek Harness。只靠 Node.js 22.19+ / 24+ 与内置 SQLite 即可保存测试命令、发布流程和排障经验，自动检测工作区关联文件变更（`staleFiles`），并支持审计、导出与可选跨语言向量召回。
 
 [快速开始](#quick-start) · [支持的客户端](#clients) · [与 Mem0 实测对比](#comparison) · [论文与实现](#paper) · [Apache 2.0](LICENSE)
 
@@ -21,7 +21,7 @@
 
 召回率、答案准确率和检索耗时统计了 500 道题。噪音率只统计其中 300 道合成时间与更新题，每题标注两条证据，双方都找全了 600 条。MindMem 返回的 750 条中有 150 条未被标注，Mem0 返回的 6,000 条中有 5,400 条未被标注。这些额外结果也可能有用。双方都固定返回 20 条时，总体召回率为 **97.56% 和 97.79%**。表中数据来自 V13 历史配置。[代码修复评测](#comparison)暂未显示稳定领先。
 
-**Claude Code、Codex 和 Cursor** 只需 Node.js 即可在终端运行 `mindmem init` 和 `mindmem doctor`，[配置并检查 Hook](plugins/mindmem/README.zh-CN.md#terminal)。
+**Claude Code、Codex、Cursor 与 MCP 客户端** 只需 Node.js 即可在终端运行 `mindmem init`、`mindmem add`、`mindmem doctor`、`mindmem audit`、`mindmem export` 与 `mindmem mcp`（[查看终端与 MCP 配置](plugins/mindmem/README.zh-CN.md#terminal)）。
 
 ## 换个会话，接着做同一个项目
 
@@ -41,11 +41,11 @@ Atlas 通过 Cobalt 发布，团队把验证命令写在 Cobalt 的说明里。�
 
 | 客户端 | 召回与提取能力 | 存储与同步 | 安装与使用 |
 |---|---|---|---|
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 模型筛选和提取、10 个工程维度、原文核验、独立向量/归档表、可选向量检索与 [Python 补丁验证](docs/repair.zh-CN.md)。 | `$DSH_HOME/storages/mindmem.sqlite` | [构建与配置](docs/dsh.zh-CN.md) |
-| Claude Code、Codex | 默认手动管理与支持英文词干还原的词法召回。使用[通用记忆配置](plugins/mindmem/README.zh-CN.md#universal-memory-mode)（`endpoint`/`apiKeyEnv`）可启用跨语言自动提取、模型筛选与文件变更过期检查；可选[修复配置](docs/repair.zh-CN.md)提供回归检查与失败纠正。 | `~/.mindmem/<client>.sqlite`（或可选 `shared.sqlite`） | [从插件市场安装](plugins/mindmem/README.zh-CN.md) |
-| Cursor | 仅主动 `mindmem set/pin/forget` 笔记 + 会话开始载入最近最多 5 条（不能按后续提问过滤）。 | `~/.mindmem/cursor.sqlite`（或可选 `shared.sqlite`） | [安装本地插件](plugins/mindmem/README.zh-CN.md) |
+| Claude Code、Codex（Hooks） | 默认支持英文 Porter 词干词法召回；可选 OpenAI 兼容对话 `endpoint`（自动学习 + 双片段 `quotes`）与可选 `/v1/embeddings` 跨语言检索，自动标出 `staleFiles`。可选 [Python 补丁验证](docs/repair.zh-CN.md)按需动态加载。 | `~/.mindmem/<client>.sqlite`（或可选 `shared.sqlite`） | [安装与 CLI 配置](plugins/mindmem/README.zh-CN.md) |
+| Cursor、Windsurf、Cline、Zed（`mindmem mcp`） | 零依赖 stdio MCP 服务端（提供 `mindmem_recall`、`mindmem_remember`、`mindmem_list`、`mindmem_show`、`mindmem_forget`、`mindmem_status`），支持可选 `/v1/embeddings` 与 `staleFiles`。Cursor 另提供原生 `sessionStart` 钩子。 | `~/.mindmem/shared.sqlite`（MCP 默认共享） | [配置 MCP](plugins/mindmem/README.zh-CN.md#mcp) |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 模型筛选和提取、10 个工程维度、原文核验、v5 独立向量/归档表、可选向量检索与 [Python 补丁验证](docs/repair.zh-CN.md)。 | `$DSH_HOME/storages/mindmem.sqlite` | [构建与配置](docs/dsh.zh-CN.md) |
 
-默认情况下各客户端独立存储、互不同步；显式开启 `sharedStore` 后可共享 `~/.mindmem/shared.sqlite`。Claude Code 和 Codex 默认只保存手动笔记，Cursor 只支持手动写入。敏感信息过滤改用凭据格式与赋值模式检测（如 `sk-...`、`password: ...`、`api_key=...`），不会误伤讨论 `JWT token` 或 `bearer token` 的正常开发对话。安装后在聊天框单独发送 `mindmem status` 检查插件，再用 `mindmem set check Cobalt 发布前需要运行 pnpm verify` 保存第一条笔记。
+所有端共享 `plugins/mindmem/core/` 中的统一安全策略与逐字引用核心。默认情况下原生 Hook 按客户端隔离（开启 `--shared` 或 `sharedStore: true` 共享 `~/.mindmem/shared.sqlite`；`mindmem mcp` 默认读写 `shared.sqlite` 实现多编辑器互通）。敏感信息过滤采用凭据格式与赋值检测，不会误伤 `JWT token` 或 `bearer token` 等正常开发讨论。可在项目终端运行 `mindmem doctor` 或在聊天框发送 `mindmem status` 验证启用状态。
 
 <a id="quick-start"></a>
 ## 快速开始 · DSH
