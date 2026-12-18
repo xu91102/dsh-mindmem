@@ -41,6 +41,10 @@ mindmem export --pinned
 - `mindmem doctor` checks Node.js, SQLite, the active configuration, each bundled hook in a disposable home, and any configured chat or embedding endpoint (sending one synthetic probe per configured endpoint; use `mindmem doctor --offline` to skip network requests).
 - `mindmem audit [--json] [--client ...]` inspects saved active and archived rules with `staleFiles` flags, while `mindmem export [--format md|json] [--pinned]` exports non-sensitive active rules for human review.
 
+**Troubleshooting.** Run `mindmem doctor --offline` to check the installation without contacting a model. Hook and MCP diagnostics go to stderr with the operation and a short category. Check the configured path for `ENOENT`, permissions for `EACCES` or `UNSAFE_FILE`, and encoding or JSON for `INVALID_DATA`. A broken explicit configuration blocks automatic memory access for that request. Optional embedding failures still allow local retrieval after checking pause state and note revisions.
+
+If stored file references or a checked repair cannot be decoded, automatic recall skips the record. Use `mindmem audit --json` to find the `unverified` flag. You can still inspect or remove the note manually. An unreadable database causes audit and export to exit with an error.
+
 <a id="mcp"></a>
 ## Zero-dependency MCP server (`mindmem mcp`)
 

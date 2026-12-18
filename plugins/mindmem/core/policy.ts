@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync, type Stats } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { readFailure, warn, warnWorkspaceProbe } from './diagnostics.ts'
 
 export const RETENTION_MS = 90 * 86400000
 export const MAX_ARCHIVE_ENTRIES = 512
@@ -34,20 +35,28 @@ export function isOwnerOnlyDir(stat: Stats): boolean {
   return stat.uid === process.getuid?.() && (stat.mode & 0o022) === 0
 }
 
+class UnsafeConfig extends Error {
+  readonly code = 'UNSAFE_FILE'
+  constructor() { super('Unsafe config file') }
+}
+
 /** Read a small UTF-8 file strictly owned by the current user and never via symlink. */
 export function readOwnerFile(path: string, limit: number): string {
-  const linkStat = lstatSync(path)
-  if (linkStat.isSymbolicLink()) throw Error('Unsafe config file')
-  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0)
-  const fd = openSync(path, flags)
+  let fd: number | undefined
   try {
+    if (lstatSync(path).isSymbolicLink()) throw new UnsafeConfig()
+    const flags = constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0)
+    fd = openSync(path, flags)
     const stat = fstatSync(fd)
-    if (!isOwnerOnlyFile(stat) || stat.size > limit) throw Error('Unsafe config file')
+    if (!isOwnerOnlyFile(stat) || stat.size > limit) throw new UnsafeConfig()
     const bytes = readFileSync(fd)
-    if (bytes.length !== stat.size) throw Error('Unstable config file')
+    if (bytes.length !== stat.size) throw readFailure('Config', { code: 'FILE_CHANGED' })
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch (error) {
+    if (error instanceof UnsafeConfig) throw error
+    throw readFailure('Config', error)
   } finally {
-    closeSync(fd)
+    if (fd !== undefined) closeSync(fd)
   }
 }
 
@@ -78,7 +87,7 @@ function resolveInsideWorkspace(realCwd: string, candidate: string) {
 /** Hash validated regular workspace files strictly inside canonical `cwd`. */
 export function resolveWorkspaceFileRefs(cwd: string, paths: readonly string[]): WorkspaceFileRef[] {
   let realCwd: string
-  try { realCwd = realpathSync(cwd) } catch { return [] }
+  try { realCwd = realpathSync(cwd) } catch (error) { warn('workspace file', error); return [] }
   const refs: WorkspaceFileRef[] = []
   const seen = new Set<string>()
   for (const candidate of paths) {
@@ -89,7 +98,9 @@ export function resolveWorkspaceFileRefs(cwd: string, paths: readonly string[]):
       const digest = createHash('sha256').update(readFileSync(target.realTarget)).digest('hex')
       seen.add(target.posixPath)
       refs.push({ path: target.posixPath, digest })
-    } catch { /* Missing, escaping or unreadable paths never block note writes. */ }
+    } catch (error) {
+      warnWorkspaceProbe(error)
+    }
   }
   return refs
 }
@@ -98,7 +109,10 @@ export function resolveWorkspaceFileRefs(cwd: string, paths: readonly string[]):
 export function detectWorkspaceStaleFiles(cwd: string, refs: readonly WorkspaceFileRef[]): string[] {
   if (!refs.length) return []
   let realCwd: string
-  try { realCwd = realpathSync(cwd) } catch { return refs.map(ref => ref.path) }
+  try { realCwd = realpathSync(cwd) } catch (error) {
+    warn('workspace file', error)
+    return refs.map(ref => ref.path)
+  }
   const stale: string[] = []
   for (const ref of refs) {
     try {
@@ -106,7 +120,8 @@ export function detectWorkspaceStaleFiles(cwd: string, refs: readonly WorkspaceF
       if (!target || createHash('sha256').update(readFileSync(target.realTarget)).digest('hex') !== ref.digest) {
         stale.push(ref.path)
       }
-    } catch {
+    } catch (error) {
+      warnWorkspaceProbe(error)
       stale.push(ref.path)
     }
   }

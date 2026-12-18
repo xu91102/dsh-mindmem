@@ -4,6 +4,7 @@ import { linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { failureCode, warn } from './core/diagnostics.ts'
 import { root } from './layout.ts'
 import { formatAudit, formatExport, parseStoreTarget } from './audit.ts'
 import { defaultConfigPath, loadClientConfig, validKeyEnv } from './config.ts'
@@ -65,12 +66,14 @@ function ensureSafeConfigDir(cwd: string, path: string): boolean {
   return true
 }
 
+class UnsafeDirectory extends Error {}
+
 function writeAtomicConfig(cwd: string, path: string, body: Record<string, unknown>, overwrite: boolean) {
   const folder = dirname(path)
   mkdirSync(folder, { recursive: true, ...(process.platform !== 'win32' ? { mode: 0o700 } : {}) })
   const stat = lstatSync(folder)
   if (!isOwnerOnlyDir(stat)) {
-    throw Error('Expected an owned, non-symlink ~/.mindmem directory without group or public write access.')
+    throw new UnsafeDirectory()
   }
   const scratch = mkdtempSync(join(folder, '.init-'))
   try {
@@ -101,8 +104,8 @@ async function init(cwd: string, flags: Set<string>) {
   try {
     writeAtomicConfig(cwd, path, payload, false)
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith('Expected an owned')) {
-      console.error('FAIL ' + error.message)
+    if (error instanceof UnsafeDirectory) {
+      console.error('FAIL Expected an owned, non-symlink ~/.mindmem directory without group or public write access.')
       return 1
     }
     throw error
@@ -217,7 +220,7 @@ async function doctor(cwd: string, offline: boolean) {
       try {
         await probeHook(host, home)
         console.log('OK ' + host + ' bundled hooks')
-      } catch { fail(host + ' hooks. Check the plugin files and Node.js installation.') }
+      } catch (error) { fail(host + ' hooks. Check the plugin files and Node.js installation. (' + failureCode(error) + ')') }
     }))
   } finally {
     rmSync(home, { recursive: true, force: true })
@@ -244,7 +247,10 @@ async function doctor(cwd: string, offline: boolean) {
     else {
       const { ask } = await import('./llm.ts')
       const reply = await ask(model, 'Reply with the JSON object {"ok":true} only.', { probe: 'mindmem' },
-        AbortSignal.timeout(6000)).catch(() => undefined)
+        AbortSignal.timeout(6000)).catch((error: unknown) => {
+          warn('model', error)
+          return undefined
+        })
       if (reply?.ok === true) console.log('OK Endpoint returned the test JSON')
       else fail('Endpoint probe failed. Check URL, model, authentication and JSON response support.')
     }
@@ -253,13 +259,26 @@ async function doctor(cwd: string, offline: boolean) {
       if (offline) console.log('SKIP Embedding endpoint (offline)')
       else if (embedding.apiKeyEnv && !process.env[embedding.apiKeyEnv]?.trim()) fail('Embedding credential missing. Set the configured environment variable.')
       else {
-        const vecs = await encodeTexts(embedding, ['mindmem'], AbortSignal.timeout(6000)).catch(() => undefined)
+        const vecs = await encodeTexts(embedding, ['mindmem'], AbortSignal.timeout(6000)).catch((error: unknown) => {
+          warn('embeddings', error)
+          return undefined
+        })
         if (vecs?.[0]) console.log('OK Embedding endpoint returned a normalized vector')
         else fail('Embedding endpoint probe failed. Check URL, model and authentication.')
       }
     }
-  } catch { fail('Config unavailable. Check project scope, owner, permissions (0600) and JSON fields.') }
+  } catch (error) { fail('Config unavailable. Check project scope, owner, permissions (0600) and JSON fields. (' + failureCode(error) + ')') }
   return Number(failed)
+}
+
+function printReport(report: () => string): number {
+  try {
+    console.log(report())
+    return 0
+  } catch (error) {
+    console.error('FAIL Unable to read local memory storage. (' + failureCode(error) + ')')
+    return 1
+  }
 }
 
 function parseClientOption(rest: string[]): { client?: ReturnType<typeof parseStoreTarget>; rest: string[] } | undefined {
@@ -304,12 +323,14 @@ export async function main(args: string[]) {
     if (!parsedClient) { console.error(usage); return 2 }
     let cfg
     try { cfg = loadClientConfig(process.env.MINDMEM_AGENT_PROFILE || process.env.MINDMEM_CONFIG, cwd) }
-    catch { console.error('FAIL Config unavailable. Check project scope, owner, permissions (0600) and JSON fields.'); return 1 }
+    catch (error) {
+      console.error('FAIL Config unavailable. Check project scope, owner, permissions (0600) and JSON fields. (' + failureCode(error) + ')')
+      return 1
+    }
     if (command === 'audit') {
       const flags = parseFlags(parsedClient.rest, ['--json'])
       if (!flags) { console.error(usage); return 2 }
-      console.log(formatAudit(cwd, cfg, { json: flags.has('--json'), client: parsedClient.client }))
-      return 0
+      return printReport(() => formatAudit(cwd, cfg, { json: flags.has('--json'), client: parsedClient.client }))
     }
     let fmt: 'md' | 'json' = 'md'
     let pinnedOnly = false
@@ -325,8 +346,7 @@ export async function main(args: string[]) {
         return 2
       }
     }
-    console.log(formatExport(cwd, cfg, { format: fmt, pinnedOnly, client: parsedClient.client }))
-    return 0
+    return printReport(() => formatExport(cwd, cfg, { format: fmt, pinnedOnly, client: parsedClient.client }))
   }
 
   if (command === 'doctor') {
@@ -342,8 +362,8 @@ export async function main(args: string[]) {
     console.log('OK Node.js ' + process.version)
     console.log('OK SQLite ' + sqliteVersion)
     try { return await init(cwd, flags) }
-    catch {
-      console.error('FAIL Setup cancelled or invalid. Check endpoint, model, variable name and file permissions.')
+    catch (error) {
+      console.error('FAIL Setup cancelled or invalid. Check endpoint, model, variable name and file permissions. (' + failureCode(error) + ')')
       return 1
     }
   }
@@ -353,8 +373,8 @@ export async function main(args: string[]) {
     console.log('OK Node.js ' + process.version)
     console.log('OK SQLite ' + sqliteVersion)
     try { return addProject(cwd, flags) }
-    catch {
-      console.error('FAIL Unable to update ~/.mindmem/config.json. Check file permissions and scope.')
+    catch (error) {
+      console.error('FAIL Unable to update ~/.mindmem/config.json. Check file permissions and scope. (' + failureCode(error) + ')')
       return 1
     }
   }

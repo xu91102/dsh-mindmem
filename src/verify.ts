@@ -16,6 +16,7 @@ import {
 import type { Choice, Evidence } from './reasoner.ts'
 import { effectiveEdit, locateBlock, readPatchReceipt } from './repair.ts'
 import { directText, fingerprint, isPatch, sensitive, type MindMemEntry } from './state.ts'
+import { failureCode, warn } from '../plugins/mindmem/core/diagnostics.ts'
 import { digest, loadProfile, source as checkedSource, windowOf } from '../plugins/mindmem/check.ts'
 import { failedCheck } from '../plugins/mindmem/transfer.ts'
 
@@ -136,7 +137,8 @@ export function readCheckerSource(link: { root: string; profile: string }): Chec
     const peer = loadProfile(link.profile, link.root)
     if (peer.root !== link.root) return
     return { check: digest(JSON.stringify(peer)), file: peer.file, content: digest(checkedSource(peer)) }
-  } catch {
+  } catch (error) {
+    warn('repair source', error)
     // An unavailable or invalid peer cannot authorize a cross-project interpretation.
     return
   }
@@ -234,7 +236,10 @@ export async function verify(
               if (profile?.file === edit.file && call.data.name === 'mindmem_check' && receipt.verified && receipt.removed) {
                 matchingRange = locateBlock(windowOf(checkedSource(profile), profile.line), edit.patch, receipt.removed)
               }
-            } catch { sameCheck = false } // No current evidence for an old or inaccessible host profile.
+            } catch (error) {
+              ctx.logger.warn('mindmem: checker profile or source unavailable (' + failureCode(error) + ')')
+              sameCheck = false
+            }
           }
           if (receipt.verified) successfulCalls.add(patchDigest(call.data.name, edit, receipt.check, receipt.candidate))
           patchReview = receipt.review
@@ -291,8 +296,9 @@ export async function verify(
       const staleFiles = item.fileRefs?.length ? await detectStaleFiles(cwd, item.fileRefs) : []
       return { ...item, quote, ...(staleFiles.length ? { staleFiles } : {}) }
     }
-  } catch {
+  } catch (error) {
     signal.throwIfAborted()
+    ctx.logger.warn('mindmem: skipping unverifiable evidence (' + failureCode(error) + ')')
     return undefined
   }
 }
@@ -334,9 +340,10 @@ export async function verifyAll(
           results[idx] = await verify(ctx, cwd, entry, signal, tools, failures, peer, obs)
         }))
       }
-    } catch {
+    } catch (error) {
       signal.throwIfAborted()
-      // An unavailable source cannot authorize any rows from this group.
+      ctx.logger.warn('mindmem: session evidence unavailable (' + failureCode(error) + ')')
+      for (const [idx] of rows) results[idx] = undefined
     }
   }
   for (let i = 0; i < singles.length; i += concurrency) {

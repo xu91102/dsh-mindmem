@@ -41,6 +41,10 @@ mindmem export --pinned
 - `mindmem doctor` 检查 Node.js、SQLite、三端 Hook 以及配置好的对话/向量端点（非 `--offline` 时向已配置端点发送一条最小探测请求）。
 - `mindmem audit [--json] [--client ...]` 列出当前项目规则与 `staleFiles` 警示；`mindmem export [--format md|json] [--pinned]` 导出经过过滤的规则快照用于团队审阅。
 
+**故障排查。** 运行 `mindmem doctor --offline` 可在不连接模型的情况下检查安装。Hook 和 MCP 将操作名与错误类别写入标准错误流。遇到 `ENOENT` 先检查路径，`EACCES`、`UNSAFE_FILE` 检查权限和文件归属，`INVALID_DATA` 检查编码或 JSON。显式配置无效时，本次请求会停用自动记忆。可选向量服务或缓存不可用时，核对项目暂停状态和记录版本后仍可使用本地召回。
+
+文件引用或修复记录损坏时，自动召回会跳过该条。用 `mindmem audit --json` 查看 `unverified` 标记，仍可手动查看或删除记录。数据库无法读取时，审计和导出会报错退出。
+
 <a id="mcp"></a>
 ## 零依赖 MCP 服务端（`mindmem mcp`）
 

@@ -98,7 +98,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 <a id="understand-the-implementation"></a>
 ## 实现原理
 
-要启用向量排序，请从 [BGE-small-zh 固定版本](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/75c43b069aac4d136ba6bc1122f995fedcfd2781) 取得 `tokenizer.json`、`tokenizer_config.json` 和 `onnx/model_quantized.onnx`，按文件名平放到模型目录。插件核对每个文件的摘要，在本地运行 ONNX。目录无效时启动报错。缺少向量的旧记录仍会参与关键词匹配。
+要启用向量排序，请从 [BGE-small-zh 固定版本](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/75c43b069aac4d136ba6bc1122f995fedcfd2781) 取得 `tokenizer.json`、`tokenizer_config.json` 和 `onnx/model_quantized.onnx`，按文件名平放到模型目录。插件核对每个文件的摘要，在本地运行 ONNX。显式配置的模型文件不可读或校验失败会阻止启动，诊断信息不包含文件路径。只用关键词检索时，取消本地模型目录设置并关闭语义服务。缺少向量的旧记录仍会参与关键词匹配。
 
 每轮成功后，串行队列为摘录生成向量（按记录版本独立存入 `vectors` 表，读取时兼容旧版 v1–v4 内联向量），跳过原文完全相同的自动新增建议，并清理本次写入层的未固定过期记录；达到上限时按 `pinned` > `manual` > 自动提取的优先级裁剪（开启 `archiveEvicted` 时将未过期淘汰条目转入冷归档）。跨表迁移前，插件在 `undo` 中保存两张表的原记录。重启后先恢复未完成的迁移并清理孤立向量，再提供读取。关闭归档召回后，显式替换和删除仍会清理对应的归档副本。读取和关闭会等待队列完成。过期的修改请求无法覆盖较新的记录。启用 `semanticPort` 时，插件按实例维护 LRU 向量缓存，避免每轮对未变更的原话重复计算向量。插件根据向量相似度和每条记录覆盖的查询词比例排序，再进行选择。查询词在可见记录中出现得越少，权重就越高。人工检索保留直接匹配和同分时优先使用近期记录的规则。自动召回会以有界并发批量核验原文事件，从初检匹配的记录向外补查一轮。相邻来源按同一会话内可见记录的先后顺序确定。每条记录只使用最强的关联信号，补查结果不会继续扩散。注入前还会复查记录版本。
 

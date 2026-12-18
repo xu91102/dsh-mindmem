@@ -1,6 +1,7 @@
 /** Optional client-side learning lease coordinator. Delegates universal vs dynamically loaded repair mode. */
 import type { DatabaseSync } from 'node:sqlite'
 import { loadClientConfig, type ClientMemoryConfig } from './config.ts'
+import { warn } from './core/diagnostics.ts'
 import { memoryAccess } from './intent.ts'
 import { safe } from './llm.ts'
 import { hash, initialize, noteSession, open, transaction, type Client } from './store.ts'
@@ -49,6 +50,7 @@ export async function learn(
   const mode = !cancel && !stop && config?.model ? 'write' : 'existing'
   const db = open(client, mode, { sharedStore })
   if (!db) return fallback
+  let claim: string | undefined
   try {
     db.exec('PRAGMA busy_timeout = 1200')
     if (mode === 'existing' && !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='turns'").get()) return fallback
@@ -72,12 +74,20 @@ export async function learn(
       const data = lookup()
       clear()
       if (!active() || (stop && typeof data !== 'string')) return
-      const parsed = stop ? JSON.parse(String(data)) as Record<string, unknown> & { settings: string; proposal?: Proposal } : { settings }
-      if (parsed.settings !== settings) return
+      let parsed: Record<string, unknown> & { settings: string; proposal?: Proposal } = { settings }
+      if (stop) {
+        // Commit the revocation even when the pending row cannot be decoded.
+        try { parsed = JSON.parse(String(data)) } catch (error) {
+          warn('pending turn', error)
+          return
+        }
+        if (parsed?.settings !== settings) return
+      }
       save(ticket)
       return parsed
     })
     if (!previous) return {}
+    claim = ticket
     const current = () => {
       if (!active() || lookup() !== ticket) return false
       const live = loadClientConfig(path, cwd)
@@ -96,6 +106,16 @@ export async function learn(
     if (!profile) return runUniversalStop(ctx, previous.proposal)
     const { runRepairStop } = await import('./repair-loop.ts')
     return await runRepairStop(ctx, profile, previous as Parameters<typeof runRepairStop>[2], event.stop_hook_active)
+  } catch (error) {
+    if (claim) {
+      // A newer prompt may have replaced this claim while the model was running.
+      try {
+        db.prepare('DELETE FROM turns WHERE project = ? AND session = ? AND data = ?').run(project, id, claim)
+      } catch (cleanupError) {
+        warn('turn cleanup', cleanupError)
+      }
+    }
+    throw error
   } finally {
     db.close()
   }

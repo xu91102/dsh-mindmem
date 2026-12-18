@@ -1,6 +1,7 @@
 /** Zero-dependency /v1/embeddings client and SQLite BLOB vector cache for cross-language recall. */
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import { cancelResponse, warn } from './core/diagnostics.ts'
 import type { EmbeddingEndpoint } from './config.ts'
 import type { Note } from './store.ts'
 
@@ -75,7 +76,10 @@ export async function encodeTexts(
     headers,
     body: payload,
   })
-  if (!response.ok || !response.body) return undefined
+  if (!response.ok || !response.body) {
+    await cancelResponse(response.body)
+    return undefined
+  }
   const chunks: Uint8Array[] = []
   let total = 0
   const reader = response.body.getReader()
@@ -88,7 +92,7 @@ export async function encodeTexts(
       chunks.push(value)
     }
   } finally {
-    await reader.cancel()
+    await cancelResponse(reader)
   }
   let parsed: unknown
   try {
@@ -132,13 +136,18 @@ export async function embedNotes(
   if (!notes.length || !query.trim()) return
 
   const cached = new Map<string, { digest: string; vector: number[] }>()
-  const hasTable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='note_vectors'").get())
-  if (hasTable) {
-    for (const row of db.prepare('SELECT key, model, digest, vector FROM note_vectors WHERE project = ?').iterate(project)) {
-      if (row.model !== endpoint.model || typeof row.key !== 'string' || typeof row.digest !== 'string') continue
-      const unpacked = unpackVector(row.vector)
-      if (unpacked) cached.set(row.key, { digest: row.digest, vector: unpacked })
+  try {
+    const hasTable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='note_vectors'").get())
+    if (hasTable) {
+      for (const row of db.prepare('SELECT key, model, digest, vector FROM note_vectors WHERE project = ?').iterate(project)) {
+        if (row.model !== endpoint.model || typeof row.key !== 'string' || typeof row.digest !== 'string') continue
+        const unpacked = unpackVector(row.vector)
+        if (unpacked) cached.set(row.key, { digest: row.digest, vector: unpacked })
+      }
     }
+  } catch (error) {
+    warn('vector cache', error)
+    return
   }
 
   const missing: { note: Note; text: string; digest: string }[] = []
@@ -158,7 +167,10 @@ export async function embedNotes(
     const batch = [query, ...missing.map(m => m.text)]
     const encoded = await encodeTexts(endpoint, batch, budget)
     const qRaw = encoded?.[0]
-    if (!qRaw) return
+    if (!qRaw) {
+      warn('embeddings')
+      return
+    }
     const queryVector = Array.from(qRaw)
     const dim = queryVector.length
 
@@ -182,8 +194,8 @@ export async function embedNotes(
         for (const row of pending) upsert.run(project, row.key, endpoint.model, row.digest, row.blob)
       },
     }
-  } catch {
-    // An unavailable endpoint must still allow local recall.
+  } catch (error) {
+    warn('embeddings', error)
     return undefined
   }
 }

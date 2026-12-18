@@ -1,5 +1,6 @@
 """Index source already approved by the host. No inspection of a caller-supplied path."""
 import ast
+import sys
 from collections import Counter
 from itertools import zip_longest
 from pathlib import Path
@@ -9,7 +10,8 @@ def snippets(version, path, line, grouped=False):
     """Index definitions and callers in the old release without importing it."""
     location = Path(path)
     target = version / location
-    module = ast.parse(target.read_text())
+    source = target.read_text()
+    module = ast.parse(source)
     names, focus = set(), set()
     defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
     for node in ast.walk(module):
@@ -24,15 +26,23 @@ def snippets(version, path, line, grouped=False):
     folder = version.joinpath(*location.parts[:depth])
     files = [target] if folder.is_file() else sorted(folder.rglob("*.py"))
     candidates = []
+    warned = False
     for file in files:
         rel = file.relative_to(version)
         if (set(rel.parts) & {"tests", "test", "examples", "docs", "vendor", "_vendor"} or
-                file.name.startswith("test_") or file.name.endswith("_test.py") or file.stat().st_size > 500000):
+                file.name.startswith("test_") or file.name.endswith("_test.py")):
             continue
         try:
-            text = file.read_text()
-            tree = ast.parse(text) if file != target else module
-        except (UnicodeDecodeError, SyntaxError):
+            if file.stat().st_size > 500000:
+                continue
+            text = source if file == target else file.read_text()
+            tree = module if file == target else ast.parse(text)
+        except (OSError, UnicodeDecodeError, SyntaxError):
+            if file == target:
+                raise
+            if not warned:
+                print("mindmem: optional Python source unavailable", file=sys.stderr)
+                warned = True
             continue
         lines = text.splitlines()
         owners = {child: scope.name for scope in ast.walk(tree) if isinstance(scope, defs)

@@ -2,6 +2,7 @@
 import { realpathSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { loadClientConfig, type ClientMemoryConfig } from './config.ts'
+import { warn } from './core/diagnostics.ts'
 import { memoryAccess } from './intent.ts'
 import { privateInput } from './privacy.ts'
 import { learn } from './learning.ts'
@@ -64,9 +65,15 @@ async function handle(client: Client, input: Record<string, unknown>) {
     const path = process.env.MINDMEM_AGENT_PROFILE || process.env.MINDMEM_CONFIG
     let cfg: ClientMemoryConfig | undefined | null
     try { cfg = loadClientConfig(path, cwd) }
-    catch { cfg = null } // Still revoke outstanding writes, without switching to a different store.
+    catch (error) {
+      warn('config', error)
+      cfg = null // Revoke pending writes without switching stores.
+    }
     if (!cursor && typeof session === 'string' && session.trim()) {
-      const learned = await learn(client, cwd, session, input, path, command, cfg).catch(() => ({}))
+      const learned = await learn(client, cwd, session, input, path, command, cfg).catch((error: unknown) => {
+        warn('learning', error)
+        return {}
+      })
       if (!command && learned) return learned
     }
     if (cfg === null) return command ? reply('MindMem unavailable. Check the private config.') : skip
@@ -82,7 +89,8 @@ async function handle(client: Client, input: Record<string, unknown>) {
     if (!text) return skip
     return cursor ? { additional_context: text }
       : { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }
-  } catch {
+  } catch (error) {
+    warn('hook', error)
     // Do not leak local paths or note contents into an unrelated user turn.
     return command ? reply('MindMem unavailable. Check the project and local storage.') : skip
   }
@@ -104,4 +112,8 @@ async function main() {
 }
 
 if (process.platform !== 'win32') process.umask(0o077)
-process.stdout.write(JSON.stringify(await main().catch(() => ({}))) + '\n')
+const response = await main().catch((error: unknown) => {
+  warn('hook input', error)
+  return {}
+})
+process.stdout.write(JSON.stringify(response) + '\n')

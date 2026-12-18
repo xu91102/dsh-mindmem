@@ -1,10 +1,7 @@
 /** Read-only project memory audit and Markdown/JSON export (zero npm dependencies). */
-import { lstatSync } from 'node:fs'
-import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import type { ClientMemoryConfig } from './config.ts'
 import { RETENTION_MS } from './core/policy.ts'
-import { hash, read, readArchived, storeDir, withStaleFiles, type Client, type Note } from './store.ts'
+import { hash, open, read, readArchived, withStaleFiles, type Client, type Note } from './store.ts'
 
 export type StoreTarget = Client | 'shared'
 export interface AuditedNote {
@@ -17,6 +14,7 @@ export interface AuditedNote {
   learned: boolean
   fileRefs?: { path: string; digest: string }[]
   staleFiles?: string[]
+  unverified?: Note['unverified']
 }
 
 const VALID_STORES: readonly StoreTarget[] = ['shared', 'claude', 'codex', 'cursor']
@@ -32,10 +30,8 @@ function resolveTargets(cfg: ClientMemoryConfig | undefined, explicit?: StoreTar
 }
 
 function inspectTarget(cwd: string, target: StoreTarget, now: number): { paused: boolean; rows: AuditedNote[] } {
-  const file = join(storeDir(), target + '.sqlite')
-  const stat = lstatSync(file, { throwIfNoEntry: false })
-  if (!stat || !stat.isFile() || stat.isSymbolicLink()) return { paused: false, rows: [] }
-  const db = new DatabaseSync(file, { readOnly: true })
+  const db = open(target, 'read', { sharedStore: target === 'shared' })
+  if (!db) return { paused: false, rows: [] }
   try {
     const project = hash(cwd)
     const hasNotes = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notes'").get())
@@ -55,6 +51,7 @@ function inspectTarget(cwd: string, target: StoreTarget, now: number): { paused:
       pinned: Boolean(note.pinned),
       archived: Boolean(note.archived),
       learned: note.session.startsWith('auto:'),
+      ...(note.unverified ? { unverified: note.unverified } : {}),
       ...(note.fileRefs?.length ? { fileRefs: note.fileRefs } : {}),
       ...(note.staleFiles?.length ? { staleFiles: note.staleFiles } : {}),
     }))
@@ -117,6 +114,7 @@ export function formatAudit(cwd: string, cfg: ClientMemoryConfig | undefined, op
       note.pinned ? 'pinned' : undefined,
       note.archived ? 'archived' : undefined,
       note.learned ? 'auto' : 'manual',
+      note.unverified ? 'unverified ' + note.unverified : undefined,
       note.staleFiles?.length ? `stale:${note.staleFiles.join(',')}` : undefined,
     ].filter(Boolean).join(', ')
     lines.push(`- ${note.key} [${flags}]: ${note.quote}`)
@@ -152,7 +150,8 @@ export function formatExport(
     return lines.join('\n')
   }
   for (const rule of rules) {
-    const tags = [rule.pinned ? 'pinned' : undefined, rule.staleFiles?.length ? `stale: ${rule.staleFiles.join(', ')}` : undefined]
+    const tags = [rule.pinned ? 'pinned' : undefined, rule.unverified ? 'unverified ' + rule.unverified : undefined,
+      rule.staleFiles?.length ? `stale: ${rule.staleFiles.join(', ')}` : undefined]
       .filter(Boolean).join(' · ')
     lines.push(`- **\`${rule.key}\`** (${rule.store}${tags ? `, ${tags}` : ''}): ${rule.quote}`)
   }

@@ -13,6 +13,7 @@ import {
   RETENTION_MS,
   type WorkspaceFileRef,
 } from './core/policy.ts'
+import { warn } from './core/diagnostics.ts'
 import type { EmbeddingEndpoint } from './config.ts'
 import { embedNotes, type NoteVectors } from './embeddings.ts'
 import { prepareLinked, stemEnglish } from './ranking.ts'
@@ -39,6 +40,7 @@ export interface Note {
   pinned?: boolean
   fileRefs?: ClientFileRef[]
   archived?: boolean
+  unverified?: 'fileRefs' | 'repair'
 }
 export type FormattedNote = Omit<Note, 'quote'> & { quote: string | Record<string, unknown>; staleFiles?: string[] }
 
@@ -68,20 +70,44 @@ function schemaOf(db: DatabaseSync): DbSchema {
 
 function parseFileRefs(raw: unknown): ClientFileRef[] | undefined {
   if (typeof raw !== 'string' || !raw) return undefined
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed) || !parsed.length || parsed.length > MAX_CLIENT_FILE_REFS) return undefined
-    const refs: ClientFileRef[] = []
-    for (const item of parsed) {
-      if (!item || typeof item !== 'object' || Array.isArray(item)) return undefined
-      const { path, digest } = item as Record<string, unknown>
-      if (typeof path !== 'string' || !path.trim() || path.length > 512 || isAbsolute(path)
-        || path.split(/[\\/]/u).includes('..') || path.includes('\0')) return undefined
-      if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/u.test(digest)) return undefined
-      refs.push({ path, digest })
+  const parsed: unknown = JSON.parse(raw)
+  if (!Array.isArray(parsed) || !parsed.length || parsed.length > MAX_CLIENT_FILE_REFS) return undefined
+  const refs: ClientFileRef[] = []
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return undefined
+    const { path, digest } = item as Record<string, unknown>
+    if (typeof path !== 'string' || !path.trim() || path.length > 512 || isAbsolute(path)
+      || path.split(/[\\/]/u).includes('..') || path.includes('\0')) return undefined
+    if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/u.test(digest)) return undefined
+    refs.push({ path, digest })
+  }
+  return refs
+}
+
+/** Keep damaged records addressable for inspection and removal, outside automatic recall. */
+function metadata(key: string, session: string, quote: string, rawRefs: unknown): Pick<Note, 'fileRefs' | 'unverified'> {
+  if (session.startsWith('auto:') && key.startsWith('check-')) {
+    try {
+      const record = JSON.parse(quote)
+      if (typeof record?.file !== 'string' || typeof record.input !== 'string' || typeof record.check !== 'string'
+        || typeof record.outcome !== 'string' || !Number.isSafeInteger(record.patch?.first)
+        || !Number.isSafeInteger(record.patch?.last) || typeof record.patch?.replacement !== 'string') {
+        throw new SyntaxError('Invalid repair record')
+      }
+    } catch (error) {
+      warn('repair record', error)
+      return { unverified: 'repair' }
     }
-    return refs
-  } catch { return undefined }
+  }
+  if (rawRefs == null) return {}
+  try {
+    const fileRefs = parseFileRefs(rawRefs)
+    if (!fileRefs) throw new SyntaxError('Invalid file references')
+    return { fileRefs }
+  } catch (error) {
+    warn('file references', error)
+    return { unverified: 'fileRefs' }
+  }
 }
 
 /** Attach current staleness metadata for notes bound to workspace files. */
@@ -101,10 +127,12 @@ export function format(notes: readonly FormattedNote[], automatic: boolean): str
       + (hasStale ? ' Re-verify records listing staleFiles against current workspace files.' : '')
     : 'MindMem project notes'
   let count = 0
-  for (const { key, quote, time, pinned, archived, staleFiles } of notes) {
+  for (const { key, quote, time, pinned, archived, staleFiles, unverified } of notes) {
+    if (automatic && unverified) continue
     const payload: Record<string, unknown> = { key, quote, saved: new Date(time).toISOString() }
     if (pinned) payload.pinned = true
     if (archived) payload.archived = true
+    if (unverified) payload.unverified = unverified
     if (staleFiles?.length) payload.staleFiles = staleFiles
     const line = '\n' + JSON.stringify(payload)
     if (Buffer.byteLength(output + line) > (automatic ? 3200 : 8000)) break
@@ -131,20 +159,23 @@ export function rankNotes(
   return rank(query, vectors?.queryVector, limit).map(hit => byKey.get(hit.key)!)
 }
 
-export function transaction<T>(db: DatabaseSync, fn: () => T): T {
-  db.exec('BEGIN IMMEDIATE')
+export function transaction<T>(db: DatabaseSync, fn: () => T, mode: 'write' | 'deferred' = 'write'): T {
+  db.exec(mode === 'write' ? 'BEGIN IMMEDIATE' : 'BEGIN')
   try {
     const value = fn()
     db.exec('COMMIT')
     return value
   } catch (error) {
-    db.exec('ROLLBACK')
+    // SQLite may already have rolled back on disk exhaustion or an I/O error.
+    if (db.isTransaction) {
+      try { db.exec('ROLLBACK') } catch (cleanupError) { warn('rollback', cleanupError) }
+    }
     throw error
   }
 }
 
 export function noteRevision(row: Note | undefined): string | undefined {
-  return row && hash(JSON.stringify([row.key, row.quote, row.session, row.time, row.pinned, row.fileRefs, row.archived]))
+  return row && hash(JSON.stringify([row.key, row.quote, row.session, row.time, row.pinned, row.unverified ?? row.fileRefs, row.archived]))
 }
 
 export function storeDir(): string {
@@ -160,7 +191,7 @@ export function open(client: Client | 'shared', mode: 'read' | 'write' | 'existi
   if (mode === 'write') mkdirSync(root, { recursive: true, ...(process.platform !== 'win32' ? { mode: 0o700 } : {}) })
   const rootStat = lstatSync(root)
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink() || (stat && (!stat.isFile() || stat.isSymbolicLink()))) {
-    throw new Error('Unexpected MindMem storage path')
+    throw Object.assign(new Error('Unexpected MindMem storage path'), { code: 'UNSAFE_FILE' })
   }
   return new DatabaseSync(file, { readOnly: mode === 'read' })
 }
@@ -307,11 +338,12 @@ function hydrateRows(
     if (select && select !== 'start' && key !== select.key) continue
     if (typeof key !== 'string' || typeof quote !== 'string' || typeof session !== 'string' || typeof time !== 'number'
       || !validKey(key) || !validText(quote) || sensitiveNote(key, quote) || privateInput(quote)) continue
-    const fileRefs = parseFileRefs(file_refs)
+    const info = metadata(key, session, quote, file_refs)
+    if (select === 'start' && info.unverified) continue
     notes.push({
       key, quote, session, time,
       ...(pinned === 1 ? { pinned: true } : {}),
-      ...(fileRefs ? { fileRefs } : {}),
+      ...info,
       ...(archived ? { archived: true } : {}),
     })
     if (select && (select !== 'start' || notes.length === 5)) break
@@ -396,7 +428,7 @@ export function memory(client: Client, cwd: string, session: string, request: Re
         const activeKeys = new Set(rows.map(row => row.key))
         rows.push(...readArchived(db, project, now).filter(row => !activeKeys.has(row.key)))
       }
-      const hits = rankNotes(rows, request.query, limit, 'matches')
+      const hits = rankNotes(automatic ? rows.filter(row => !row.unverified) : rows, request.query, limit, 'matches')
       return format(withStaleFiles(cwd, hits), automatic)
     }
     return format(withStaleFiles(cwd, rows), false)
@@ -412,7 +444,7 @@ export function readPool(db: DatabaseSync, project: string, now: number, archive
     const keys = new Set(rows.map(row => row.key))
     rows.push(...readArchived(db, project, now).filter(row => !keys.has(row.key)))
   }
-  return rows
+  return rows.filter(row => !row.unverified)
 }
 
 /** Revalidate even on network failure. A concurrent pause, edit or deletion invalidates in-flight results. */
@@ -423,15 +455,29 @@ export async function prepareRecall(
   if (!options.embedding || !notes.length || memoryAccess(query) !== 'learn') return { rows: notes }
   const vectors = await embedNotes(db, project, notes, options.embedding, query,
     AbortSignal.any([budget, AbortSignal.timeout(3000)]))
-  return transaction(db, () => {
-    if ((current && !current()) || db.prepare('SELECT 1 FROM paused WHERE project = ?').get(project)) return { rows: [] }
+  const revalidate = () => {
+    if ((current && !current()) || db.prepare('SELECT 1 FROM paused WHERE project = ?').get(project)) return []
     const live = new Set(readPool(db, project, Date.now(), options.archive).map(noteRevision))
-    const rows = notes.filter(row => live.has(noteRevision(row)))
-    try { vectors?.cache(new Set(rows.map(row => row.key))) } catch {
-      // Optional cache writes may fail on read-only storage. Ranking still uses the verified rows.
-    }
-    return { rows, vectors }
-  })
+    return notes.filter(row => live.has(noteRevision(row)))
+  }
+  let caching = false
+  try {
+    return transaction(db, () => {
+      const rows = revalidate()
+      if (!rows.length) return { rows }
+      if (vectors) {
+        caching = true
+        vectors.cache(new Set(rows.map(row => row.key)))
+      }
+      return { rows, vectors }
+    }, 'deferred')
+  } catch (error) {
+    if (!caching || db.isTransaction) throw error
+    warn('vector cache', error)
+    // The failed write lost its snapshot. Recheck in a fresh read transaction without retrying the write.
+    const rows = transaction(db, revalidate, 'deferred')
+    return rows.length ? { rows, vectors } : { rows }
+  }
 }
 
 /** Local client and MCP recall, optionally ranked with embeddings. */
