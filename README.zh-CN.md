@@ -105,11 +105,11 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 <a id="benchmarks"></a>
 ## MindMem 与 Mem0 OSS 实测对比
 
-[16 个新项目的纠错与复用评测](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/fidelity/repair/reconsider/README.md)中，MindMem 首稿通过 71/96，两次内通过 76/96。Mem0 默认组分别为 68、75，编程组为 67、74。重做曾经解决的 36 项，首稿分别通过 36、33、32 项。重做此前没解决的 12 项，各组首稿都只通过 2 项。**未稳定领先。** 排除网关异常和截断后可比样本很少。
+[16 个新项目的纠错与复用评测](benchmarks/fidelity/repair/reconsider/README.md)中，MindMem 首稿通过 71/96，两次内通过 76/96。Mem0 默认组分别为 68、75，编程组为 67、74。重做曾经解决的 36 项，首稿分别通过 36、33、32 项。重做此前没解决的 12 项，各组首稿都只通过 2 项。**未稳定领先。** 排除网关异常和截断后可比样本很少。
 
-[评测与复现指南](https://github.com/xu91102/mindmem-benchmarks#setup) · [往期对照、迁移失败与中断记录](https://github.com/xu91102/dsh-mindmem/blob/15ebb2246182777e84ae58d27fa7aeeac490410f/README.zh-CN.md#comparison)
+[评测与复现指南](benchmarks/README.md#setup) · [往期对照、迁移失败与中断记录](https://github.com/xu91102/dsh-mindmem/blob/15ebb2246182777e84ae58d27fa7aeeac490410f/README.zh-CN.md#comparison)
 
-[PR #9 实测](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/v38/pr9.md)用 WorkBuddy DeepSeek V4.1 Flash 在 600 条中英文合成消息上对比三种配置。MindMem 开启 `autoExtract`。Mem0 OSS 3.3.1 分别使用默认配置和只保留长期信息的自定义指令。
+[PR #9 实测](benchmarks/v38/pr9.md)用 WorkBuddy DeepSeek V4.1 Flash 在 600 条中英文合成消息上对比三种配置。MindMem 开启 `autoExtract`。Mem0 OSS 3.3.1 分别使用默认配置和只保留长期信息的自定义指令。
 
 | 指标 | MindMem 复测 | Mem0 默认 | Mem0 仅长期 |
 |---|---:|---:|---:|
@@ -119,7 +119,7 @@ DSH 示例配置将明文记忆保存在 `$DSH_HOME/storages/mindmem.sqlite`，�
 | 临时写入 | 0/200 | 198/200 | 0/200 |
 | 平均提取 Token | 402.23 | 7,920.45 | 7,962.59 |
 
-MindMem 首轮长期命中 359 条，调整提示后复用原题。每题从空库开始，仅测写入与读回。Mem0 默认允许保留临时信息。Token 包含缓存输入，无法直接推算费用。详见[配对数据](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/v38/pr9.json)和[历史 V38 盲测](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/v38/README.md)。
+MindMem 首轮长期命中 359 条，调整提示后复用原题。每题从空库开始，仅测写入与读回。Mem0 默认允许保留临时信息。Token 包含缓存输入，无法直接推算费用。详见[配对数据](benchmarks/v38/pr9.json)和[历史 V38 盲测](benchmarks/v38/README.md)。
 
 ### V13 首轮对照
 
@@ -147,9 +147,9 @@ MindMem 首轮长期命中 359 条，调整提示后复用原题。每题从空�
 - **索引与检索**覆盖 250 段历史、10,401 轮对话。冷建索引时，MindMem 批量计算向量，Mem0 通过 SDK 逐条显式写入。MindMem 在全部 500 题中都通过本地关联选出了候选原文。仅为固定候选数对照实验计算的查询向量不计入检索耗时。
 - **Token 与延迟**按 500 题统计。Token 包含筛选与回答的输入输出，不含出题、提取、判分和嵌入。p95 表示 95% 的请求在该时间内完成。回答计时到网关完整返回，检索加回答按每题合计后再取 p95。
 
-V13 启用了可选的 `structuredEvidence` 和 `workflowStatements`，两组共用评测专用的回答提示。结果只适用于这次配置，未测 Mem0 托管服务、日常客户端默认表现或 DSH 端到端延迟。**安装和运行 MindMem 无需 Mem0 SDK、账号或独立记忆服务。** 对照组 SDK 仅在[独立评测仓库](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/v38/mem0/package.json)中声明。
+V13 启用了可选的 `structuredEvidence` 和 `workflowStatements`，两组共用评测专用的回答提示。结果只适用于这次配置，未测 Mem0 托管服务、日常客户端默认表现或 DSH 端到端延迟。**安装和运行 MindMem 无需 Mem0 SDK、账号或独立记忆服务。** 对照组 SDK 仅在[评测目录](benchmarks/v38/mem0/package.json)中声明。
 
-[V13 归档与复现](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/README.md) · [最终汇总](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [当前评测](https://github.com/xu91102/mindmem-benchmarks#setup)
+[V13 归档与复现](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/README.md) · [最终汇总](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [当前评测](benchmarks/README.md#setup)
 
 <a id="paper"></a>
 <a id="understand-the-implementation"></a>

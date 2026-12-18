@@ -10,5 +10,11 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "tests", "plugins/mindmem/**/*.ts"]
+  "include": [
+    "src", "tests", "plugins/mindmem/**/*.ts",
+    "benchmarks/tests", "benchmarks/legacy-evidence", "benchmarks/v38/*.ts",
+    "benchmarks/fidelity/*.ts", "benchmarks/fidelity/oss/*.ts",
+    "benchmarks/fidelity/repair/*.ts", "benchmarks/fidelity/repair/calls/*.ts",
+    "benchmarks/fidelity/repair/reconsider/*.ts"
+  ]
 }

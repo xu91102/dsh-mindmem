@@ -25,3 +25,20 @@ longmemeval*.json
 panel.json
 # Local research data from checkouts predating the split.
 /research/
+
+# Private datasets and responses stay outside published benchmark evidence.
+!/benchmarks/fidelity/repair/reconsider/probe-results.jsonl
+/benchmarks/runs/
+/benchmarks/v*/initial/
+/benchmarks/v*/pilot/
+/benchmarks/v*/round*/
+/benchmarks/v*/replay*/
+/benchmarks/v*/generation.json
+/benchmarks/v*/freeze.json
+/benchmarks/v*/auto-*/
+/benchmarks/v*/ranks/
+/benchmarks/v*/responses/
+/benchmarks/v*/batch-*.json
+/benchmarks/v*/ordering/
+/benchmarks/v*/coding/prepared.json
+/benchmarks/v*/coding/[0-9]*.json

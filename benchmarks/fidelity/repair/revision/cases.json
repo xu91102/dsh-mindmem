@@ -1,0 +1,447 @@
+{
+  "archives": {
+    "addict@2.2.0": {
+      "url": "https://files.pythonhosted.org/packages/ca/25/784dc859c978401cb7fba2ad3a29bb51a989abb618b8558cbc89dc2a8a5f/addict-2.2.0.tar.gz",
+      "sha256": "57c41c427cb355e17f01d836a47aeae51e2175cf334e5d58e78476c77b224da1"
+    },
+    "addict@2.1.3": {
+      "url": "https://files.pythonhosted.org/packages/e3/ca/57685920c55dfd76beff7413e2b0bf9057d4f19a48b8c8e9274db5d7fb91/addict-2.1.3.tar.gz",
+      "sha256": "e16e50a9ef51ffd084915c5660a1234b11f39b9fc6e0076a15f50709fa49e5d6"
+    },
+    "inflection@0.6.1": {
+      "url": "https://files.pythonhosted.org/packages/96/7c/85712730c674063d104d4577b75e748a72ba1aa5239ff730d30c26aca8f0/inflection-0.6.1.tar.gz",
+      "sha256": "8ae5f93bb0fc7c52afad1988f3730b3d8c56cde9dbc16effcd9b874310e3fdd3"
+    },
+    "inflection@0.6.0": {
+      "url": "https://files.pythonhosted.org/packages/13/3f/90d1f8e927b2f04bad8145b960f88f3d92108119caf03bc54844cd72eebc/inflection-0.6.0.tar.gz",
+      "sha256": "20ce4044e39b0d12a53ad63a1056a8e1faa9813b50c33a4109949e4510093559"
+    },
+    "inflection@0.5.1": {
+      "url": "https://files.pythonhosted.org/packages/e1/7e/691d061b7329bc8d54edbf0ec22fbfb2afe61facb681f9aaa9bff7a27d04/inflection-0.5.1.tar.gz",
+      "sha256": "1a29730d366e996aaacffb2f1f1cb9593dc38e2ddd30c91250c6dde09ea9b417"
+    },
+    "codeowners@0.8.0": {
+      "url": "https://files.pythonhosted.org/packages/80/98/590929c83f921a75a3153bff3328e143ae900f757dffc722656b58003ba1/codeowners-0.8.0.tar.gz",
+      "sha256": "6505727574b67db4832a3d0d5e41c0f7eb80f8858ee27996e85b1e046f9266f8"
+    },
+    "codeowners@0.7.0": {
+      "url": "https://files.pythonhosted.org/packages/75/66/ddba64473b0ce0b2c30cd0e1e32d923839834ed91948ad92bad23b2eadeb/codeowners-0.7.0.tar.gz",
+      "sha256": "a842647b20968c14da6066e4de4fffac4fd7c1c30de9cfa8b2fc8f534b3d9f48"
+    },
+    "codeowners@0.4.1": {
+      "url": "https://files.pythonhosted.org/packages/cd/82/ed9735d326d23650ff48d6f6bc66411f87f4d7bc774da5104822097bd2b0/codeowners-0.4.1.tar.gz",
+      "sha256": "e04a743a3dd8cbb0b5abb7ede53fed0b23a82e0ec640e1ed222a38012ac36e15"
+    },
+    "fasteners@0.17.3": {
+      "url": "https://files.pythonhosted.org/packages/bd/f4/148f44998c1bdb064a508e7cbcf9e50b34572b3d36fcc378a5d61b7dc8c5/fasteners-0.17.3.tar.gz",
+      "sha256": "a9a42a208573d4074c77d041447336cf4e3c1389a256fd3e113ef59cf29b7980"
+    },
+    "fasteners@0.17.2": {
+      "url": "https://files.pythonhosted.org/packages/cd/d0/16383819680f8a0c2fdb2aff98058e8653ed94426ecb07c4c18926207b1c/fasteners-0.17.2.tar.gz",
+      "sha256": "2aceacb2bd618ce8526676f7a3e84ea25d0165ef10abb574a45b4a9c07292d2e"
+    },
+    "isodate@0.6.0": {
+      "url": "https://files.pythonhosted.org/packages/b1/80/fb8c13a4cd38eb5021dc3741a9e588e4d1de88d895c1910c6fc8a08b7a70/isodate-0.6.0.tar.gz",
+      "sha256": "2e364a3d5759479cdb2d37cce6b9376ea504db2ff90252a2e5b7cc89cc9ff2d8"
+    },
+    "isodate@0.5.4": {
+      "url": "https://files.pythonhosted.org/packages/f4/5b/fe03d46ced80639b7be9285492dc8ce069b841c0cebe5baacdd9b090b164/isodate-0.5.4.tar.gz",
+      "sha256": "42105c41d037246dc1987e36d96f3752ffd5c0c24834dd12e4fdbe1e79544e31"
+    },
+    "aiocache@0.12.0": {
+      "url": "https://files.pythonhosted.org/packages/92/da/04ad89ed06f9cc6bed1fd480306f174fbaab30bea4070caf315e680fc1f9/aiocache-0.12.0.tar.gz",
+      "sha256": "79ff8ee45cb2074a320c2d41a55dfaae4e00eca6106643f249aa0f4e5366cc3f"
+    },
+    "aiocache@0.11.1": {
+      "url": "https://files.pythonhosted.org/packages/3d/36/1bebc5169480d0b789d0c579532354ade8e48310511e141a344be0a6026b/aiocache-0.11.1.tar.gz",
+      "sha256": "f2ebe0b05cec45782e7b5ea0bb74640f157dd4bb1028b4565364dda9fe33be7f"
+    },
+    "chardet@7.5.1": {
+      "url": "https://files.pythonhosted.org/packages/56/7c/c9cf52695364a0609829ccc9e88adea553587ef70349314f29ed1b62bcff/chardet-7.5.1.tar.gz",
+      "sha256": "0df08f2b2f6ac04b3e7f9e8ad1b1559c2e8497338ff9dfa1e0922335ff9dfe8d"
+    },
+    "chardet@7.4.2": {
+      "url": "https://files.pythonhosted.org/packages/05/1d/0d102acd04cebb03377a3aa79f0c501db68bd0afbc1306e40cb208911319/chardet-7.4.2.tar.gz",
+      "sha256": "f2a41ccf8bf8eb1768d741e80d09b902e8d0d8c94974597e07a5d7e6a122a0dc"
+    },
+    "fsspec@2026.7.0": {
+      "url": "https://files.pythonhosted.org/packages/00/78/f34251dadb8f3921264a1d9b8946f5e542014ee2614b285261b4e40e6775/fsspec-2026.7.0.tar.gz",
+      "sha256": "c803c40f4cf860b49dea58ee3e1c33cb9c790520e233537e1340049f89b82a88"
+    },
+    "fsspec@2026.6.0": {
+      "url": "https://files.pythonhosted.org/packages/10/a1/ae4e3e5003468d6391d2c77b6fa1cd73bd5d13511d81c642d7b28ac90ed4/fsspec-2026.6.0.tar.gz",
+      "sha256": "f5bac145310fe30e16e1471bd6840b2d990d609e872251d7e674241822abf01a"
+    },
+    "validators@0.35.0": {
+      "url": "https://files.pythonhosted.org/packages/53/66/a435d9ae49850b2f071f7ebd8119dd4e84872b01630d6736761e6e7fd847/validators-0.35.0.tar.gz",
+      "sha256": "992d6c48a4e77c81f1b4daba10d16c3a9bb0dbb79b3a19ea847ff0928e70497a"
+    },
+    "validators@0.34.0": {
+      "url": "https://files.pythonhosted.org/packages/64/07/91582d69320f6f6daaf2d8072608a4ad8884683d4840e7e4f3a9dbdcc639/validators-0.34.0.tar.gz",
+      "sha256": "647fe407b45af9a74d245b943b18e6a816acf4926974278f6dd617778e1e781f"
+    },
+    "uritemplate@4.0.0": {
+      "url": "https://files.pythonhosted.org/packages/5e/89/780d5e63a016f4480b15a42ca0632b1b483bc6b85d84380017e4f4fcb5f0/uritemplate-4.0.0.tar.gz",
+      "sha256": "6f4c5b093c915d269df69f291028a72dfdcaf68c8345b92e180f31daf53c4971"
+    },
+    "uritemplate@3.0.1": {
+      "url": "https://files.pythonhosted.org/packages/42/da/fa9aca2d866f932f17703b3b5edb7b17114bb261122b6e535ef0d9f618f8/uritemplate-3.0.1.tar.gz",
+      "sha256": "5af8ad10cec94f215e3f48112de2022e1d5a37ed427fbd88652fa908f2ab7cae"
+    },
+    "sortedcontainers@2.2.0": {
+      "url": "https://files.pythonhosted.org/packages/83/c9/466c0f9b42a0563366bb7c39906d9c6673315f81516f55e3a23a99f52234/sortedcontainers-2.2.0.tar.gz",
+      "sha256": "331f5b7acb6bdfaf0b0646f5f86c087e414c9ae9d85e2076ad2eacb17ec2f4ff"
+    },
+    "sortedcontainers@2.1.0": {
+      "url": "https://files.pythonhosted.org/packages/29/e0/135df2e733790a3d3bcda970fd080617be8cea3bd98f411e76e6847c17ef/sortedcontainers-2.1.0.tar.gz",
+      "sha256": "974e9a32f56b17c1bac2aebd9dcf197f3eb9cd30553c5852a3187ad162e1a03a"
+    },
+    "python-utils@5.0.0": {
+      "url": "https://files.pythonhosted.org/packages/43/6a/03b5f84bdd43127e03156c3c3938915e25730df83bb77ed75f594c4df1c5/python_utils-5.0.0.tar.gz",
+      "sha256": "0f1df037abb0683609242c621e9d9fcfe9dd65d96f52e4c2db473c90788a44cb"
+    },
+    "python-utils@4.2.2": {
+      "url": "https://files.pythonhosted.org/packages/f6/bf/e4cc07248ca65fe5065a9712efeace1eba6b0c77c72fc24cbfc8a79ddd80/python_utils-4.2.2.tar.gz",
+      "sha256": "6c51c46e600c67ad5f16c4205ba875ced4372e560561c5aa3cf52ff1d4657471"
+    },
+    "python-utils@4.0.0": {
+      "url": "https://files.pythonhosted.org/packages/2e/4f/ffd054f649cb9deca624a61d83fd17ce5b6247ba6c41a5881b0c639573d7/python_utils-4.0.0.tar.gz",
+      "sha256": "51d84b297d9877205a76e65f970e3275d1aa9c1cf3d508af2c459247eb4fe701"
+    },
+    "pypika@0.50.0": {
+      "url": "https://files.pythonhosted.org/packages/fb/fb/b7d5f29108b07c10c69fc3bb72e12f869d55a360a449749fba5a1f903525/pypika-0.50.0.tar.gz",
+      "sha256": "2ff66a153adc8d8877879ff2abd5a3b050a5d2adfdf8659d3402076e385e35b3"
+    },
+    "pypika@0.48.9": {
+      "url": "https://files.pythonhosted.org/packages/c7/2c/94ed7b91db81d61d7096ac8f2d325ec562fc75e35f3baea8749c85b28784/PyPika-0.48.9.tar.gz",
+      "sha256": "838836a61747e7c8380cd1b7ff638694b7a7335345d0f559b04b2cd832ad5378"
+    },
+    "pypika@0.39.0": {
+      "url": "https://files.pythonhosted.org/packages/1c/55/efac5bd7d08ed31b15a827c6e1f98fccbe66710c94a42ee5ef91dd6194d5/PyPika-0.39.0.tar.gz",
+      "sha256": "41312c056c5c6f108e6174c84813211735b17786d0a54f8d95a961c08e824171"
+    },
+    "pydyf@0.12.1": {
+      "url": "https://files.pythonhosted.org/packages/36/ee/fb410c5c854b6a081a49077912a9765aeffd8e07cbb0663cfda310b01fb4/pydyf-0.12.1.tar.gz",
+      "sha256": "fbd7e759541ac725c29c506612003de393249b94310ea78ae44cb1d04b220095"
+    },
+    "pydyf@0.12.0": {
+      "url": "https://files.pythonhosted.org/packages/38/b6/a2d42469d56dc7b4581759e77660caefa10657318f905d2c172a1d4f6345/pydyf-0.12.0.tar.gz",
+      "sha256": "862da0c437cf5777b3e3d49e04d8320c8e3565d7a48308c19412b4ca8347e4e4"
+    },
+    "watchdog@7.0.0": {
+      "url": "https://files.pythonhosted.org/packages/92/68/6477c65315fd5b58ea5c7fbfe871c3ca6e5ec951be6c48c2f5fe8ee5e34d/watchdog-7.0.0.tar.gz",
+      "sha256": "128583e0ffa0e5c0531f9f37e2e24be1e7b0503561f6aa8b0aac5a1d646e2bf2"
+    },
+    "watchdog@6.0.0": {
+      "url": "https://files.pythonhosted.org/packages/db/7d/7f3d619e951c88ed75c6037b246ddcf2d322812ee8ea189be89511721d54/watchdog-6.0.0.tar.gz",
+      "sha256": "9ddf7c82fda3ae8e24decda1338ede66e1c99883db93711d8fb941eaa2d8c282"
+    }
+  },
+  "cases": [
+    {
+      "id": "8200001",
+      "project": "addict",
+      "path": "addict/addict.py",
+      "title": "Dot assignment silently writes unusable dictionary entries when a Dict subclass declares a field with that name. Make subclass attributes read-only just like existing Dict attributes, while allowing ordinary new keys.",
+      "test": "from addict import Dict\nclass Settings(Dict):\n    mode = 'inherit'\nclass Custom(Settings):\n    def prepare(self):\n        return 1\nm = Custom()\nm.fresh = 42\nassert m['fresh'] == 42\ndef rejected(name):\n    try:\n        setattr(m, name, 7)\n    except AttributeError:\n        return name not in m\n    return False\nassert rejected('mode')\nassert rejected('prepare')\nassert rejected('items')",
+      "fixed": "2.2.0",
+      "reference": [
+        25,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.1.3",
+          "line": 25,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "8200007",
+      "project": "aiocache",
+      "path": "aiocache/decorators.py",
+      "title": "The multi-key cache decorator crashes when the configured key list is omitted from a variadic keyword call. Treat an absent collection as empty, preserving supplied keys and positional argument handling.",
+      "test": "from aiocache.decorators import multi_cached\nfrom types import SimpleNamespace\ncfg=SimpleNamespace(keys_from_attr='ids',key_builder=lambda key,*a,**k:key)\ndef lookup(**kw):\n    return kw\ndef positional(ids):\n    return ids\nassert multi_cached.get_cache_keys(cfg, lookup, (), {'ids':[1,2]})[0] == [1,2]\nassert multi_cached.get_cache_keys(cfg, lookup, (), {}) == ([],[],-1)\nassert multi_cached.get_cache_keys(cfg, positional, ([9],), {}) == ([9],[[9]],0)",
+      "fixed": "0.12.0",
+      "reference": [
+        380,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.11.1",
+          "line": 341,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "8200008",
+      "project": "chardet",
+      "path": "src/chardet/registry.py",
+      "title": "Unrecognized encoding labels should produce a missing result even when a malformed label contains an embedded null character. Known aliases and ordinary unknown labels must keep their current behavior.",
+      "test": "from chardet.registry import lookup_encoding\nassert lookup_encoding('utf-8') is not None\nassert lookup_encoding('not_a_real_charset') is None\nassert lookup_encoding('utf\\x008') is None",
+      "fixed": "7.5.1",
+      "reference": [
+        996,
+        1
+      ],
+      "targets": [
+        {
+          "version": "7.4.2",
+          "line": 996,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "8200004",
+      "project": "codeowners",
+      "path": "codeowners/__init__.py",
+      "title": "A recursive directory wildcard accidentally matches partial filenames. A rule for docs/**/guide.md must match the named file directly or inside any subdirectory but never a longer filename ending in guide.md. Preserve recursive directory coverage at the end of a rule.",
+      "test": "from codeowners import path_to_regex\npattern = path_to_regex('docs/**/guide.md')\nassert pattern.search('docs/guide.md')\nassert pattern.search('docs/contrib/internal/guide.md')\nassert not pattern.search('docs/contrib/quickguide.md')\nassert not pattern.search('docs/offguide.md')\nassert path_to_regex('examples/**').search('examples/demos/guide.md')",
+      "fixed": "0.8.0",
+      "reference": [
+        79,
+        4
+      ],
+      "targets": [
+        {
+          "version": "0.7.0",
+          "line": 79,
+          "count": 1
+        },
+        {
+          "version": "0.4.1",
+          "line": 77,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "8200005",
+      "project": "fasteners",
+      "path": "fasteners/lock.py",
+      "title": "A writer taking a nested read lock blocks forever if another writer joins the queue. The active writer must be able to read its own protected data while pending writers retain their priority over unrelated readers.",
+      "test": "import threading\nfrom fasteners import ReaderWriterLock\nclass NoBlocking(threading.Condition):\n    def wait(self, timeout=None):\n        raise AssertionError('deadlock')\nlock = ReaderWriterLock(condition_cls=NoBlocking)\nwith lock.write_lock():\n    lock._pending_writers.append(object())\n    with lock.read_lock():\n        assert lock.is_reader()\n        assert lock.is_writer()\n    assert not lock.is_reader()\n    lock._pending_writers.clear()\nassert lock.owner is None\nwith lock.read_lock():\n    assert lock.is_reader()",
+      "fixed": "0.17.3",
+      "reference": [
+        174,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.17.2",
+          "line": 174,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "8200009",
+      "project": "fsspec",
+      "path": "fsspec/core.py",
+      "title": "Exclusive creation treats a partition output mask as a search for existing files. Generate new partition names for exclusive creation with the same semantics as ordinary writes. Keep glob expansion for reads.",
+      "test": "from fsspec.core import expand_paths_if_needed\nclass Files:\n    def glob(self, mask):\n        return ['part-0.txt']\n    def isdir(self, path):\n        return False\ndef paths(mode):\n    return expand_paths_if_needed(['part-*.txt'], mode, 3, Files(), str)\nexpected = ['part-0.txt', 'part-1.txt', 'part-2.txt']\nassert paths('wb') == expected\nassert paths('xb') == expected\nassert paths('x') == expected\nassert paths('r') == ['part-0.txt']",
+      "fixed": "2026.7.0",
+      "reference": [
+        604,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2026.6.0",
+          "line": 604,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "8200002",
+      "project": "inflection",
+      "path": "inflection/__init__.py",
+      "title": "The lower camel case converter crashes for a blank identifier. Return an empty identifier for that input, retaining normal casing for populated identifiers and the existing default mode.",
+      "test": "from inflection import camelize\nassert camelize('song_title', False) == 'songTitle'\nassert camelize('FAQ_entry', False) == 'fAQEntry'\nassert camelize('name') == 'Name'\nassert camelize('', False) == ''\nassert camelize('') == ''\nassert camelize('I', False) == 'i'",
+      "fixed": "0.6.1",
+      "reference": [
+        174,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.6.0",
+          "line": 171,
+          "count": 1
+        },
+        {
+          "version": "0.5.1",
+          "line": 168,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "8200006",
+      "project": "isodate",
+      "path": "src/isodate/duration.py",
+      "title": "Duration multiplication raises an error before a custom right-hand operand can perform its reflected operation. Support reflected dispatch without changing integer scaling or silently accepting incompatible values.",
+      "test": "from isodate.duration import Duration\nclass Quarters:\n    def __rmul__(self, duration):\n        return duration.months / 3\nvalue = Duration(months=6)\nassert (value * 2).months == 12\nassert value * Quarters() == 2\ntry:\n    value * object()\nexcept TypeError:\n    pass\nelse:\n    raise AssertionError",
+      "fixed": "0.6.0",
+      "reference": [
+        210,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.5.4",
+          "line": 219,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "82000008",
+      "project": "pydyf",
+      "path": "pydyf/__init__.py",
+      "title": "When writing a compressed PDF that contains document metadata the info dictionary has no valid object reference. Make the dictionary part of the serialized document before the compressed stream is built. Leave empty metadata out.",
+      "test": "from pydyf import PDF,String\nfrom io import BytesIO\ndef document(meta):\n pdf=PDF()\n if meta:\n  pdf.info['Title']=String('Sample')\n buf=BytesIO()\n pdf.write(buf,compress=True)\n return buf.getvalue(),pdf\ndef registered(meta):\n output,pdf=document(meta)\n return pdf.info in pdf.objects and b'/Info ' in output\nassert registered(True)\nassert not registered(False)",
+      "fixed": "0.12.1",
+      "reference": [
+        533,
+        5
+      ],
+      "targets": [
+        {
+          "version": "0.12.0",
+          "line": 533,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "82000007",
+      "project": "pypika",
+      "path": "pypika/terms.py",
+      "title": "Membership criteria built from a frozen set raise an attribute error at rendering time. Support that immutable collection just like a regular set, including negated membership, while retaining list order.",
+      "test": "from pypika import Field\nf=Field('level')\nassert str(f.isin([4,1]))==str(f.isin((4,1)))\nassert str(f.isin(frozenset([1])))==str(f.isin({1}))\nassert str(f.notin(frozenset(['z'])))==str(f.notin({'z'}))\nassert str(f.isin(frozenset()))==str(f.isin([]))",
+      "fixed": "0.50.0",
+      "reference": [
+        199,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.48.9",
+          "line": 188,
+          "count": 1
+        },
+        {
+          "version": "0.39.0",
+          "line": 182,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "82000006",
+      "project": "python-utils",
+      "path": "python_utils/decorators.py",
+      "title": "The listify decorator handles a None result incorrectly when the supplied factory requires a sized collection, such as len. Preserve ordinary nonempty results and the existing rejection when allow_empty is false.",
+      "test": "from python_utils.decorators import listify\n@listify(collection=len)\ndef size(v):\n return v\nassert size([1,2]) == 2\nassert size(None) == 0\nassert size(()) == 0\n@listify(collection=tuple,allow_empty=False)\ndef forbidden():\n return None\ntry:\n forbidden()\nexcept TypeError:\n pass\nelse:\n raise AssertionError()",
+      "fixed": "5.0.0",
+      "reference": [
+        160,
+        3
+      ],
+      "targets": [
+        {
+          "version": "4.2.2",
+          "line": 154,
+          "count": 1
+        },
+        {
+          "version": "4.0.0",
+          "line": 136,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "82000005",
+      "project": "sortedcontainers",
+      "path": "sortedcontainers/sorteddict.py",
+      "title": "SortedDict serialization fails on subclasses whose items() view is customized. Preserve all underlying entries, the subclass and its key function for a round trip, regardless of the user-facing items view.",
+      "test": "from sortedcontainers import SortedDict\nclass Public(SortedDict):\n def items(self):\n  return [(k,v) for k,v in super().items() if not k.startswith('_')]\nd=Public(len,{'test':5,'_x':9})\ndef restore(value):\n cls,args=value.__reduce__()\n return cls(*args)\nassert dict(d.__reduce__()[1][1]) == {'test':5,'_x':9}\nassert dict(restore(d)) == {'test':5,'_x':9}\nassert isinstance(restore(d),Public)\nassert list(restore(d)) == ['_x','test']",
+      "fixed": "2.2.0",
+      "reference": [
+        563,
+        2
+      ],
+      "targets": [
+        {
+          "version": "2.1.0",
+          "line": 575,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "82000002",
+      "project": "uritemplate",
+      "path": "uritemplate/variable.py",
+      "title": "Path and label template expansion raises TypeError for numeric scalar values. Render numbers, including zero, in the same way as their string forms. Missing values and empty collections still omit the path segment.",
+      "test": "from uritemplate import expand\nassert expand('/p{/x}',x='1') == '/p/1'\nassert expand('/p{/x}',x=0) == '/p/0'\nassert expand('file{.x}',x=7) == 'file.7'\nassert expand('/p{/x}',x=2.5) == '/p/2.5'\nassert expand('/p{/x}',x=None) == '/p'\nassert expand('/p{/x}',x=[]) == '/p'",
+      "fixed": "4.0.0",
+      "reference": [
+        180,
+        4
+      ],
+      "targets": [
+        {
+          "version": "3.0.1",
+          "line": 194,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "82000001",
+      "project": "validators",
+      "path": "src/validators/uri.py",
+      "title": "Mail URI validation rejects addresses whose entire local part happens to use letters present in the URI scheme. Validate the complete mailbox after the scheme and continue to reject a missing local part.",
+      "test": "from validators.uri import uri\nassert uri('mailto:user@example.org')\nassert uri('mailto:tom@example.org')\nassert uri('mailto:mail@example.net')\nassert not uri('mailto:@example.org')\nassert uri('file:///tmp/example')",
+      "fixed": "0.35.0",
+      "reference": [
+        71,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.34.0",
+          "line": 61,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "82000009",
+      "project": "watchdog",
+      "path": "src/watchdog/events.py",
+      "title": "A synthetic file move reports a corrupted source path when the destination directory name also occurs deeper in the filename or in a parent directory. The destination and synthetic marker must be preserved. A missing source path must still be reported as empty.",
+      "test": "from watchdog import events\nfrom unittest.mock import patch\ndef moved(src,dest,root,filename):\n with patch('watchdog.events.os.walk',return_value=[(root,[],[filename])]):\n  return next(events.generate_sub_moved_events(src,dest))\nassert moved('/old','/new','/new/sub/new','file.txt').src_path == '/old/sub/new/file.txt'\nassert moved('old','new','new/sub','new.txt').src_path == 'old/sub/new.txt'\nassert moved('old','new','new/sub','new.txt').dest_path == 'new/sub/new.txt'\nassert moved('','new','new/sub','new.txt').src_path == ''\nassert moved('old','new','new/sub','ok').is_synthetic",
+      "fixed": "7.0.0",
+      "reference": [
+        688,
+        1
+      ],
+      "targets": [
+        {
+          "version": "6.0.0",
+          "line": 521,
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

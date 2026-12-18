@@ -47,7 +47,7 @@ jobs:
       - run: npm run build
       - name: Install and exercise the npm tarball
         run: npm run check:package
-      - name: Vitest
+      - name: Vitest (product and benchmarks)
         run: npm test -- --maxWorkers=2 --reporter=default --reporter=json --outputFile.json="${{ runner.temp }}/vitest.json"
       # The patch checker uses Apple's sandbox. Its integration tests skip on Linux/Windows.
       - name: Require full coverage of platform-specific tests
@@ -56,17 +56,6 @@ jobs:
         run: |
           node -e 'const report = require(process.env.RUNNER_TEMP + "/vitest.json")
             if (report.numPassedTests !== report.numTotalTests || !report.numPassedTests) process.exit(1)'
-      - name: Check out the benchmark regression suite
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: xu91102/mindmem-benchmarks
-          ref: 5e139a38b76746b00e3581d99f14bba36bd54fe7 # mindmem-benchmarks PR 1
-          path: .benchmarks
-          persist-credentials: false
-      - name: Test benchmark compatibility with this MindMem commit
-        shell: bash
-        run: |
-          workspace="$(bash .benchmarks/scripts/prepare.sh "$PWD")"
-          cd "$workspace"
-          npm ci --no-audit --no-fund
-          bash scripts/check.sh
+      - name: Verify published benchmark results and Python regressions
+        if: runner.os == 'macOS'
+        run: npm run benchmark:verify
