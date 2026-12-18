@@ -181,7 +181,7 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
 function repairProfile(path: string, root: string, raw: Record<string, unknown>, service?: ModelEndpoint): Profile {
   const { file, python, line, test, learnFrom } = raw
   if (raw.root !== root || realpathSync.native(path) !== path || typeof file !== 'string' || !/^(?:[\w-]+\/)*[\w-]+\.py$/u.test(file) ||
-      typeof python !== 'string' || !isAbsolute(python) || !outside(root, resolve(python)) || !outside(root, realpathSync(python)) ||
+      typeof python !== 'string' || !isAbsolute(python) || !outside(root, resolve(python)) || !outside(root, realpathSync.native(python)) ||
       typeof line !== 'number' || !Number.isSafeInteger(line) || line < 1 || typeof test !== 'string' || !test.trim() || test.length > 12000) {
     throw Error('Invalid checker settings')
   }

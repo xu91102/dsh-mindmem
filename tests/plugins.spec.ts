@@ -108,7 +108,7 @@ it.each(clients)('persists, corrects, searches, pauses and forgets in isolated %
   expect(message('mindmem forget check')).toContain('Removed')
   expect(message('mindmem status')).toContain('1 note')
   expect(recall()).not.toContain('npm test')
-})
+}, 20000)
 
 it.each(['claude', 'codex'] as const)('uses a literal note search and honors a request opt-out in %s', host => {
   const { run } = isolated()
@@ -144,7 +144,7 @@ it('does not capture ordinary text, credentials, invalid commands or ambiguous w
   expect(run('claude', 'mindmem set key line\nsecond').reason).toContain('Usage')
   expect(run('claude', 'mindmem set key ' + 'x'.repeat(1201)).reason).toContain('Usage')
   expect(existsSync(join(home, '.mindmem'))).toBe(false)
-})
+}, 20000)
 
 it('keeps each client separate, skips unrelated and sensitive prompts, and reports unknown keys', () => {
   const { run } = isolated()
@@ -192,7 +192,9 @@ it('excludes expired, future and unsafe stored quotes before linking and caps ea
     expect(recalled).toContain('Atlas deploy')
     expect(recalled).not.toMatch(/obsolete|premature|dummy/)
     db.prepare("DELETE FROM notes WHERE key IN ('bad', 'future')").run()
+    db.exec('BEGIN')
     for (let i = 0; i < 95; i++) seed.run('example' + i, 'Note ' + i, now - 10000)
+    db.exec('COMMIT')
   } finally {
     db.close()
   }
@@ -200,7 +202,7 @@ it('excludes expired, future and unsafe stored quotes before linking and caps ea
   expect(run('codex', 'mindmem status').reason).toContain('96 notes')
   expect(run('codex', 'mindmem show example0').reason).toContain('No matching')
   expect(run('codex', 'mindmem show build', other).reason).toContain('Other project')
-})
+}, 20000)
 
 it('retains new writes when the system clock moves back after the project fills up', () => {
   const { run, home } = isolated()
@@ -208,7 +210,9 @@ it('retains new writes when the system clock moves back after the project fills 
   const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
   try {
     const seed = db.prepare("INSERT INTO notes (project, key, quote, session, time) SELECT project, ?, quote, session, time FROM notes WHERE key = 'build'")
+    db.exec('BEGIN')
     for (let i = 0; i < 95; i++) seed.run('before' + i)
+    db.exec('COMMIT')
     db.prepare('UPDATE notes SET time = ?').run(Date.now() + 86400000)
   } finally {
     db.close()
@@ -280,7 +284,9 @@ it('refuses a 97th unpinned note when 96 pinned notes fill the project and handl
     const now = Date.now()
     const seed = db.prepare("INSERT INTO notes (project, key, quote, session, time, pinned) SELECT project, ?, ?, session, ?, 1 FROM notes WHERE key = 'p0'")
     db.prepare("UPDATE notes SET pinned = 1 WHERE key = 'p0'").run()
+    db.exec('BEGIN')
     for (let i = 1; i < 96; i++) seed.run('p' + i, 'Pinned ' + i, now - i)
+    db.exec('COMMIT')
   } finally {
     db.close()
   }

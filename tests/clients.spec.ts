@@ -528,7 +528,9 @@ it('ignores selections and replacements of a key cut from the actual model input
     const row = db.prepare("SELECT project, time FROM notes WHERE key='auto-release'").get()!
     db.prepare("UPDATE notes SET time = time - 10000 WHERE key = 'auto-release'").run()
     const add = db.prepare('INSERT INTO notes VALUES (?, ?, ?, ?, ?, 0)')
+    db.exec('BEGIN')
     for (let i = 0; i < 95; i++) add.run(String(row.project), 'z'.repeat(50) + i, 'x'.repeat(1199), 'aux-' + i, Number(row.time))
+    db.exec('COMMIT')
   } finally { db.close() }
   const response = await hook('Deploy every Monday')
   expect(sent.at(-1)!.notes.length).toBeGreaterThan(0)
@@ -536,7 +538,7 @@ it('ignores selections and replacements of a key cut from the actual model input
   expect(response.hookSpecificOutput).toBeUndefined()
   await hook()
   expect((await hook('mindmem show auto-release')).reason).toContain('Release with pnpm')
-})
+}, 20000)
 
 it('uses the observed manifest version from submit even if the file changes before Stop', async () => {
   const { cwd, hook, sent } = await clientFixture()

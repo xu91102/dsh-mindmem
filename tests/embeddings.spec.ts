@@ -71,7 +71,7 @@ async function embeddedProject() {
     batches.push(input)
     if (duringRequest) await duringRequest()
     res.end(JSON.stringify({
-      data: input.map((text, index) => ({ index, embedding: vectorFor(text) })),
+      data: input.map((text, index) => ({ index, embedding: vectorFor(text).slice(0, req.url === '/small/v1/embeddings' ? 8 : 16) })),
     }))
   })
   onTestFinished(() => { server.close(); rmSync(home, { recursive: true, force: true }) })
@@ -79,10 +79,11 @@ async function embeddedProject() {
   const port = (server.address() as { port: number }).port
 
   const cfgPath = join(home, 'emb.json')
-  writeFileSync(cfgPath, JSON.stringify({
+  const configure = (path: string) => writeFileSync(cfgPath, JSON.stringify({
     scope: 'all',
-    embedding: { endpoint: `http://127.0.0.1:${port}/v1`, model: 'nomic-embed-text', apiKeyEnv: 'EMB_TOKEN' },
+    embedding: { endpoint: `http://127.0.0.1:${port}${path}`, model: 'nomic-embed-text', apiKeyEnv: 'EMB_TOKEN' },
   }), { mode: 0o600 })
+  configure('/v1')
 
   const hook = (prompt: string) => new Promise<Record<string, unknown>>((ok, fail) => {
     const child = execFile(process.execPath, [resolve('plugins/mindmem/hook.ts'), 'claude'], {
@@ -93,9 +94,25 @@ async function embeddedProject() {
   })
 
   const bin = resolve('plugins/mindmem/mindmem')
-  return { hook, server, cwd, home, batches, auths, bin, cfgPath,
+  return { hook, server, cwd, home, batches, auths, bin, cfgPath, configure,
     during(action: () => Promise<void>) { duringRequest = action } }
 }
+
+it('re-embeds notes when a different endpoint uses the same model name', async () => {
+  const { hook, batches, configure } = await embeddedProject()
+  const query = '怎么执行数据库迁移？'
+  const quote = 'Run prisma migrate deploy'
+  configure('/small')
+  expect((await hook('mindmem set db ' + quote)).reason).toContain('Saved db')
+  expect(JSON.stringify(await hook(query))).toContain(quote)
+  configure('/v1')
+  const switched = await hook(query)
+  expect(batches[1]).toEqual([query, 'db: ' + quote])
+  expect(JSON.stringify(switched)).toContain(quote)
+  configure('/v1/embeddings/')
+  expect(JSON.stringify(await hook(query))).toContain(quote)
+  expect(batches[2]).toEqual([query])
+}, 15000)
 
 it.each(['pause', 'forget db', 'set db Use a different command'])('discards stale embedding results during %s', async command => {
   const { hook, home, during } = await embeddedProject()

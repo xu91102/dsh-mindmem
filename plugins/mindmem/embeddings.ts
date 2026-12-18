@@ -144,7 +144,8 @@ export async function embedNotes(
   const missing: { note: Note; text: string; digest: string }[] = []
   const byKey = new Map<string, number[]>()
   for (const note of notes) {
-    const dig = sha(note.quote)
+    // The URL is already normalized by the config loader. Keep it out of the cache in plaintext.
+    const dig = sha(JSON.stringify([endpoint.url, note.quote]))
     const hit = cached.get(note.key)
     if (hit && hit.digest === dig) {
       byKey.set(note.key, hit.vector)

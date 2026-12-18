@@ -108,7 +108,7 @@ mindmem search Atlas
 ### 助手能看到什么
 
 - Claude Code 和 Codex 默认在 `UserPromptSubmit` 使用支持英文词干还原的词法检索和相邻、关联记录补检候选，宿主模型判断适用性。
-- <a id="universal-memory-mode"></a>**通用记忆模式与可选 `/v1/embeddings`（无需 Python）：** 通过 `mindmem init` 创建 `~/.mindmem/config.json`（或指定 `MINDMEM_CONFIG`）。可配置 OpenAI 兼容对话 `endpoint` + `model` 启用模型筛选、跨两句原文（`quotes`）自动提取与 `staleFiles` 检测；也可单独或同时配置 `"embedding": { "endpoint": "http://127.0.0.1:11434/v1", "model": "nomic-embed-text" }`（可选 `apiKeyEnv`）开启零三方依赖的向量缓存（`note_vectors` SQLite BLOB）与跨语言混合召回，离线时自动回退词法排序。可选 `sharedStore: true` 与冷归档 `archive: true`。
+- <a id="universal-memory-mode"></a>**通用记忆模式与可选 `/v1/embeddings`（无需 Python）：** 通过 `mindmem init` 创建 `~/.mindmem/config.json`（或指定 `MINDMEM_CONFIG`）。可配置 OpenAI 兼容对话 `endpoint` + `model` 启用模型筛选、跨两句原文（`quotes`）自动提取与 `staleFiles` 检测；也可单独或同时配置 `"embedding": { "endpoint": "http://127.0.0.1:11434/v1", "model": "nomic-embed-text" }`（可选 `apiKeyEnv`）开启零三方依赖的向量缓存（`note_vectors` SQLite BLOB）与跨语言混合召回，离线时自动回退词法排序。切换嵌入服务地址或模型后，系统会按需重新生成向量。可选 `sharedStore: true` 与冷归档 `archive: true`。
 - 使用[私有 Python 修复配置](../../docs/repair.zh-CN.md)时，插件才按需动态加载 `repair-loop.ts` 在 `Stop` 阶段运行回归检查与失败诊断，不影响常规记忆主路径。安装或升级后须复核两个钩子。
 - Claude Code 和 Codex 识别到“不要保存”时取消待写入内容，仍允许本地只读召回。识别到“不要使用记忆”时也跳过召回。显式指定的 `apiKeyEnv` 缺失或为空时，不向模型发送请求。
 - Cursor 在 `sessionStart` 阶段载入最近最多 5 条记录。`beforeSubmitPrompt` 处理本地命令，不能把检索结果追加到这次提问里。更早的记录可以手动搜索。多根工作区跳过召回。

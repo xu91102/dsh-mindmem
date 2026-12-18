@@ -23,7 +23,7 @@ const script = join(root, 'runner', 'check.py')
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 
 function read(path: string, limit: number) {
-  if (realpathSync(path) !== path) throw Error('Unexpected link')
+  if (realpathSync.native(path) !== path) throw Error('Unexpected link')
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const stat = fstatSync(fd)

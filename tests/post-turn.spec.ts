@@ -2554,7 +2554,7 @@ it('withholds a rejected edit if the host changes its check while the selector i
   const { adapter, dir, state, submit } = await patchEnv({
     reviewPatchRecall: true, learnPatchFailures: true, calibratePatches: true,
   })
-  const root = realpathSync(dir)
+  const root = realpathSync.native(dir)
   const profile = root + '.json'
   const configure = (test: string) => writeFileSync(profile, JSON.stringify({
     root, file: state.file, line: 2, python: process.execPath, test,

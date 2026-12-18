@@ -50,7 +50,7 @@ it('binds the published experiment to the private regression and exact source wi
   const { join } = await import('node:path')
   const { bindCheck, checkedCandidate } = await import('../research/fidelity/repair/observed/binding.ts')
   const { digest } = await import('../plugins/mindmem/check.ts')
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-binding-')))
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-binding-')))
   try {
     const root = join(home, 'project')
     mkdirSync(root)
