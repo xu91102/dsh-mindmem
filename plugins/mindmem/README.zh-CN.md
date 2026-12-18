@@ -13,6 +13,8 @@ Claude Code 和 Codex 的提交钩子支持中英文任务提示和本次停用�
 <a id="terminal"></a>
 ## 终端初始化与诊断
 
+**安装编译好的命令行工具**　从 [v0.3.0 发布页](https://github.com/xu91102/dsh-mindmem/releases/tag/v0.3.0) 下载 `mindmem-agent-plugin-0.3.0.tgz`，在下载目录运行 `npm install -g ./mindmem-agent-plugin-0.3.0.tgz`。Windows、macOS 和 Linux 均可使用。随后切换到项目目录执行 `mindmem init` 和 `mindmem doctor`。这一步不会自动注册客户端 Hook。Windows 上使用当前用户的目录访问权限，POSIX 系统上的配置文件权限为 `0600`。
+
 在 macOS 或 Linux 上，从仓库根目录执行第一行。如果使用[独立发布包](https://github.com/xu91102/dsh-mindmem/releases)，解压 `mindmem-v0.3.0.tar.gz` 后，在解压目录的上一级把第一行换成 `export PATH="$PWD/mindmem:$PATH"`。PATH 仅在当前终端生效。第二行切换到客户端实际打开的项目目录。
 
 ```sh
@@ -32,7 +34,7 @@ mindmem export --pinned > MINDMEM.md
 <a id="mcp"></a>
 ## 零依赖 MCP 服务端（`mindmem mcp`）
 
-Cursor、Windsurf、Cline、Zed 等任意支持 stdio MCP 的客户端均可通过以下配置零依赖接入：
+在使用 `mcpServers` 的客户端中添加以下配置。请确保客户端能够从 PATH 找到 `mindmem`。
 
 ```json
 {
@@ -44,6 +46,18 @@ Cursor、Windsurf、Cline、Zed 等任意支持 stdio MCP 的客户端均可通�
   }
 }
 ```
+
+[Zed](https://zed.dev/docs/ai/mcp#as-custom-servers) 在设置中使用 `context_servers`。
+
+```json
+{
+  "context_servers": {
+    "mindmem": { "command": "mindmem", "args": ["mcp"] }
+  }
+}
+```
+
+显式指定 `--client` 会覆盖共享配置。它与 `--shared` 互斥。请只给可信客户端启用 MCP，工具可在传入的项目目录内保存和删除笔记。
 
 提供 `mindmem_recall`、`mindmem_remember`、`mindmem_forget`、`mindmem_list`、`mindmem_show`、`mindmem_status` 六个工具，默认写入 `~/.mindmem/shared.sqlite`（传 `--client cursor|claude|codex` 可指定独立库）。
 
@@ -103,6 +117,8 @@ mindmem search Atlas
 
 ### 数据与限制
 
+配置向量服务后，每次语义检索可能会发送当前查询和最多 16 条尚未缓存的笔记。拒绝保存的请求只在本地检索，不请求向量服务，也不写入向量缓存。等待响应期间若暂停记忆、修改或删除笔记，本次检索将排除失效结果。
+
 默认仅保存手动管理消息，钩子不发起网络请求。启用通用记忆模式后会向配置的 `endpoint` 发送符合条件的输入和候选笔记，并在 `note_refs` 中记录关联工作区文件摘要（最多 6 个文件、各不超过 256 KiB）以在文件改动后标出 `staleFiles`。启用修复配置还会读取目标 `.py` 文件并在副本上执行回归。请勿保存秘密，客户端也可能记录钩子输出。
 
 通用模式由模型判断相关性和长期价值。启用归档后，候选中最多包含 8 条经过排序的归档记录。模型更正旧规则须返回 `decision: "update"`、实际见过的自动笔记键和逐字证据，提交时还会核对版本。模型只能建议删除，由用户确认。提交提示词时，插件为其中点名的项目文件和根目录常见配置文件记录快照，把相对路径作为 `observedFiles` 提供给模型。模型用 `remember.filePaths` 选择相关文件，空数组表示都不关联，省略时保留已观察到的根目录配置文件。
@@ -111,4 +127,4 @@ mindmem search Atlas
 
 启用共享后，多个客户端在本机共用已提交的笔记和项目暂停状态。原有私有库保持独立，待写入内容只能由发起它的客户端会话提交。这些客户端不读 DSH 日志，也无法从宿主历史回查原文。DSH 评测成绩不适用于这些适配器。
 
-独立插件的英文词干提取器 [porter.ts](porter.ts) 改编自 Titus Wormer 的 `stemmer@2.0.1`，文件内保留 MIT 许可。
+独立插件的英文词干提取器 [porter.ts](https://github.com/xu91102/dsh-mindmem/blob/v0.3.0/plugins/mindmem/porter.ts) 改编自 Titus Wormer 的 `stemmer@2.0.1`，文件内保留 MIT 许可。

@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { root } from './layout.ts'
 import type { Profile } from './config.ts'
 import { sensitive } from './sensitive.ts'
 
@@ -19,7 +19,7 @@ export interface Check {
   reason?: 'regression' | 'syntax' | 'policy' | 'format' | 'size' | 'range' | 'window' | 'unchanged'
 }
 
-const script = fileURLToPath(new URL('./runner/check.py', import.meta.url))
+const script = join(root, 'runner', 'check.py')
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 
 function read(path: string, limit: number) {

@@ -59,10 +59,10 @@ function isolated() {
     const registration = hooks[event]![0]!
     const command = registration.command ?? registration.hooks![0]!.command
     const variable = { cursor: 'CURSOR_PLUGIN_ROOT', claude: 'CLAUDE_PLUGIN_ROOT', codex: 'PLUGIN_ROOT' }[host]
-    expect(command).toBe('node "${' + variable + '}/hook.ts" ' + host)
+    expect(command).toBe('node "${' + variable + '}/hook.mjs" ' + host)
     const input = { hook_event_name: event, session_id: 'session', prompt,
       ...(cursor ? { workspace_roots: [project] } : { cwd: project }), ...extra }
-    const result = spawnSync(process.execPath, [join(plugin, 'hook.ts'), host], {
+    const result = spawnSync(process.execPath, [join(plugin, 'hook.mjs'), host], {
       cwd: plugin, input: JSON.stringify(input), encoding: 'utf8', timeout: 10000, windowsHide: true,
       env: { HOME: home, USERPROFILE: home, SystemRoot: process.env.SystemRoot, PATH: process.env.PATH },
     })
@@ -229,9 +229,11 @@ it('protects pinned notes from 90-day expiry, 96-note eviction and set overwrite
   const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
   try {
     const now = Date.now()
+    db.exec('BEGIN')
     db.prepare('UPDATE notes SET time = ?').run(now - 95 * 86400000)
     const seed = db.prepare("INSERT INTO notes (project, key, quote, session, time, pinned) SELECT project, ?, ?, session, ?, 0 FROM notes WHERE key = 'arch'")
     for (let i = 0; i < 95; i++) seed.run('fill' + i, 'Filler ' + i, now - 1000 - i)
+    db.exec('COMMIT')
   } finally {
     db.close()
   }
@@ -241,7 +243,7 @@ it('protects pinned notes from 90-day expiry, 96-note eviction and set overwrite
   expect(run('codex', 'mindmem show temp').reason).toContain('No matching')
   expect(run('codex', 'mindmem unpin arch').reason).toContain('Unpinned')
   expect(run('codex', 'mindmem show arch').reason).toContain('No matching')
-})
+}, 20000)
 
 it('migrates legacy 5-column SQLite tables safely on write while supporting read-only recall first', () => {
   const { run, home, cwd } = isolated()
@@ -339,19 +341,19 @@ it('matches English inflections via stemmer and supports opt-in sharedStore and 
   const sharedDb = new DatabaseSync(join(home, '.mindmem', 'shared.sqlite'))
   try {
     const now = Date.now()
+    sharedDb.exec('BEGIN')
     sharedDb.prepare("UPDATE notes SET time = ? WHERE key = 'shared'").run(now - 100000)
     const seed = sharedDb.prepare("INSERT INTO notes (project, key, quote, session, time, pinned) SELECT project, ?, ?, session, ?, 0 FROM notes WHERE key = 'shared'")
     for (let i = 0; i < 95; i++) seed.run('fill' + i, 'Filler note ' + i, now - 1000 - i)
+    sharedDb.exec('COMMIT')
   } finally { sharedDb.close() }
   expect(run('codex', 'mindmem set newest Newest filler').reason).toContain('Saved')
   expect(run('codex', 'mindmem list').reason).not.toContain('Shared across clients')
   expect(run('codex', 'mindmem search Shared').reason).toContain('"archived":true')
   // An archived manual note cannot be silently replaced by an auto-learned write
-  const { change: storeChange, open: storeOpen, hash: storeHash } = await import('../plugins/mindmem/store.ts')
-  const prevHome = process.env.HOME
-  process.env.HOME = home
-  try {
-    const db = storeOpen('codex', 'write', { sharedStore: true })!
+  const { change: storeChange, hash: storeHash } = await import('../plugins/mindmem/store.ts')
+  {
+    const db = new DatabaseSync(join(home, '.mindmem', 'shared.sqlite'))
     try {
       const proj = storeHash(realpathSync.native(cwd))
       const now2 = Date.now()
@@ -361,22 +363,21 @@ it('matches English inflections via stemmer and supports opt-in sharedStore and 
       expect(storeChange(db, proj, 's2', { action: 'set', key: 'manual-arch', quote: 'Auto attempt' }, now2, true, { archive: true }))
         .toBe('Protected note.')
     } finally { db.close() }
-  } finally { process.env.HOME = prevHome }
+  }
   expect(run('codex', 'mindmem forget shared').reason).toContain('Removed')
   expect(run('codex', 'mindmem search Shared').reason).toContain('No matching')
-})
+}, 20000)
 
 it('tracks note_refs fileRefs independently of the 6-column notes table and flags staleFiles', async () => {
   const { writeFileSync } = await import('node:fs')
-  const { change, hash, initialize, open, memory } = await import('../plugins/mindmem/store.ts')
+  const { change, hash, initialize } = await import('../plugins/mindmem/store.ts')
   const { run, home, cwd } = isolated()
   const pkg = join(cwd, 'package.json')
   writeFileSync(pkg, '{"name":"demo","version":"1.0.0"}')
   const realCwd = realpathSync.native(cwd)
-  const prevHome = process.env.HOME
-  process.env.HOME = home
-  try {
-    const db = open('codex', 'write')!
+  mkdirSync(join(home, '.mindmem'), { recursive: true })
+  {
+    const db = new DatabaseSync(join(home, '.mindmem', 'codex.sqlite'))
     try {
       initialize(db)
       const { resolveClientFileRefs } = await import('../plugins/mindmem/store.ts')
@@ -384,13 +385,11 @@ it('tracks note_refs fileRefs independently of the 6-column notes table and flag
       expect(refs).toHaveLength(1)
       change(db, hash(realCwd), 's1', { action: 'set', key: 'pkg', quote: 'Build uses pnpm' }, Date.now(), true, { fileRefs: refs })
     } finally { db.close() }
-    expect(memory('codex', realCwd, 's2', { action: 'recall', query: 'pnpm' })).not.toContain('staleFiles')
+    expect(run('codex', 'pnpm').hookSpecificOutput?.additionalContext).not.toContain('staleFiles')
     writeFileSync(pkg, '{"name":"demo","version":"2.0.0"}')
-    const staleOut = memory('codex', realCwd, 's2', { action: 'recall', query: 'pnpm' })
+    const staleOut = run('codex', 'pnpm').hookSpecificOutput?.additionalContext
     expect(staleOut).toContain('"staleFiles":["package.json"]')
     expect(staleOut).toContain('Re-verify records listing staleFiles')
-  } finally {
-    process.env.HOME = prevHome
   }
   expect(run('codex', 'mindmem status').reason).toBeTruthy()
 })

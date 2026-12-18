@@ -42,6 +42,7 @@ function inspectTarget(cwd: string, target: StoreTarget, now: number): { paused:
     if (!hasNotes) return { paused: false, rows: [] }
     const hasPaused = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paused'").get())
     const paused = hasPaused && Boolean(db.prepare('SELECT 1 FROM paused WHERE project = ?').get(project))
+    if (paused) return { paused, rows: [] }
     const active = read(db, project, now)
     const activeKeys = new Set(active.map(r => r.key))
     const archived = readArchived(db, project, now).filter(r => !activeKeys.has(r.key))

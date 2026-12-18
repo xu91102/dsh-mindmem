@@ -1,7 +1,7 @@
 /** Zero-dependency stdio JSON-RPC 2.0 MCP server for Cursor, Windsurf, Cline, Zed, and Claude/Codex. */
 import { readFileSync, realpathSync, statSync } from 'node:fs'
-import { dirname, isAbsolute, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { isAbsolute, join } from 'node:path'
+import { root } from './layout.ts'
 import { loadClientConfig, type ClientMemoryConfig } from './config.ts'
 import { manifests } from './manifests.ts'
 import { privateInput } from './privacy.ts'
@@ -11,7 +11,6 @@ import {
   type Client, type StoreOptions,
 } from './store.ts'
 
-const root = dirname(fileURLToPath(import.meta.url))
 const version = (() => {
   try { return String((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: unknown }).version ?? '0.3.0') }
   catch { return '0.3.0' }
@@ -101,28 +100,11 @@ const TOOLS = [
   },
 ] as const
 
-interface ServerOptions {
-  storeClient: Client | 'shared'
-  explicitShared: boolean
-}
-
-function parseServerArgs(args: string[]): ServerOptions | undefined {
-  let storeClient: Client | 'shared' = 'shared'
-  let explicitShared = false
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]
-    if (arg === '--shared') {
-      storeClient = 'shared'
-      explicitShared = true
-    } else if (arg === '--client') {
-      const next = args[++i]
-      if (next !== 'claude' && next !== 'codex' && next !== 'cursor') return undefined
-      storeClient = next
-    } else {
-      return undefined
-    }
-  }
-  return { storeClient, explicitShared }
+function parseServerArgs(args: string[]): Client | 'shared' | undefined {
+  if (!args.length || (args.length === 1 && args[0] === '--shared')) return 'shared'
+  if (args.length !== 2 || args[0] !== '--client') return
+  const client = args[1]
+  if (client === 'claude' || client === 'codex' || client === 'cursor') return client
 }
 
 function canonicalDir(rawCwd: unknown): string | undefined {
@@ -144,7 +126,7 @@ function clampLimit(raw: unknown, fallback = 5, max = 20): number {
   return Math.min(max, raw)
 }
 
-async function callTool(name: string, args: Record<string, unknown>, serverOpts: ServerOptions) {
+async function callTool(name: string, args: Record<string, unknown>, client: Client | 'shared') {
   const cwd = canonicalDir(args.cwd)
   if (!cwd) return toolReply('MindMem needs an absolute existing project directory in cwd.', true)
 
@@ -156,17 +138,12 @@ async function callTool(name: string, args: Record<string, unknown>, serverOpts:
     return toolReply('MindMem unavailable. Check private config permissions and fields.', true)
   }
 
-  const sharedStore = serverOpts.explicitShared
-    ? true
-    : serverOpts.storeClient === 'shared'
-      ? (cfg?.sharedStore ?? true)
-      : (cfg?.sharedStore ?? false)
+  const sharedStore = client === 'shared'
   const storeOpts: StoreOptions = {
     sharedStore,
     archive: cfg?.archive ?? true,
     embedding: cfg?.embedding,
   }
-  const client: Client | 'shared' = sharedStore ? 'shared' : serverOpts.storeClient
   const project = hash(cwd)
   const now = Date.now()
 
@@ -270,6 +247,7 @@ async function callTool(name: string, args: Record<string, unknown>, serverOpts:
       try {
         db.exec('PRAGMA busy_timeout = 1200')
         db.exec('BEGIN IMMEDIATE')
+        initialize(db, storeOpts)
         const out = change(db, project, 'mcp', { action: 'forget', key: args.key }, now, false, storeOpts)
         db.exec('COMMIT')
         return toolReply(out)
@@ -284,9 +262,9 @@ async function callTool(name: string, args: Record<string, unknown>, serverOpts:
 }
 
 export async function runMcpServer(args: string[]): Promise<number> {
-  const opts = parseServerArgs(args)
-  if (!opts) {
-    process.stderr.write('Usage: mindmem mcp [--shared] [--client claude|codex|cursor]\n')
+  const client = parseServerArgs(args)
+  if (!client) {
+    process.stderr.write('Usage: mindmem mcp [--shared | --client claude|codex|cursor]\n')
     return 2
   }
 
@@ -347,7 +325,7 @@ export async function runMcpServer(args: string[]): Promise<number> {
           const toolArgs = (params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments))
             ? params.arguments as Record<string, unknown>
             : {}
-          const result = await callTool(toolName, toolArgs, opts)
+          const result = await callTool(toolName, toolArgs, client)
           send({ jsonrpc: '2.0', id, result })
           return
         }
@@ -358,40 +336,35 @@ export async function runMcpServer(args: string[]): Promise<number> {
     })
   }
 
-  const decoder = new TextDecoder('utf-8')
+  const maxLineBytes = 1024 * 1024
   let remainder = ''
-  let discarding = false
-  const MAX_LINE_CHARS = 1024 * 1024
-  const feed = (text: string) => {
-    remainder += text
-    while (true) {
-      const idx = remainder.indexOf('\n')
-      if (idx < 0) {
-        if (!discarding && remainder.length > MAX_LINE_CHARS) {
-          send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Message too large' } })
-          discarding = true
+  let bytes = 0
+  const decoder = new TextDecoder('utf-8')
+  function feed(text: string) {
+    let start = 0
+    while (start < text.length) {
+      const end = text.indexOf('\n', start)
+      // Once over budget, discard chunks immediately through the next newline.
+      if (bytes <= maxLineBytes) {
+        const part = text.slice(start, end < 0 ? text.length : end)
+        bytes += Buffer.byteLength(part)
+        if (bytes > maxLineBytes) {
           remainder = ''
-        }
-        break
+          send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Message too large' } })
+        } else remainder += part
       }
-      const line = remainder.slice(0, idx)
-      remainder = remainder.slice(idx + 1)
-      if (discarding) {
-        discarding = false
-        continue
-      }
-      if (line.length > MAX_LINE_CHARS) {
-        send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Message too large' } })
-        continue
-      }
-      enqueueLine(line)
+      if (end < 0) break
+      if (remainder) enqueueLine(remainder)
+      remainder = ''
+      bytes = 0
+      start = end + 1
     }
   }
   for await (const chunk of process.stdin) {
     feed(typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true }))
   }
   feed(decoder.decode())
-  if (!discarding && remainder.trim()) enqueueLine(remainder)
+  if (remainder) enqueueLine(remainder)
   await queue
   return 0
 }

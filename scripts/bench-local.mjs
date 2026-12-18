@@ -117,7 +117,7 @@ try {
   await measure('SQLite-show', i => memory('codex', cwd, 'new', { action: 'show', key: entries[i % count].key }))
   await measure('SQLite-start', () => memory('codex', cwd, 'new', { action: 'start' }))
   await measure('SQLite-recall', i => memory('codex', cwd, 'new', { action: 'recall', query: query(i) }))
-  await measure('Codex-hook', i => JSON.parse(execFileSync(process.execPath, ['plugins/mindmem/hook.ts', 'codex'], {
+  await measure('Codex-hook', i => JSON.parse(execFileSync(process.execPath, ['plugins/mindmem/hook.mjs', 'codex'], {
     input: JSON.stringify({ cwd, hook_event_name: 'UserPromptSubmit', session_id: 'new', prompt: query(i) }),
     encoding: 'utf8', timeout: 10000,
   })).hookSpecificOutput.additionalContext, 24)

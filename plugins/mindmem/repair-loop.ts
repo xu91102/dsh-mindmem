@@ -4,13 +4,12 @@ import { locateBlock, removedBlock } from './block.ts'
 import { digest, runCheck, source, windowOf, type Check, type Edit, type Profile } from './check.ts'
 import { loadClientConfig } from './config.ts'
 import { ask, safe } from './llm.ts'
-import { change, format, hash, read, readArchived, sensitiveNote, validText, withStaleFiles } from './store.ts'
+import { change, format, hash, noteRevision, read, readArchived, sensitiveNote, validText, withStaleFiles } from './store.ts'
 import { failedCheck, failureFacts, generalize, targetEvidence, type RepairCase } from './transfer.ts'
 import {
   commitFact,
   fitPromptNotes,
   loadClientNotes,
-  noteRevision,
   observePromptFiles,
   proposeFact,
   universalPlan,
@@ -193,7 +192,8 @@ export async function runRepairPrompt(
 ): Promise<Record<string, unknown>> {
   const { db, cwd, project, config, endpoint, settings, budget, current, clear, save, transaction } = ctx
   const checker = digest(JSON.stringify(profile))
-  const notes = await loadClientNotes(db, project, prompt, config, stamp, true, budget)
+  const notes = await loadClientNotes(ctx, prompt, stamp)
+  if (!current()) return {}
   const observed = observePromptFiles(cwd, prompt)
   const observedFiles = observed.map(ref => ref.path)
   const before = source(profile)

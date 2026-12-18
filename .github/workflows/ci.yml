@@ -45,9 +45,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
-      - name: Package dry run (standalone plugin)
-        run: npm pack --dry-run
-        working-directory: plugins/mindmem
+      - name: Install and exercise the npm tarball
+        run: npm run check:package
       - name: Vitest
         run: npm test -- --maxWorkers=2 --reporter=default --reporter=json --outputFile.json="${{ runner.temp }}/vitest.json"
       # The patch checker uses Apple's sandbox. Its integration tests skip on Linux/Windows.

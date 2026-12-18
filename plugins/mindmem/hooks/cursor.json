@@ -3,13 +3,13 @@
   "hooks": {
     "sessionStart": [
       {
-        "command": "node \"${CURSOR_PLUGIN_ROOT}/hook.ts\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/hook.mjs\" cursor",
         "timeout": 5
       }
     ],
     "beforeSubmitPrompt": [
       {
-        "command": "node \"${CURSOR_PLUGIN_ROOT}/hook.ts\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/hook.mjs\" cursor",
         "timeout": 5
       }
     ]

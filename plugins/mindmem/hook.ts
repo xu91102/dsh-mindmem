@@ -75,7 +75,7 @@ async function handle(client: Client, input: Record<string, unknown>) {
     if (typeof request === 'string') return reply(request)
     const id = input.session_id ?? input.conversation_id
     if (typeof id !== 'string' || !id.trim()) return command ? reply('MindMem needs a session ID.') : skip
-    const text = request.action === 'recall' && cfg?.embedding
+    const text = request.action === 'recall' && cfg?.embedding && memoryAccess(prompt) === 'learn'
       ? await recallWithEmbeddings(client, cwd, prompt, cfg, AbortSignal.timeout(4000))
       : memory(client, cwd, id, request, cfg)
     if (command) return reply(text)

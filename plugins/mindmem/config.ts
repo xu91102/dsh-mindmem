@@ -70,7 +70,7 @@ export function defaultConfigPath(): string {
  * Returns undefined only when no explicit path is given and `~/.mindmem/config.json` does not exist.
  */
 export function loadClientConfig(explicitPath: string | undefined, cwd: string): ClientMemoryConfig | undefined {
-  const root = realpathSync(cwd)
+  const root = realpathSync.native(cwd)
   let target = explicitPath
   let fromDefault = false
   if (!target) {
@@ -79,7 +79,7 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
     target = candidate
     fromDefault = true
   }
-  if (!isAbsolute(target) || !outside(root, realpathSync(target))) throw Error('Expected private config outside repository')
+  if (!isAbsolute(target) || !outside(root, realpathSync.native(target))) throw Error('Expected private config outside repository')
   const rawText = readOwnerFile(target, 32768)
   const parsed: unknown = JSON.parse(rawText)
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('Invalid config object')
@@ -180,7 +180,7 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
 /** Use the same validated settings for the checker and client, including cross-project sources. */
 function repairProfile(path: string, root: string, raw: Record<string, unknown>, service?: ModelEndpoint): Profile {
   const { file, python, line, test, learnFrom } = raw
-  if (raw.root !== root || realpathSync(path) !== path || typeof file !== 'string' || !/^(?:[\w-]+\/)*[\w-]+\.py$/u.test(file) ||
+  if (raw.root !== root || realpathSync.native(path) !== path || typeof file !== 'string' || !/^(?:[\w-]+\/)*[\w-]+\.py$/u.test(file) ||
       typeof python !== 'string' || !isAbsolute(python) || !outside(root, resolve(python)) || !outside(root, realpathSync(python)) ||
       typeof line !== 'number' || !Number.isSafeInteger(line) || line < 1 || typeof test !== 'string' || !test.trim() || test.length > 12000) {
     throw Error('Invalid checker settings')

@@ -114,26 +114,22 @@ export function ensureNoteVectorsTable(db: DatabaseSync) {
   db.exec('CREATE TABLE IF NOT EXISTS note_vectors (project TEXT, key TEXT, model TEXT, digest TEXT, vector BLOB, PRIMARY KEY (project, key)) STRICT')
 }
 
-export interface HydratedNoteResult {
-  queryVector?: number[]
-  hydrated: (Note & { vector?: number[] })[]
+export interface NoteVectors {
+  queryVector: number[]
+  byKey: ReadonlyMap<string, number[]>
+  cache: (validKeys: ReadonlySet<string>) => void
 }
 
-/**
- * Hydrate cached note embeddings for the current model and backfill up to 16 uncached notes.
- * Fails gracefully to lexical recall if the endpoint is offline or returns unexpected payloads.
- */
-export async function syncAndHydrateVectors(
+/** Fetch vectors without holding a database transaction or mutating persisted notes. */
+export async function embedNotes(
   db: DatabaseSync,
   project: string,
   notes: readonly Note[],
   endpoint: EmbeddingEndpoint,
   query: string,
   budget: AbortSignal,
-  writable = true,
-): Promise<HydratedNoteResult> {
-  const fallback: HydratedNoteResult = { hydrated: notes.map(n => ({ ...n })) }
-  if (!notes.length || !query.trim()) return fallback
+): Promise<NoteVectors | undefined> {
+  if (!notes.length || !query.trim()) return
 
   const cached = new Map<string, { digest: string; vector: number[] }>()
   const hasTable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='note_vectors'").get())
@@ -161,36 +157,32 @@ export async function syncAndHydrateVectors(
     const batch = [query, ...missing.map(m => m.text)]
     const encoded = await encodeTexts(endpoint, batch, budget)
     const qRaw = encoded?.[0]
-    if (!qRaw) return fallback
+    if (!qRaw) return
     const queryVector = Array.from(qRaw)
     const dim = queryVector.length
 
-    const newlyEncoded: { key: string; digest: string; blob: Uint8Array; vector: number[] }[] = []
+    const newlyEncoded: { key: string; digest: string; blob: Uint8Array }[] = []
     for (let i = 0; i < missing.length; i++) {
       const vec = encoded[i + 1]
       if (!vec || vec.length !== dim) continue
       const item = missing[i]!
       const arr = Array.from(vec)
       byKey.set(item.note.key, arr)
-      newlyEncoded.push({ key: item.note.key, digest: item.digest, blob: packVector(vec), vector: arr })
-    }
-
-    if (writable && newlyEncoded.length) {
-      try {
-        ensureNoteVectorsTable(db)
-        const upsert = db.prepare('INSERT OR REPLACE INTO note_vectors (project, key, model, digest, vector) VALUES (?, ?, ?, ?, ?)')
-        for (const row of newlyEncoded) upsert.run(project, row.key, endpoint.model, row.digest, row.blob)
-      } catch { /* Read-only handles or lock contention must still return in-memory semantic ranking. */ }
+      newlyEncoded.push({ key: item.note.key, digest: item.digest, blob: packVector(vec) })
     }
 
     return {
-      queryVector,
-      hydrated: notes.map(note => {
-        const vec = byKey.get(note.key)
-        return vec && vec.length === dim ? { ...note, vector: vec } : { ...note }
-      }),
+      queryVector, byKey,
+      cache(validKeys) {
+        const pending = newlyEncoded.filter(row => validKeys.has(row.key))
+        if (!pending.length) return
+        ensureNoteVectorsTable(db)
+        const upsert = db.prepare('INSERT OR REPLACE INTO note_vectors (project, key, model, digest, vector) VALUES (?, ?, ?, ?, ?)')
+        for (const row of pending) upsert.run(project, row.key, endpoint.model, row.digest, row.blob)
+      },
     }
   } catch {
-    return fallback
+    // An unavailable endpoint must still allow local recall.
+    return undefined
   }
 }

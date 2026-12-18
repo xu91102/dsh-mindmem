@@ -14,7 +14,7 @@ import {
   type WorkspaceFileRef,
 } from './core/policy.ts'
 import type { EmbeddingEndpoint } from './config.ts'
-import { syncAndHydrateVectors } from './embeddings.ts'
+import { embedNotes, type NoteVectors } from './embeddings.ts'
 import { prepareLinked, stemEnglish } from './ranking.ts'
 import { memoryAccess } from './intent.ts'
 import { privateInput } from './privacy.ts'
@@ -123,12 +123,28 @@ export function noteSession(client: Client, session: string, options?: StoreOpti
 }
 
 /** The model can consider lexical misses. Direct local recall requires a match. */
-export function rankNotes<T extends Note & { vector?: number[] }>(
-  rows: T[], query: string, limit: number, mode: 'matches' | 'pool', vector?: number[],
-): T[] {
-  const rank = prepareLinked(rows.map(row => ({ ...row, cue: '' })), stemEnglish, mode)
+export function rankNotes(
+  rows: Note[], query: string, limit: number, mode: 'matches' | 'pool', vectors?: NoteVectors,
+): Note[] {
+  const rank = prepareLinked(rows.map(row => ({ ...row, vector: vectors?.byKey.get(row.key), cue: '' })), stemEnglish, mode)
   const byKey = new Map(rows.map(row => [row.key, row]))
-  return rank(query, vector, limit).map(hit => byKey.get(hit.key)!)
+  return rank(query, vectors?.queryVector, limit).map(hit => byKey.get(hit.key)!)
+}
+
+export function transaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const value = fn()
+    db.exec('COMMIT')
+    return value
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
+export function noteRevision(row: Note | undefined): string | undefined {
+  return row && hash(JSON.stringify([row.key, row.quote, row.session, row.time, row.pinned, row.fileRefs, row.archived]))
 }
 
 export function storeDir(): string {
@@ -389,10 +405,36 @@ export function memory(client: Client, cwd: string, session: string, request: Re
   }
 }
 
-/**
- * Semantic + lexical recall for clients without requiring a chat LLM.
- * Hydrates / caches per-note vectors via an optional /v1/embeddings endpoint and falls back to lexical recall on error.
- */
+/** Read active and, when enabled, archived notes without shadowing active keys. */
+export function readPool(db: DatabaseSync, project: string, now: number, archive?: boolean): Note[] {
+  const rows = read(db, project, now)
+  if (archive) {
+    const keys = new Set(rows.map(row => row.key))
+    rows.push(...readArchived(db, project, now).filter(row => !keys.has(row.key)))
+  }
+  return rows
+}
+
+/** Revalidate even on network failure. A concurrent pause, edit or deletion invalidates in-flight results. */
+export async function prepareRecall(
+  db: DatabaseSync, project: string, query: string, notes: Note[],
+  options: StoreOptions, budget: AbortSignal, current?: () => boolean,
+): Promise<{ rows: Note[]; vectors?: NoteVectors }> {
+  if (!options.embedding || !notes.length || memoryAccess(query) !== 'learn') return { rows: notes }
+  const vectors = await embedNotes(db, project, notes, options.embedding, query,
+    AbortSignal.any([budget, AbortSignal.timeout(3000)]))
+  return transaction(db, () => {
+    if ((current && !current()) || db.prepare('SELECT 1 FROM paused WHERE project = ?').get(project)) return { rows: [] }
+    const live = new Set(readPool(db, project, Date.now(), options.archive).map(noteRevision))
+    const rows = notes.filter(row => live.has(noteRevision(row)))
+    try { vectors?.cache(new Set(rows.map(row => row.key))) } catch {
+      // Optional cache writes may fail on read-only storage. Ranking still uses the verified rows.
+    }
+    return { rows, vectors }
+  })
+}
+
+/** Local client and MCP recall, optionally ranked with embeddings. */
 export async function recallWithEmbeddings(
   client: Client | 'shared',
   cwd: string,
@@ -411,22 +453,10 @@ export async function recallWithEmbeddings(
   try {
     db.exec('PRAGMA busy_timeout = 1200')
     if (db.prepare('SELECT 1 FROM paused WHERE project = ?').get(project)) return automatic ? '' : 'MindMem paused.'
-    const rows = read(db, project, now)
-    if (options?.archive) {
-      const activeKeys = new Set(rows.map(row => row.key))
-      rows.push(...readArchived(db, project, now).filter(row => !activeKeys.has(row.key)))
-    }
-    if (!rows.length) return automatic ? '' : missing
-    let queryVector: number[] | undefined
-    let rankedPool: (Note & { vector?: number[] })[] = rows
-    if (options?.embedding) {
-      const res = await syncAndHydrateVectors(
-        db, project, rows, options.embedding, query, AbortSignal.any([budget, AbortSignal.timeout(3000)]), true,
-      )
-      queryVector = res.queryVector
-      rankedPool = res.hydrated
-    }
-    const hits = rankNotes(rankedPool, query, limit, 'matches', queryVector)
+    const pool = readPool(db, project, now, options?.archive)
+    if (!pool.length) return automatic ? '' : missing
+    const { rows, vectors } = await prepareRecall(db, project, query, pool, options ?? {}, budget)
+    const hits = rankNotes(rows, query, limit, 'matches', vectors)
     return format(withStaleFiles(cwd, hits), automatic)
   } finally {
     db.close()

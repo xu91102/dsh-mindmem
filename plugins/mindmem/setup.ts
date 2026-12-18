@@ -4,21 +4,20 @@ import { linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { fileURLToPath } from 'node:url'
+import { root } from './layout.ts'
 import { formatAudit, formatExport, parseStoreTarget } from './audit.ts'
 import { defaultConfigPath, loadClientConfig, validKeyEnv } from './config.ts'
 import { isOwnerOnlyDir, outside, readOwnerFile } from './core/policy.ts'
 import { encodeTexts } from './embeddings.ts'
 import { sensitive } from './sensitive.ts'
 
-const root = dirname(fileURLToPath(import.meta.url))
 const usage = [
   'mindmem init [--local] [--all] [--shared] [--archive]   Create ~/.mindmem/config.json (0600) for this directory.',
   'mindmem add [--all] [--shared] [--archive]              Add the current directory or flags to ~/.mindmem/config.json.',
   'mindmem doctor [--offline]                              Test SQLite, bundled hooks, and configured model/embedding endpoints.',
   'mindmem audit [--json] [--client claude|codex|cursor|shared]           Inspect stored notes and staleFiles.',
   'mindmem export [--format md|json] [--pinned] [--client ...]            Export active rules for review.',
-  'mindmem mcp [--shared] [--client claude|codex|cursor]                  Run the zero-dependency stdio MCP server.',
+  'mindmem mcp [--shared | --client claude|codex|cursor]                  Run the zero-dependency stdio MCP server.',
 ].join('\n')
 
 async function answers() {
@@ -188,10 +187,10 @@ async function probeHook(host: Host, home: string) {
     const entry = hooks[event][0]
     const action = cursor ? entry : entry.hooks[0]
     if (!cursor && action.type !== 'command') throw Error('Hook type')
-    if (action.command !== 'node "${' + variable + '}/hook.ts" ' + host) throw Error('Hook command')
+    if (action.command !== 'node "${' + variable + '}/hook.mjs" ' + host) throw Error('Hook command')
   }
   const event = (hook_event_name: string, prompt?: string) => new Promise<string>((resolve, reject) => {
-    const child = execFile(process.execPath, [join(root, 'hook.ts'), host], {
+    const child = execFile(process.execPath, [join(root, 'hook.mjs'), host], {
       timeout: 4000, cwd: home, maxBuffer: 16384,
       env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, SystemRoot: process.env.SystemRoot },
     }, (error, stdout) => error ? reject(error) : resolve(stdout))
@@ -212,7 +211,7 @@ async function doctor(cwd: string, offline: boolean) {
     failed = true
     console.error('FAIL ' + message)
   }
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-doctor-')))
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-doctor-')))
   try {
     await Promise.all((Object.keys(hosts) as Host[]).map(async host => {
       try {
@@ -299,7 +298,7 @@ export async function main(args: string[]) {
     return 1
   }
 
-  const cwd = realpathSync(process.cwd())
+  const cwd = realpathSync.native(process.cwd())
   if (command === 'audit' || command === 'export') {
     const parsedClient = parseClientOption(rest)
     if (!parsedClient) { console.error(usage); return 2 }

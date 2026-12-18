@@ -9,7 +9,7 @@ import { loadClientConfig } from '../plugins/mindmem/config.ts'
 import { packVector, unpackVector } from '../plugins/mindmem/embeddings.ts'
 
 it('validates embedding config options and packs/unpacks normalized Float32 vectors', () => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-emb-cfg-')))
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-emb-cfg-')))
   const cwd = join(home, 'app')
   mkdirSync(cwd)
   onTestFinished(() => rmSync(home, { recursive: true, force: true }))
@@ -48,12 +48,13 @@ it('validates embedding config options and packs/unpacks normalized Float32 vect
   expect(unpackVector(new Uint8Array(7))).toBeUndefined()
 })
 
-it('caches note_vectors for cross-language hook recall and falls back to lexical recall when offline', async () => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-emb-hook-')))
+async function embeddedProject() {
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-emb-hook-')))
   const cwd = join(home, 'repo')
   mkdirSync(cwd)
 
   const batches: string[][] = []
+  let duringRequest: (() => Promise<void>) | undefined
   const auths: (string | undefined)[] = []
   const vectorFor = (text: string) => {
     const vec = Array.from({ length: 16 }, () => 0)
@@ -68,6 +69,7 @@ it('caches note_vectors for cross-language hook recall and falls back to lexical
     auths.push(req.headers.authorization)
     const { input } = JSON.parse(raw) as { input: string[] }
     batches.push(input)
+    if (duringRequest) await duringRequest()
     res.end(JSON.stringify({
       data: input.map((text, index) => ({ index, embedding: vectorFor(text) })),
     }))
@@ -90,6 +92,29 @@ it('caches note_vectors for cross-language hook recall and falls back to lexical
     child.stdin!.end(JSON.stringify({ cwd, session_id: 'emb-s1', hook_event_name: 'UserPromptSubmit', prompt }))
   })
 
+  const bin = resolve('plugins/mindmem/mindmem')
+  return { hook, server, cwd, home, batches, auths, bin, cfgPath,
+    during(action: () => Promise<void>) { duringRequest = action } }
+}
+
+it.each(['pause', 'forget db', 'set db Use a different command'])('discards stale embedding results during %s', async command => {
+  const { hook, home, during } = await embeddedProject()
+  expect((await hook('mindmem set db Run prisma migrate deploy')).reason).toContain('Saved db')
+  let response: unknown
+  during(async () => { response = (await hook('mindmem ' + command)).reason })
+  const recall = await hook('How to migrate the database?')
+  expect(response).toMatch(/paused|Removed db|Saved db/)
+  expect(JSON.stringify(recall)).not.toContain('Run prisma migrate deploy')
+  const db = new DatabaseSync(join(home, '.mindmem', 'claude.sqlite'), { readOnly: true })
+  try {
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_vectors'").get()) {
+      expect(db.prepare('SELECT key FROM note_vectors').all()).toEqual([])
+    }
+  } finally { db.close() }
+}, 15000)
+
+it('caches note_vectors for cross-language hook recall and falls back to lexical recall when offline', async () => {
+  const { hook, home, server, cwd, batches, auths, bin, cfgPath } = await embeddedProject()
   expect((await hook('mindmem set db Run prisma migrate deploy')).reason).toContain('Saved db')
   expect((await hook('mindmem set pkg Always use pnpm install')).reason).toContain('Saved pkg')
 
@@ -114,7 +139,6 @@ it('caches note_vectors for cross-language hook recall and falls back to lexical
   expect(batches[1]).toHaveLength(1)
 
   // Doctor verifies embedding endpoint too
-  const bin = resolve('plugins/mindmem/mindmem')
   const docRes = await new Promise<{ code: number; out: string }>(ok => {
     execFile(process.platform === 'win32' ? process.execPath : bin, process.platform === 'win32' ? [bin, 'doctor'] : ['doctor'], {
       cwd, env: { HOME: home, USERPROFILE: home, MINDMEM_CONFIG: cfgPath, EMB_TOKEN: 'emb-secret', PATH: process.env.PATH },

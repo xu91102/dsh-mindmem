@@ -13,6 +13,8 @@ Save a project decision once and recall it in a fresh session. This folder is th
 <a id="terminal"></a>
 ## Terminal setup and diagnostics
 
+**Install the compiled CLI** on Windows, macOS or Linux. Download `mindmem-agent-plugin-0.3.0.tgz` from [the v0.3.0 release](https://github.com/xu91102/dsh-mindmem/releases/tag/v0.3.0) and run `npm install -g ./mindmem-agent-plugin-0.3.0.tgz` in the download directory. Then run `mindmem init` and `mindmem doctor` in your project. Client hook registration is separate. Config files use mode `0600` on POSIX. Windows uses your profile's directory permissions.
+
 On macOS or Linux, run the first line from the repository root. For the standalone [release archive](https://github.com/xu91102/dsh-mindmem/releases), extract `mindmem-v0.3.0.tar.gz` and use `export PATH="$PWD/mindmem:$PATH"` from its parent directory instead. The PATH change lasts for the current shell. Use the project directory where your client will run.
 
 ```sh
@@ -32,7 +34,7 @@ mindmem export --pinned > MINDMEM.md
 <a id="mcp"></a>
 ## Zero-dependency MCP server (`mindmem mcp`)
 
-Cursor, Windsurf, Cline, Zed, or any MCP host can connect to MindMem over stdio without installing external npm dependencies:
+For clients that use `mcpServers`, add this configuration and ensure `mindmem` is on the client’s PATH.
 
 ```json
 {
@@ -44,6 +46,18 @@ Cursor, Windsurf, Cline, Zed, or any MCP host can connect to MindMem over stdio 
   }
 }
 ```
+
+[Zed](https://zed.dev/docs/ai/mcp#as-custom-servers) uses `context_servers` in its settings.
+
+```json
+{
+  "context_servers": {
+    "mindmem": { "command": "mindmem", "args": ["mcp"] }
+  }
+}
+```
+
+An explicit `--client` takes precedence over sharing preferences. Use it on its own without `--shared`. Connect only trusted clients. MCP tools can save and delete notes for the supplied project directory.
 
 Tools exposed: `mindmem_recall`, `mindmem_remember`, `mindmem_forget`, `mindmem_list`, `mindmem_show`, `mindmem_status`. By default `mindmem mcp` reads and writes `~/.mindmem/shared.sqlite` (pass `--client cursor|claude|codex` to target an isolated store).
 
@@ -103,6 +117,8 @@ Start a new session in the same client and directory. Ask “How do I verify Atl
 
 ### Data and limits
 
+With an embedding endpoint configured, semantic search may send the query and up to 16 uncached notes to that endpoint. Requests that decline saving stay local and skip vector cache writes. A pause, edit or deletion during the request invalidates affected results.
+
 In universal mode, the model decides relevance and retention. Candidate notes include up to eight ranked archive entries when enabled. The model can correct a previously learned rule only with `decision: "update"`, an offered key, verbatim evidence and an unchanged revision at Stop. It can suggest deletion for confirmation. The hook snapshots project files named in the prompt and known root manifests at submission. It sends their relative paths as `observedFiles`. The model selects dependencies with `remember.filePaths`. An empty list skips them. If omitted, observed root manifests are retained.
 
 The default mode saves only explicit management messages and makes no network requests. Universal memory mode sends eligible prompts and candidate notes to the configured model `endpoint`, and hashes referenced workspace files (max 6 files, 256 KiB each) in `note_refs` to flag `staleFiles` when files change. The optional repair profile additionally runs the target Python regression on a copy. Never store secrets. A client can log hook output.
@@ -111,4 +127,4 @@ By default each client uses a separate plaintext SQLite file under `~/.mindmem/`
 
 Sharing uses the same local file for committed notes and project pause state. It leaves existing private files in place. Only the originating client session can complete a pending write. These adapters cannot access DSH logs or recheck original transcript events. The DSH study does not measure the client adapters.
 
-The standalone English stemmer in [porter.ts](porter.ts) is adapted from `stemmer@2.0.1` by Titus Wormer under the MIT license included in the file.
+The standalone English stemmer in [porter.ts](https://github.com/xu91102/dsh-mindmem/blob/v0.3.0/plugins/mindmem/porter.ts) is adapted from `stemmer@2.0.1` by Titus Wormer under the MIT license included in the file.

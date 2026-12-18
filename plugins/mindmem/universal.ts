@@ -4,11 +4,10 @@ import { createHash } from 'node:crypto'
 import type { ClientMemoryConfig, ModelEndpoint } from './config.ts'
 import { canAutoOverwrite } from './core/policy.ts'
 import { resolveVerbatimMatch } from './core/quotes.ts'
-import { syncAndHydrateVectors } from './embeddings.ts'
 import { ask, safe } from './llm.ts'
 import { manifests, selectManifests } from './manifests.ts'
 import {
-  change, format, rankNotes, read, readArchived, resolveClientFileRefs,
+  change, format, noteRevision, prepareRecall, rankNotes, read, readArchived, readPool, resolveClientFileRefs,
   sensitiveNote, validKey, validText, withStaleFiles, type ClientFileRef, type Note,
 } from './store.ts'
 
@@ -27,7 +26,6 @@ export const universalPlan = [
 export type Proposal = { key: string; quote: string; expected?: string; fileRefs?: ClientFileRef[] }
 
 export const digestText = (text: string) => createHash('sha256').update(text).digest('hex')
-export const noteRevision = (row: unknown) => row ? digestText(JSON.stringify(row)) : undefined
 
 export function findPriorNote(db: DatabaseSync, project: string, key: string): Note | undefined {
   const now = Date.now()
@@ -73,34 +71,15 @@ export function observePromptFiles(cwd: string, prompt: string): ClientFileRef[]
   return resolveClientFileRefs(cwd, [...named, ...manifests])
 }
 
-export async function loadClientNotes(
-  db: DatabaseSync,
-  project: string,
-  prompt: string,
-  config: Pick<ClientMemoryConfig, 'archive' | 'embedding'>,
-  now: number,
-  shortlist: boolean,
-  budget?: AbortSignal,
-): Promise<Note[]> {
-  const active = read(db, project, now).filter(row => safe(row.quote))
-  if (!config.archive) return active
-  const keys = new Set(active.map(n => n.key))
-  const cold = readArchived(db, project, now).filter(row => !keys.has(row.key) && safe(row.quote))
-  if (!cold.length || !shortlist) return active.concat(cold)
-  if (config.embedding && budget) {
-    const { queryVector, hydrated } = await syncAndHydrateVectors(
-      db, project, active.concat(cold), config.embedding, prompt, AbortSignal.any([budget, AbortSignal.timeout(3000)]), true,
-    )
-    if (queryVector) {
-      const activeHy = hydrated.slice(0, active.length)
-      const coldHy = hydrated.slice(active.length)
-      const topCold = rankNotes(coldHy, prompt, 8, 'pool', queryVector)
-      const combined = activeHy.concat(topCold)
-      return rankNotes(combined, prompt, combined.length, 'pool', queryVector)
-    }
-  }
-  const pool = active.concat(rankNotes(cold, prompt, 8, 'pool'))
-  return rankNotes(pool, prompt, pool.length, 'pool')
+export async function loadClientNotes(ctx: TurnContext, prompt: string, now: number): Promise<Note[]> {
+  const { db, project, config, current, budget } = ctx
+  const pool = readPool(db, project, now, config.archive).filter(row => safe(row.quote))
+  const { rows, vectors } = await prepareRecall(db, project, prompt, pool, config, budget, current)
+  const cold = rows.filter(row => row.archived)
+  if (!cold.length && !vectors) return rows
+  const active = rows.filter(row => !row.archived)
+  const candidates = active.concat(rankNotes(cold, prompt, 8, 'pool', vectors))
+  return rankNotes(candidates, prompt, candidates.length, 'pool', vectors)
 }
 
 export function fitPromptNotes(
@@ -149,7 +128,8 @@ export async function runUniversalPrompt(
   stamp: number,
 ): Promise<Record<string, unknown>> {
   const { db, cwd, project, config, endpoint, settings, budget, current, clear, save, transaction } = ctx
-  const notes = await loadClientNotes(db, project, prompt, config, stamp, true, budget)
+  const notes = await loadClientNotes(ctx, prompt, stamp)
+  if (!current()) return {}
   const observed = observePromptFiles(cwd, prompt)
   const observedFiles = observed.map(ref => ref.path)
   const { payload, offered } = fitPromptNotes(prompt, cwd, notes, undefined, undefined, observedFiles)
@@ -159,7 +139,7 @@ export async function runUniversalPrompt(
     if (!current()) return {}
     clear()
     if (proposal) save(JSON.stringify({ settings, proposal }))
-    const live = awaitFreeLoad(db, project, config)
+    const live = readPool(db, project, Date.now(), config.archive)
     const revisions = new Set(live.map(noteRevision))
     const selected = new Set(Array.isArray(answer.selected) ? answer.selected : [])
     const applicable = [...selected].flatMap<Note>(key => {
@@ -175,14 +155,6 @@ export async function runUniversalPrompt(
     }
     return parts.length ? { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: parts.join('\n') } } : {}
   })
-}
-
-function awaitFreeLoad(db: DatabaseSync, project: string, config: Pick<ClientMemoryConfig, 'archive'>): Note[] {
-  const now = Date.now()
-  const active = read(db, project, now).filter(row => safe(row.quote))
-  if (!config.archive) return active
-  const keys = new Set(active.map(n => n.key))
-  return active.concat(readArchived(db, project, now).filter(row => !keys.has(row.key) && safe(row.quote)))
 }
 
 export function runUniversalStop(ctx: TurnContext, proposal: Proposal | undefined): Record<string, unknown> {

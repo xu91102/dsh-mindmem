@@ -1,7 +1,9 @@
 import { afterEach, expect, it, onTestFinished } from 'vitest'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -11,8 +13,8 @@ class McpClient {
   private pending = new Map<number, (msg: Record<string, unknown>) => void>()
   readonly child
 
-  constructor(home: string, extraEnv: Record<string, string> = {}) {
-    this.child = spawn(process.execPath, [resolve('plugins/mindmem/mindmem'), 'mcp'], {
+  constructor(home: string, extraEnv: Record<string, string> = {}, args: string[] = []) {
+    this.child = spawn(process.execPath, [resolve('plugins/mindmem/mindmem'), 'mcp', ...args], {
       cwd: home,
       env: { HOME: home, USERPROFILE: home, PATH: process.env.PATH, ...extraEnv },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -68,7 +70,7 @@ afterEach(async () => {
 })
 
 it('serves zero-dependency JSON-RPC tools over stdio with staleness detection and secret screening', async () => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-mcp-')))
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-mcp-')))
   const cwd = join(home, 'workspace')
   mkdirSync(cwd)
   const pkg = join(cwd, 'package.json')
@@ -161,7 +163,7 @@ it('serves zero-dependency JSON-RPC tools over stdio with staleness detection an
 })
 
 it('uses optional /v1/embeddings inside mindmem_recall for cross-language queries', async () => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-mcp-emb-')))
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-mcp-emb-')))
   const cwd = join(home, 'workspace')
   mkdirSync(cwd)
 
@@ -213,3 +215,69 @@ it('uses optional /v1/embeddings inside mindmem_recall for cross-language querie
   expect(text).toContain('Run docker compose up -d on staging')
   expect(text).not.toContain('eslint')
 })
+
+it('keeps an explicit MCP client isolated through reads, writes and deletion in a shared project', async () => {
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-stores-')))
+  const cwd = join(home, 'workspace')
+  mkdirSync(cwd)
+  onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+  const file = join(home, 'config.json')
+  writeFileSync(file, JSON.stringify({ scope: 'all', sharedStore: true }), { mode: 0o600 })
+  const shared = new McpClient(home, { MINDMEM_CONFIG: file })
+  const isolated = new McpClient(home, { MINDMEM_CONFIG: file }, ['--client', 'codex'])
+  clients.push(shared, isolated)
+  async function call(client: McpClient, method: string, quote?: string) {
+    const reply = await client.request('tools/call', { name: 'mindmem_' + method, arguments: { cwd, key: 'build', quote } })
+    return JSON.stringify(reply.result)
+  }
+  expect(await call(shared, 'remember', 'Shared build')).toContain('Saved build')
+  expect(await call(isolated, 'remember', 'Codex build')).toContain('Saved build')
+  expect(await call(isolated, 'show')).toContain('Codex build')
+  expect(await call(shared, 'show')).toContain('Shared build')
+  expect(await call(isolated, 'forget')).toContain('Removed build')
+  expect(await call(shared, 'show')).toContain('Shared build')
+})
+
+it('rejects conflicting MCP store arguments before serving requests', () => {
+  const result = spawnSync(process.execPath, [resolve('plugins/mindmem/mindmem'), 'mcp', '--client', 'codex', '--shared'],
+    { encoding: 'utf8', input: '', timeout: 5000 })
+  expect(result.status).toBe(2)
+  expect(result.stderr).toContain('Usage:')
+})
+
+it('reads a legacy client store before migrating it on an MCP deletion', async () => {
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-legacy-')))
+  onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+  const cwd = join(home, 'repo')
+  mkdirSync(cwd)
+  mkdirSync(join(home, '.mindmem'))
+  const db = new DatabaseSync(join(home, '.mindmem', 'claude.sqlite'))
+  try {
+    db.exec('CREATE TABLE notes (project TEXT, key TEXT, quote TEXT, session TEXT, time INTEGER, PRIMARY KEY (project, key)) STRICT')
+    db.exec('CREATE TABLE paused (project TEXT PRIMARY KEY) STRICT')
+    db.prepare('INSERT INTO notes VALUES (?, ?, ?, ?, ?)').run(
+      createHash('sha256').update(cwd).digest('hex'), 'legacy', 'Legacy build rule', 'original', Date.now())
+  } finally { db.close() }
+  const client = new McpClient(home, {}, ['--client', 'claude'])
+  clients.push(client)
+  const call = async (name: string) => JSON.stringify((await client.request('tools/call', {
+    name, arguments: { cwd, key: 'legacy' },
+  })).result)
+  expect(await call('mindmem_show')).toContain('Legacy build rule')
+  expect(await call('mindmem_forget')).toContain('Removed legacy')
+  expect(await call('mindmem_show')).not.toContain('Legacy build rule')
+})
+
+it('rejects oversized UTF-8 messages once per line and resumes at the next request', () => {
+  const ping = (id: number, padding: string) => JSON.stringify({ jsonrpc: '2.0', id, method: 'ping', params: { padding } })
+  const input = [ping(1, '数'.repeat(360000)), ping(2, 'x'.repeat(3 * 1024 * 1024)), ping(3, '')].join('\n')
+  const result = spawnSync(process.execPath, [resolve('plugins/mindmem/mindmem'), 'mcp'], {
+    encoding: 'utf8', input, timeout: 10000,
+  })
+  expect(result.status, result.stderr).toBe(0)
+  expect(result.stdout.trim().split('\n').map(line => JSON.parse(line))).toMatchObject([
+    { id: null, error: { message: 'Message too large' } },
+    { id: null, error: { message: 'Message too large' } },
+    { id: 3, result: {} },
+  ])
+}, 15000)

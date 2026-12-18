@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { loadClientConfig, type ClientMemoryConfig } from './config.ts'
 import { memoryAccess } from './intent.ts'
 import { safe } from './llm.ts'
-import { hash, initialize, noteSession, open, type Client } from './store.ts'
+import { hash, initialize, noteSession, open, transaction, type Client } from './store.ts'
 import {
   digestText,
   runUniversalPrompt,
@@ -13,18 +13,6 @@ import {
 } from './universal.ts'
 
 export { ask } from './llm.ts'
-
-function transaction<T>(db: DatabaseSync, fn: () => T): T {
-  db.exec('BEGIN IMMEDIATE')
-  try {
-    const value = fn()
-    db.exec('COMMIT')
-    return value
-  } catch (error) {
-    db.exec('ROLLBACK')
-    throw error
-  }
-}
 
 /** A config change (including an unreadable profile) cannot strand a writable turn in the other store. */
 function revokeOtherStore(client: Client, project: string, id: string, sharedStore: boolean) {

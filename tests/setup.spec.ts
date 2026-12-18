@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { loadClientConfig } from '../plugins/mindmem/config.ts'
 
 function setup() {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem setup ')))
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem setup ')))
   onTestFinished(() => rmSync(home, { recursive: true, force: true }))
   const cwd = join(home, 'a project')
   const plugin = join(home, 'private plugin')
@@ -168,18 +168,17 @@ it('adds extra repositories via mindmem add and supports audit and export comman
   const added = await runAt(secondRepo, ['add', '--shared', '--archive'])
   expect(added.code, added.out).toBe(0)
   const updatedCfg = JSON.parse(readFileSync(config, 'utf8')) as { projects: string[]; sharedStore?: boolean; archive?: boolean }
-  expect(updatedCfg.projects).toEqual([cwd, realpathSync(secondRepo)])
+  expect(updatedCfg.projects).toEqual([cwd, realpathSync.native(secondRepo)])
   expect(updatedCfg.sharedStore).toBe(true)
   expect(updatedCfg.archive).toBe(true)
 
   // Seed active, pinned, and stale notes directly in shared.sqlite and verify audit + export
-  const { initialize, open, change, hash, resolveClientFileRefs } = await import('../plugins/mindmem/store.ts')
+  const { initialize, change, hash, resolveClientFileRefs } = await import('../plugins/mindmem/store.ts')
   const pkg = join(cwd, 'package.json')
   writeFileSync(pkg, '{"name":"a-project","version":"1.0.0"}')
-  const prevHome = process.env.HOME
-  process.env.HOME = home
-  try {
-    const db = open('shared', 'write')!
+  {
+    const { DatabaseSync } = await import('node:sqlite')
+    const db = new DatabaseSync(join(home, '.mindmem', 'shared.sqlite'))
     try {
       initialize(db, { archive: true })
       const refs = resolveClientFileRefs(cwd, ['package.json'])
@@ -188,7 +187,7 @@ it('adds extra repositories via mindmem add and supports audit and export comman
       change(db, proj, 'cli', { action: 'pin', key: 'build' }, Date.now(), false)
       change(db, proj, 'cli', { action: 'set', key: 'note', quote: 'Plain rule' }, Date.now(), false)
     } finally { db.close() }
-  } finally { process.env.HOME = prevHome }
+  }
 
   writeFileSync(pkg, '{"name":"a-project","version":"2.0.0"}')
   const auditJson = await run(['audit', '--json'])
@@ -203,3 +202,24 @@ it('adds extra repositories via mindmem add and supports audit and export comman
   expect(exportedMd.stdout).not.toContain('Plain rule')
   expect(exportedMd.stdout).toContain('stale: package.json')
 })
+
+it('omits paused stores from audit and export until the project resumes', async () => {
+  const { run, cwd, folder } = setup()
+  const { DatabaseSync } = await import('node:sqlite')
+  const { initialize, change, hash } = await import('../plugins/mindmem/store.ts')
+  expect((await run(['init', '--local', '--shared'])).code).toBe(0)
+  const db = new DatabaseSync(join(folder, 'shared.sqlite'))
+  try {
+    initialize(db)
+    const project = hash(cwd)
+    change(db, project, 'session', { action: 'set', key: 'policy', quote: 'Run project checks' }, Date.now())
+    change(db, project, 'session', { action: 'pause' }, Date.now())
+    expect(JSON.parse((await run(['audit', '--json'])).stdout)).toMatchObject({
+      stores: [{ store: 'shared', paused: true }], notes: [],
+    })
+    expect((await run(['export'])).stdout).not.toContain('Run project checks')
+    expect(JSON.parse((await run(['export', '--format', 'json'])).stdout).rules).toEqual([])
+    change(db, project, 'session', { action: 'resume' }, Date.now())
+    expect((await run(['export'])).stdout).toContain('Run project checks')
+  } finally { db.close() }
+}, 15000)

@@ -20,10 +20,14 @@
   "bin": {
     "mindmem": "./mindmem"
   },
+  "scripts": {
+    "prepack": "tsc -p tsconfig.build.json"
+  },
   "files": [
     "mindmem",
-    "*.ts",
-    "core/*.ts",
+    "hook.mjs",
+    "dist/*.js",
+    "dist/core/*.js",
     "LICENSE",
     "README.md",
     "README.zh-CN.md",
