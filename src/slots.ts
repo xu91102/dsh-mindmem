@@ -2,22 +2,9 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { MindMemEntry } from './state.ts'
+import { devDimensions, projectState, type DevDimension, type Slot } from '../plugins/mindmem/core/state.ts'
 
-/** Ten software-engineering state dimensions used in selector prompts and consolidation. */
-export const devDimensions = [
-  'project.architecture',
-  'project.build_test',
-  'project.release',
-  'project.conventions',
-  'project.dependencies',
-  'project.pitfalls',
-  'project.decisions',
-  'project.goals',
-  'user.preferences',
-  'team.workflows',
-] as const
-
-export type DevDimension = (typeof devDimensions)[number]
+export { devDimensions, group, type DevDimension, type Slot } from '../plugins/mindmem/core/state.ts'
 
 /** Legacy Appendix A dimensions retained for transparent read migration of existing SQLite stores. */
 export const legacyDimensions = [
@@ -98,44 +85,13 @@ const fallback = {
   decision: 'project.decisions',
 } satisfies Record<MindMemEntry['kind'], DevDimension>
 
-/** A slot may point to multiple events. IDs are local keys resolved against a single snapshot. */
-export interface Slot {
-  key: string
-  cue: string
-  dimension: DevDimension
-  time: number
-  sources: string[]
-}
-
-/**
- * Project active memories into state independently of candidate ranking.
- * @param rows - Current visible entries.
- * @returns State records keyed by the anchor source.
- */
+/** Adapt DSH history, including legacy dimensions, without exposing storage addresses. */
 export function project(rows: MindMemEntry[]): Slot[] {
-  const byRevision = new Map(rows.map(item => [revision(item), item.key]))
-  return rows.map(({ key, cue, time, kind, slot, synthesis }) => {
-    if (synthesis) {
-      const sources = synthesis.links.flatMap(link => byRevision.get(link) ?? [])
-      if (sources.length === synthesis.links.length && sources.includes(key)) {
-        return { key, time, sources, cue: synthesis.cue, dimension: normalizeDimension(synthesis.dimension) }
-      }
-    }
-    return { key, cue, time, dimension: slot ? normalizeDimension(slot) : fallback[kind], sources: [key] }
-  })
-}
-
-/**
- * Include every engineering dimension even when no records currently describe it.
- * @param slots - Current source-linked states.
- * @returns Model-visible groups with no storage coordinates.
- */
-export function group(slots: Slot[]): Record<string, (Omit<Slot, 'dimension'> & { id: string })[]> {
-  let idNumber = 0
-  const groups = Object.groupBy(slots, slot => slot.dimension)
-  return Object.fromEntries(devDimensions.map(id => [id,
-    (groups[id] ?? []).map(({ key, time, cue, sources }) => ({ id: 'S' + String(++idNumber), key, time, cue, sources })),
-  ]))
+  return projectState(rows.map(row => ({
+    key: row.key, time: row.time, cue: row.cue, revision: revision(row),
+    dimension: row.slot ? normalizeDimension(row.slot) : fallback[row.kind],
+    synthesis: row.synthesis && { ...row.synthesis, dimension: normalizeDimension(row.synthesis.dimension) },
+  })))
 }
 
 /**

@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { loadClientConfig, type ClientMemoryConfig } from './config.ts'
 import { warn } from './core/diagnostics.ts'
 import { memoryAccess } from './intent.ts'
+import type { StateUpdate } from './project-state.ts'
 import { safe } from './llm.ts'
 import { hash, initialize, noteSession, open, transaction, type Client } from './store.ts'
 import {
@@ -74,7 +75,7 @@ export async function learn(
       const data = lookup()
       clear()
       if (!active() || (stop && typeof data !== 'string')) return
-      let parsed: Record<string, unknown> & { settings: string; proposal?: Proposal } = { settings }
+      let parsed: Record<string, unknown> & { settings: string; proposal?: Proposal; updates?: StateUpdate[] } = { settings }
       if (stop) {
         // Commit the revocation even when the pending row cannot be decoded.
         try { parsed = JSON.parse(String(data)) } catch (error) {
@@ -103,7 +104,7 @@ export async function learn(
       transaction(db, () => { if (lookup() === ticket) clear() })
       return {}
     }
-    if (!profile) return runUniversalStop(ctx, previous.proposal)
+    if (!profile) return runUniversalStop(ctx, previous.proposal, previous.updates)
     const { runRepairStop } = await import('./repair-loop.ts')
     return await runRepairStop(ctx, profile, previous as Parameters<typeof runRepairStop>[2], event.stop_hook_active)
   } catch (error) {

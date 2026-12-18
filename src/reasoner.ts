@@ -8,6 +8,7 @@ import { z } from 'zod'
 import type { PatchReview } from './investigation.ts'
 import type { HistoricalPatch, RejectedEdit } from './patch.ts'
 import type { Config } from './config.ts'
+import { groundUpdates, resolveSelection } from '../plugins/mindmem/core/state.ts'
 import { resolveVerbatimMatch } from '../plugins/mindmem/core/quotes.ts'
 import { devDimensions, dimension, group, legacyDimensions, normalizeDimension, project, type Slot } from './slots.ts'
 import { directText, sensitive, factSchema, keySchema, type MindMemEntry } from './state.ts'
@@ -351,35 +352,10 @@ export async function reason(
     }
   }
   if (abstains(parsed)) return { slots: [], episodes: [], ...write }
-  const selected = new Map<string, Slot>()
-  const groupsByDimension = Array.isArray(S) ? [[undefined, S] as const] : Object.entries(S)
-  for (const [expected, ids] of groupsByDimension) {
-    const normalizedExpected = expected ? normalizeDimension(expected) : undefined
-    for (const id of ids) {
-      const matches = slots.filter(item => item.dimension === id || item.key === id)
-      const slot = typeof id === 'number'
-        ? slots.find(item => item.key === visible[id - 1]?.key)
-        : matches.length === 1 && matches[0]
-      if (!slot || (normalizedExpected && normalizedExpected !== slot.dimension)) {
-        throw new HarnessError('Unknown, mismatched or ambiguous state', 'MINDMEM_INVALID_SELECTION')
-      }
-      selected.set(slot.key, slot)
-    }
-  }
-  const counts = new Map<string, number>()
-  const chosen = [...selected.values()].filter(({ dimension }) => {
-    const count = (counts.get(dimension) ?? 0) + 1
-    counts.set(dimension, count)
-    return count <= 8
-  })
-  const episodes = V.map((id) => {
-    const candidate = typeof id === 'number' ? candidates[id - visible.length - 1] : candidates.find(item => item.key === id)
-    if (!candidate) throw new HarnessError('Unknown candidate key', 'MINDMEM_INVALID_SELECTION')
-    return candidate.key
-  })
-  const references = { slots: chosen, episodes: [...new Set(episodes)] }
+  const { truncated, ...references } = resolveSelection(slots, visible, candidates, S, V, normalizeDimension,
+    message => new HarnessError(message, 'MINDMEM_INVALID_SELECTION'))
   // Advice and write proposals may depend on the omitted states.
-  if (chosen.length < selected.size) return references
+  if (truncated) return references
   return { ...references, tau: parsed.historicalOutcome ? undefined : tau, ...write }
 }
 
@@ -436,17 +412,9 @@ export async function synthesize(
   }))
   const input = JSON.stringify({ role: config.role, states: group(project(window)), records })
   const result = synthesis.parse(await request(ctx, session, route, consolidateSystem, input, config, signal))
-  const anchors = new Set<string>()
-  return result.updates.map((item) => {
-    const anchor = window.find(row => row.key === item.key)
-    if (!anchor || anchors.has(item.key) || !item.sources.includes(item.key)
-      || item.sources.some(key => !window.some(row => row.key === key))
-      || sensitive(item.cue) || Buffer.byteLength(item.cue) > config.maxContextBytes) {
-      throw new HarnessError('Invalid consolidation', 'MINDMEM_INVALID_CONSOLIDATION')
-    }
-    anchors.add(item.key)
-    return { ...item, sources: [...new Set(item.sources)], time: anchor.time }
-  })
+  const updates = groundUpdates(window, result.updates, cue => !sensitive(cue) && Buffer.byteLength(cue) <= config.maxContextBytes)
+  if (!updates) throw new HarnessError('Invalid consolidation', 'MINDMEM_INVALID_CONSOLIDATION')
+  return updates
 }
 
 const condition = z.strictObject({

@@ -40,6 +40,7 @@ export interface ClientMemoryConfig {
   repair?: Profile
   sharedStore?: boolean
   archive?: boolean
+  projectState?: boolean
 }
 
 function normalizeEndpoint(raw: string, leaf: '/chat/completions' | '/embeddings' = '/chat/completions'): string {
@@ -176,11 +177,14 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
     }
   }
 
+  if (raw.projectState !== undefined && typeof raw.projectState !== 'boolean') throw Error('Invalid projectState')
+  if (raw.projectState && (!model || hasRepair)) throw Error('Project state requires a non-repair model configuration')
   const repair = hasRepair ? repairProfile(target, root, raw, model) : undefined
   return {
     root,
     digest: createHash('sha256').update(rawText).digest('hex'),
     ...(model ? { model } : {}),
+    ...(raw.projectState ? { projectState: true } : {}),
     ...(embedding ? { embedding } : {}),
     ...(repair ? { repair } : {}),
     ...(sharedStore !== undefined ? { sharedStore } : {}),

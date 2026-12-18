@@ -37,6 +37,12 @@ try {
   const reply = JSON.parse(run(['mcp'], JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize',
     params: { protocolVersion: '2025-03-26' } }) + '\n'))
   assert.equal(reply.result.serverInfo.version, version)
+  const tools = JSON.parse(run(['mcp'], JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) + '\n'))
+  assert.ok(tools.result.tools.some(tool => tool.name === 'mindmem_learn'))
+  const denied = JSON.parse(run(['mcp'], JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call',
+    params: { name: 'mindmem_learn', arguments: { cwd, prompt: 'Run the release checks' } } }) + '\n'))
+  assert.equal(denied.result.isError, true)
+  assert.match(denied.result.content[0].text, /projectState/)
   console.log('Installed ' + name + '@' + version + ' and verified CLI, all three hooks and MCP.')
 } finally {
   rmSync(home, { recursive: true, force: true })
