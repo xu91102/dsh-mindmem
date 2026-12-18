@@ -10,7 +10,40 @@
 
 **零三方依赖、原文可溯源的 AI 编程助手本地项目记忆插件。** 支持 Claude Code、Codex、Cursor、Windsurf、Cline、Zed 与 DeepSeek Harness。只靠 Node.js 22.19+ / 24+ 与内置 SQLite 即可保存测试命令、发布流程和排障经验，自动检测工作区关联文件变更（`staleFiles`），并支持审计、导出与可选跨语言向量召回。
 
-[快速开始](#quick-start) · [支持的客户端](#clients) · [与 Mem0 实测对比](#comparison) · [论文与实现](#paper) · [Apache 2.0](LICENSE)
+[快速上手](#quick-start) · [支持的客户端](#clients) · [与 Mem0 实测对比](#comparison) · [论文与实现](#paper) · [Apache 2.0](LICENSE)
+
+<a id="quick-start"></a>
+## 快速上手
+
+需要 Node.js 22.19 及以上的 22.x 版本，或 Node.js 24 及以上版本。本地 MCP 工具无需 API Key、Python 或 DeepSeek Harness（DSH）。每个客户端选择一种接入方式即可。
+
+**[一键配置 Cursor](https://cursor.com/install-mcp?name=mindmem&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIm1pbmRtZW0tYWdlbnQtcGx1Z2luQDAuMy4wIiwibWNwIl19)** · [Windsurf 和其他 MCP 客户端](plugins/mindmem/README.zh-CN.md#mcp) · [原生 Hook](plugins/mindmem/README.zh-CN.md#hooks) · [DSH](#dsh-quick-start)
+
+Cursor 会提示确认运行 `npx -y mindmem-agent-plugin@0.3.0 mcp`。在项目目录运行下方对应的一条命令即可。Codex 按用户全局注册，Claude Code 默认仅对当前用户的当前项目生效。若工具没有出现，请重启客户端。
+
+```sh
+# Codex
+codex mcp add mindmem -- npx -y mindmem-agent-plugin@0.3.0 mcp
+```
+
+```sh
+# Claude Code
+claude mcp add --transport stdio mindmem -- npx -y mindmem-agent-plugin@0.3.0 mcp
+```
+
+**跨会话验证。** 在临时项目中，让助手调用 `mindmem_remember`，把项目绝对路径传给 `cwd`，键名用 `mindmem-demo-030`，原文填 `Atlas uses pnpm verify`。在同一目录新开会话，让助手用相同的 `cwd` 和查询词 `Atlas` 调用 `mindmem_recall`，应能看到 `pnpm verify`。验证后用相同键名调用 `mindmem_forget` 删除示例。
+
+**全局安装 CLI（可选）。** 在第一个项目目录执行以下命令。已有配置时，把初始化命令换成 `mindmem add`。
+
+```sh
+npm install -g mindmem-agent-plugin@0.3.0
+mindmem init --local
+mindmem doctor --offline
+```
+
+CLI 可检查内置 Hook。要自动注入上下文，还需单独注册 Hook。MCP 客户端默认共享本地数据库，按项目路径区分笔记。请只在可信客户端启用。[存储和配置说明](plugins/mindmem/README.zh-CN.md#terminal)
+
+### 历史对照
 
 **[V13 历史基准](#comparison)** · [实测结果](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [证据标注](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v9/tasks.ts#L103-L115)
 
@@ -20,8 +53,6 @@
 | Mem0 OSS 3.3.1 | 97.79% | 88.4% | 90% | 310.45 ms |
 
 召回率、答案准确率和检索耗时统计了 500 道题。噪音率只统计其中 300 道合成时间与更新题，每题标注两条证据，双方都找全了 600 条。MindMem 返回的 750 条中有 150 条未被标注，Mem0 返回的 6,000 条中有 5,400 条未被标注。这些额外结果也可能有用。双方都固定返回 20 条时，总体召回率为 **97.56% 和 97.79%**。表中数据来自 V13 历史配置。[代码修复评测](#comparison)暂未显示稳定领先。
-
-**Claude Code、Codex、Cursor 与 MCP 客户端** 只需 Node.js 即可在终端运行 `mindmem init`、`mindmem add`、`mindmem doctor`、`mindmem audit`、`mindmem export` 与 `mindmem mcp`（[查看终端与 MCP 配置](plugins/mindmem/README.zh-CN.md#terminal)）。
 
 ## 换个会话，接着做同一个项目
 
@@ -47,7 +78,7 @@ Atlas 通过 Cobalt 发布，团队把验证命令写在 Cobalt 的说明里。�
 
 所有端共享 `plugins/mindmem/core/` 中的统一安全策略与逐字引用核心。默认情况下原生 Hook 按客户端隔离（开启 `--shared` 或 `sharedStore: true` 共享 `~/.mindmem/shared.sqlite`；`mindmem mcp` 默认读写 `shared.sqlite` 实现多编辑器互通）。敏感信息过滤采用凭据格式与赋值检测，不会误伤 `JWT token` 或 `bearer token` 等正常开发讨论。可在项目终端运行 `mindmem doctor` 或在聊天框发送 `mindmem status` 验证启用状态。
 
-<a id="quick-start"></a>
+<a id="dsh-quick-start"></a>
 ## 快速开始 · DSH
 
 使用 Node.js 22.19 及以上的 22.x 版本或 24 及以上版本，在本仓库根目录运行。前两行安装依赖并构建插件，后两行需要已配置模型的 DSH CLI，会消耗模型额度。

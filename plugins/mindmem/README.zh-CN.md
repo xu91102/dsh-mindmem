@@ -13,18 +13,28 @@ Claude Code 和 Codex 的提交钩子支持中英文任务提示和本次停用�
 <a id="terminal"></a>
 ## 终端初始化与诊断
 
-**安装编译好的命令行工具**　从 [v0.3.0 发布页](https://github.com/xu91102/dsh-mindmem/releases/tag/v0.3.0) 下载 `mindmem-agent-plugin-0.3.0.tgz`，在下载目录运行 `npm install -g ./mindmem-agent-plugin-0.3.0.tgz`。Windows、macOS 和 Linux 均可使用。随后切换到项目目录执行 `mindmem init` 和 `mindmem doctor`。这一步不会自动注册客户端 Hook。Windows 上使用当前用户的目录访问权限，POSIX 系统上的配置文件权限为 `0600`。
+Windows、macOS 和 Linux 均支持 Node.js 22.19 及以上的 22.x 版本，或 Node.js 24 及以上版本。使用 MCP 的编辑器可以[直接配置服务](#mcp)。需要全局 CLI 时，在第一个项目目录执行以下命令。
 
-在 macOS 或 Linux 上，从仓库根目录执行第一行。如果使用[独立发布包](https://github.com/xu91102/dsh-mindmem/releases)，解压 `mindmem-v0.3.0.tar.gz` 后，在解压目录的上一级把第一行换成 `export PATH="$PWD/mindmem:$PATH"`。PATH 仅在当前终端生效。第二行切换到客户端实际打开的项目目录。
+```sh
+npm install -g mindmem-agent-plugin@0.3.0
+mindmem init --local
+mindmem doctor --offline
+```
+
+若已有 `~/.mindmem/config.json`，在新项目使用 `mindmem add` 即可，无需再次初始化。配置文件在 POSIX 系统上使用 `0600` 权限，Windows 使用当前用户的目录访问权限。也可直接用 `npx -y mindmem-agent-plugin@0.3.0 doctor --offline` 检查内置 Hook，省去全局安装。要自动注入上下文，还需[单独注册原生 Hook](#hooks)。
+
+**离线安装。** 从 [v0.3.0 发布页](https://github.com/xu91102/dsh-mindmem/releases/tag/v0.3.0) 下载 `mindmem-agent-plugin-0.3.0.tgz` 和 `SHA256SUMS`，核对压缩包的校验值后在下载目录执行 `npm install -g --offline ./mindmem-agent-plugin-0.3.0.tgz`。
+
+**从源码或独立压缩包运行（可选）。** 在 macOS 或 Linux 上，从仓库根目录执行第一行。如果使用[独立发布包](https://github.com/xu91102/dsh-mindmem/releases)，解压 `mindmem-v0.3.0.tar.gz` 后，在解压目录的上一级把第一行换成 `export PATH="$PWD/mindmem:$PATH"`。PATH 仅在当前终端生效。第二行切换到客户端实际打开的项目目录。
 
 ```sh
 export PATH="$PWD/plugins/mindmem:$PATH"
 cd /path/to/your/project
 mindmem init          # 初始化第一个项目（可选 --all / --shared / --archive）
-mindmem add           # 在第二个仓库追加到 ~/.mindmem/config.json
+# 在其他项目目录中执行 mindmem add
 mindmem doctor        # 检查 SQLite、Hook、对话模型与向量端点
 mindmem audit         # 审查活跃/归档笔记与 staleFiles 过期文件
-mindmem export --pinned > MINDMEM.md
+mindmem export --pinned
 ```
 
 - 直接回车或使用 `mindmem init --local` 启用纯本地模式；在新项目中运行 `mindmem add`（或加 `--all` / `--shared` / `--archive`）即可扩展配置，无需手改 JSON。
@@ -34,25 +44,31 @@ mindmem export --pinned > MINDMEM.md
 <a id="mcp"></a>
 ## 零依赖 MCP 服务端（`mindmem mcp`）
 
-在使用 `mcpServers` 的客户端中添加以下配置。请确保客户端能够从 PATH 找到 `mindmem`。
+**[一键配置 Cursor](https://cursor.com/install-mcp?name=mindmem&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIm1pbmRtZW0tYWdlbnQtcGx1Z2luQDAuMy4wIiwibWNwIl19)**。确认前请核对启动命令 `npx -y mindmem-agent-plugin@0.3.0 mcp` 与版本。首次运行会下载包，编辑器需能在 PATH 中找到 `node` 和 `npx`。
+
+**Windsurf 或手动配置。** 在 Cascade 的 MCP 设置中打开原始配置文件（`~/.codeium/windsurf/mcp_config.json`）。以下配置也适用于 Cursor 的 `~/.cursor/mcp.json`。若已有其他服务，只把 `mindmem` 这一项合并到现有的 `mcpServers` 内，保存并刷新服务列表。
 
 ```json
 {
   "mcpServers": {
     "mindmem": {
-      "command": "mindmem",
-      "args": ["mcp"]
+      "command": "npx",
+      "args": ["-y", "mindmem-agent-plugin@0.3.0", "mcp"]
     }
   }
 }
 ```
+
+如果 Windows 客户端无法直接启动 `npx`，请改用 `"command": "cmd"` 和 `"args": ["/c", "npx", "-y", "mindmem-agent-plugin@0.3.0", "mcp"]`。若已全局安装 CLI 且编辑器能从 PATH 找到它，也可用 `"command": "mindmem"` 和 `"args": ["mcp"]`。
+
+**验证连接。** 让助手调用 `mindmem_status`，将项目绝对路径传给 `cwd`。新库应返回 `MindMem active (shared). 0 notes.`。服务由客户端启动，直接在终端运行启动命令时会等待标准输入中的 MCP 消息。
 
 [Zed](https://zed.dev/docs/ai/mcp#as-custom-servers) 在设置中使用 `context_servers`。
 
 ```json
 {
   "context_servers": {
-    "mindmem": { "command": "mindmem", "args": ["mcp"] }
+    "mindmem": { "command": "npx", "args": ["-y", "mindmem-agent-plugin@0.3.0", "mcp"] }
   }
 }
 ```
@@ -61,6 +77,7 @@ mindmem export --pinned > MINDMEM.md
 
 提供 `mindmem_recall`、`mindmem_remember`、`mindmem_forget`、`mindmem_list`、`mindmem_show`、`mindmem_status` 六个工具，默认写入 `~/.mindmem/shared.sqlite`（传 `--client cursor|claude|codex` 可指定独立库）。
 
+<a id="hooks"></a>
 ## 从本地仓库安装
 
 在包含市场文件的分支上，进入**仓库根目录**，只执行对应客户端的命令。安装会更新该客户端的配置。如果提示审核钩子，先查看脚本再按客户端要求授权。安装后重新加载插件或重启客户端。
