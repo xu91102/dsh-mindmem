@@ -6,7 +6,7 @@ import { digest, runCheck, loadProfile } from '../plugins/mindmem/check.ts'
 import { diagnostic } from '../src/investigation.ts'
 
 function setup() {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-runner-')))
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-runner-')))
   onTestFinished(() => rmSync(home, { force: true, recursive: true }))
   const root = join(home, 'app')
   mkdirSync(root)
@@ -27,11 +27,13 @@ it('refuses project settings, different roots, insecure permissions and symlinks
   expect(() => loadProfile(inside, root)).toThrow()
   expect(() => loadProfile(path, tmpdir())).toThrow()
   const profile = loadProfile(path, root)
-  chmodSync(path, 0o644)
-  expect(() => loadProfile(path, root)).toThrow()
-  rmSync(subject)
-  symlinkSync(path, subject)
-  await expect(runCheck(profile)).rejects.toThrow()
+  if (process.platform !== 'win32') {
+    chmodSync(path, 0o644)
+    expect(() => loadProfile(path, root)).toThrow()
+    rmSync(subject)
+    symlinkSync(path, subject)
+    await expect(runCheck(profile)).rejects.toThrow()
+  }
 })
 
 it('requires explicit, disjoint source roots and external profile paths', () => {

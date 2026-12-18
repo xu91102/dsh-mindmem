@@ -1,5 +1,6 @@
 /** Shared lexical and linked ranking, independent of the host and its storage. */
 import { hash } from 'node:crypto'
+import { SEMANTIC_MATCH_THRESHOLD } from './core/policy.ts'
 import { stemmer } from './porter.ts'
 
 const segmenter = new Intl.Segmenter('zh', { granularity: 'word' })
@@ -77,8 +78,10 @@ function scores(tokens: Set<string>[]) {
     }
     const score = (item: T, i: number) => {
       const overlap = total ? (hits.get(i) ?? 0) / total : 0
-      const cosine = vector && item.vector ? item.vector.reduce((sum, n, j) => sum + n * vector[j]!, 0) : 0
-      return { item, i, overlap, score: cosine + (1 - cosine) * overlap }
+      const dot = vector && item.vector && item.vector.length === vector.length
+        ? item.vector.reduce((sum, n, j) => sum + n * vector[j]!, 0) : 0
+      const cosine = dot > 0 ? Math.min(1, dot) : 0
+      return { item, i, overlap, cosine, linked: false, score: cosine + (1 - cosine) * overlap }
     }
     // Every vector can score. Lexical misses tie at zero, so only the first limit can fill a shortlist.
     if (vector || entries.length <= limit) return entries.map(score).sort((a, b) => b.score - a.score)
@@ -145,9 +148,11 @@ export function prepareLinked<T extends Episode>(
   return (task: string, vector: number[] | undefined, limit: number, stage: 'direct' | 'linked' = 'linked') => {
     const query = terms(task, stemmer)
     const content = new Set([...query].filter(term => !functionWords.has(term)))
-    if (!content.size && selection === 'matches') return []
+    if (!content.size && selection === 'matches' && !vector) return []
     const ranked = direct(entries, content.size ? content : query, vector, limit)
-    const take = () => ranked.filter(row => selection === 'pool' || row.score > 0).slice(0, limit).map(row => row.item)
+    const take = () => ranked
+      .filter(row => selection === 'pool' || row.overlap > 0 || row.cosine >= SEMANTIC_MATCH_THRESHOLD || row.linked)
+      .slice(0, limit).map(row => row.item)
     if (stage === 'direct') return take()
     const support = new Map<number, number>()
     const promote = (i: number, amount: number) => support.set(i, Math.max(support.get(i) ?? 0, amount))
@@ -168,11 +173,14 @@ export function prepareLinked<T extends Episode>(
     for (const row of ranked) {
       const linked = support.get(row.i) ?? 0
       support.delete(row.i)
-      if (linked > 0 && linked > row.score) row.score = (row.score + linked) / 2
+      if (linked > 0 && linked > row.score) {
+        row.score = (row.score + linked) / 2
+        row.linked = true
+      }
     }
     // Linked lexical misses outside the initial prefix follow all direct hits in original order.
     for (const i of [...support.keys()].sort((a, b) => a - b)) {
-      ranked.push({ item: entries[i]!, i, overlap: 0, score: support.get(i)! / 2 })
+      ranked.push({ item: entries[i]!, i, overlap: 0, cosine: 0, linked: true, score: support.get(i)! / 2 })
     }
     ranked.sort((a, b) => b.score - a.score)
     return take()

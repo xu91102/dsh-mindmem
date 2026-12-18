@@ -6,7 +6,7 @@ import { memoryAccess } from './intent.ts'
 import { privateInput } from './privacy.ts'
 import { learn } from './learning.ts'
 import { sensitive } from './sensitive.ts'
-import { memory, sensitiveNote, validKey, validText, type Client, type Request } from './store.ts'
+import { memory, recallWithEmbeddings, sensitiveNote, validKey, validText, type Client, type Request } from './store.ts'
 
 const usage = 'Usage: mindmem set KEY TEXT | show KEY | search TEXT | pin KEY | unpin KEY | forget KEY | list | pause | resume | status'
 
@@ -75,7 +75,9 @@ async function handle(client: Client, input: Record<string, unknown>) {
     if (typeof request === 'string') return reply(request)
     const id = input.session_id ?? input.conversation_id
     if (typeof id !== 'string' || !id.trim()) return command ? reply('MindMem needs a session ID.') : skip
-    const text = memory(client, cwd, id, request, cfg)
+    const text = request.action === 'recall' && cfg?.embedding && memoryAccess(prompt) === 'learn'
+      ? await recallWithEmbeddings(client, cwd, prompt, cfg, AbortSignal.timeout(4000))
+      : memory(client, cwd, id, request, cfg)
     if (command) return reply(text)
     if (!text) return skip
     return cursor ? { additional_context: text }
@@ -101,5 +103,5 @@ async function main() {
   return handle(client, input as Record<string, unknown>)
 }
 
-process.umask(0o077)
+if (process.platform !== 'win32') process.umask(0o077)
 process.stdout.write(JSON.stringify(await main().catch(() => ({}))) + '\n')

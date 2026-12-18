@@ -118,6 +118,7 @@ it('exports fair Mem0 custom instructions and reports split durable and temporar
     writeFileSync(join(dir, 'seed-auto'), seeds.ordinary + '\n')
     const genDb = new DatabaseSync(join(dir, 'generation.sqlite'))
     genDb.exec('CREATE TABLE attempts(experiment TEXT, stage TEXT, cost TEXT)')
+    genDb.exec('BEGIN')
     const addGen = genDb.prepare('INSERT INTO attempts VALUES(?,?,?)')
     const genCost = { stage: 'select', input: 100, output: 50, cachedInput: 20, ms: 10, model }
     for (let shard = 0; shard < shardCount; ++shard) {
@@ -134,6 +135,7 @@ it('exports fair Mem0 custom instructions and reports split durable and temporar
       for (const arm of ['team', 'mem0'] as const) {
         const armDb = new DatabaseSync(join(sdir, `auto-${arm}.sqlite`))
         armDb.exec('CREATE TABLE attempts(experiment TEXT, stage TEXT, cost TEXT)')
+        armDb.exec('BEGIN')
         const addArm = armDb.prepare('INSERT INTO attempts VALUES(?,?,?)')
         const lines = rows.map(([group, id, text]) => {
           const c = { stage: 'select', input: 50, output: 20, ms: 5, model }
@@ -149,10 +151,12 @@ it('exports fair Mem0 custom instructions and reports split durable and temporar
             costs: [c],
           })
         })
+        armDb.exec('COMMIT')
         armDb.close()
         writeFileSync(join(sdir, `auto-${arm}.jsonl`), lines.join('\n') + '\n')
       }
     }
+    genDb.exec('COMMIT')
     genDb.close()
     const report = extraction(dir, new Set())
     expect(report.mindmem.durableHitRate).toBe(1)

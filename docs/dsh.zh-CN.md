@@ -5,7 +5,7 @@
 <a id="quick-start"></a>
 ## 构建与使用
 
-**插件核心用 TypeScript 编写**，构建与验收脚本使用 Node.js。日常使用、单元测试和成绩复核都不需要 Python。只有重新运行上游评测和训练实验才需要安装 Python 依赖。
+**插件核心用 TypeScript 编写**，并与独立客户端插件共用 `plugins/mindmem/core/` 下的零依赖安全策略与逐字引文校验核心；构建与验收脚本使用 Node.js，日常使用、单元测试和成绩复核都不需要 Python。只有重新运行上游评测或可选 Python 修复验证才需要安装 Python 依赖。
 
 使用 Node.js 22.19 及以上的 22.x 版本或 Node.js 24 及以上版本。插件依赖固定到 DSH `0.3.0-rc.1`。从本仓库根目录运行以下命令即可生成独立的 `dist/` 目录。构建不需要克隆 Harness、下载模型或配置 API Key。
 

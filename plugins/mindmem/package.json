@@ -1,10 +1,44 @@
 {
   "name": "mindmem-agent-plugin",
-  "version": "0.2.0",
-  "private": true,
+  "version": "0.3.0",
+  "description": "Zero-dependency, source-verified local project memory for Claude Code, Codex, Cursor, and MCP clients.",
   "license": "Apache-2.0",
   "type": "module",
-  "bin": { "mindmem": "./mindmem" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xu91102/dsh-mindmem.git",
+    "directory": "plugins/mindmem"
+  },
+  "keywords": [
+    "ai-memory",
+    "claude-code",
+    "codex",
+    "cursor",
+    "mcp",
+    "sqlite"
+  ],
+  "bin": {
+    "mindmem": "./mindmem"
+  },
+  "scripts": {
+    "prepack": "tsc -p tsconfig.build.json"
+  },
+  "files": [
+    "mindmem",
+    "hook.mjs",
+    "dist/*.js",
+    "dist/core/*.js",
+    "LICENSE",
+    "README.md",
+    "README.zh-CN.md",
+    "assets/",
+    "hooks/",
+    "skills/",
+    "runner/",
+    ".claude-plugin/",
+    ".codex-plugin/",
+    ".cursor-plugin/"
+  ],
   "engines": {
     "node": "^22.19.0 || >=24"
   }

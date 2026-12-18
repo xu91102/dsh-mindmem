@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hook.ts\" codex",
+            "command": "node \"${PLUGIN_ROOT}/hook.mjs\" codex",
             "timeout": 55
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hook.ts\" codex",
+            "command": "node \"${PLUGIN_ROOT}/hook.mjs\" codex",
             "timeout": 55
           }
         ]

@@ -97,8 +97,14 @@ export function execute(root: string, c: ProjectTask, pick: number, next: boolea
   const words = c.commands[pick]!.split(' ')
   const env: NodeJS.ProcessEnv = { NODE_NO_WARNINGS: '1' }
   if (c.family === 0) env.TZ = words.shift()!.slice(3)
-  const bin = words.shift() === 'node' ? process.execPath : fileURLToPath(new URL('../../node_modules/.bin/esbuild', import.meta.url))
-  if (c.family === 2) env.PATH = join(process.execPath, '..')
+  let bin = process.execPath
+  if (words.shift() === 'esbuild') {
+    const cli = fileURLToPath(import.meta.resolve('esbuild/bin/esbuild'))
+    // Windows keeps the package's Node launcher. npm's .cmd shim requires a shell.
+    if (process.platform === 'win32') words.unshift(cli)
+    else bin = cli
+    env.PATH = join(process.execPath, '..')
+  }
   const r = spawnSync(bin, words, { env, cwd: root, encoding: 'utf8', timeout: 10000, maxBuffer: 65536 })
   if (r.error) throw r.error
   assert(r.status !== null)

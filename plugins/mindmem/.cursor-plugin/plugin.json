@@ -1,6 +1,6 @@
 {
   "name": "mindmem",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local project memory with linked recall, explicit corrections and per-client isolation.",
   "author": {
     "name": "MindMem"

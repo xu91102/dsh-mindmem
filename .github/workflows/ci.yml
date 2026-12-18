@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   test:
-    name: Node ${{ matrix.node }} / Python 3.12
+    name: Node ${{ matrix.node }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -26,6 +26,8 @@ jobs:
             os: ubuntu-latest
           - node: 24
             os: macos-15
+          - node: 24
+            os: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,15 +40,19 @@ jobs:
         with:
           python-version: '3.12'
       - name: Enable Python integration tests
+        shell: bash
         run: python -c 'import sys; assert sys.version_info[:2] == (3, 12); print("MINDMEM_TEST_PYTHON=" + sys.executable)' >> "$GITHUB_ENV"
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
+      - name: Install and exercise the npm tarball
+        run: npm run check:package
       - name: Vitest
-        run: npm test -- --maxWorkers=2 --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
-      # The patch checker uses Apple's sandbox. Its integration tests skip on Linux.
+        run: npm test -- --maxWorkers=2 --reporter=default --reporter=json --outputFile.json="${{ runner.temp }}/vitest.json"
+      # The patch checker uses Apple's sandbox. Its integration tests skip on Linux/Windows.
       - name: Require full coverage of platform-specific tests
         if: runner.os == 'macOS'
+        shell: bash
         run: |
           node -e 'const report = require(process.env.RUNNER_TEMP + "/vitest.json")
             if (report.numPassedTests !== report.numTotalTests || !report.numPassedTests) process.exit(1)'

@@ -8,7 +8,8 @@ import type { ModelSelection } from '@deepseek-ai/dsh-agent'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-session'
 import { z } from 'zod'
-import type { Config } from './index.ts'
+import type { Config } from './config.ts'
+import { MAX_FILE_BYTES, MAX_FILE_REFS } from '../plugins/mindmem/core/policy.ts'
 import { manifests, selectManifests } from '../plugins/mindmem/manifests.ts'
 import { declinesMemory, privateInput } from './intake.ts'
 import { readPatchReceipt, type PatchProblem } from './repair.ts'
@@ -18,8 +19,7 @@ import { revision, dimension, type DevDimension } from './slots.ts'
 import { fingerprint, keySchema, sensitive, type EvidenceAnchor, type FileRef } from './state.ts'
 
 const MAX_TOOL_SUMMARY_CHARS = 500
-const MAX_FILE_REF_BYTES = 256 * 1024
-const MAX_FILE_REFS = 6
+const MAX_FILE_REF_BYTES = MAX_FILE_BYTES
 const MAX_EVIDENCE_ANCHORS = 4
 
 export interface ObservedToolEvent {

@@ -13,19 +13,53 @@ Claude Code 和 Codex 的提交钩子支持中英文任务提示和本次停用�
 <a id="terminal"></a>
 ## 终端初始化与诊断
 
-在 macOS 或 Linux 上，从仓库根目录执行第一行。如果使用[独立发布包](https://github.com/xu91102/dsh-mindmem/releases)，解压 `mindmem-v0.2.0.tar.gz` 后，在解压目录的上一级把第一行换成 `export PATH="$PWD/mindmem:$PATH"`。PATH 仅在当前终端生效。第二行切换到客户端实际打开的项目目录。
+**安装编译好的命令行工具**　从 [v0.3.0 发布页](https://github.com/xu91102/dsh-mindmem/releases/tag/v0.3.0) 下载 `mindmem-agent-plugin-0.3.0.tgz`，在下载目录运行 `npm install -g ./mindmem-agent-plugin-0.3.0.tgz`。Windows、macOS 和 Linux 均可使用。随后切换到项目目录执行 `mindmem init` 和 `mindmem doctor`。这一步不会自动注册客户端 Hook。Windows 上使用当前用户的目录访问权限，POSIX 系统上的配置文件权限为 `0600`。
+
+在 macOS 或 Linux 上，从仓库根目录执行第一行。如果使用[独立发布包](https://github.com/xu91102/dsh-mindmem/releases)，解压 `mindmem-v0.3.0.tar.gz` 后，在解压目录的上一级把第一行换成 `export PATH="$PWD/mindmem:$PATH"`。PATH 仅在当前终端生效。第二行切换到客户端实际打开的项目目录。
 
 ```sh
 export PATH="$PWD/plugins/mindmem:$PATH"
 cd /path/to/your/project
-mindmem init
-mindmem doctor
+mindmem init          # 初始化第一个项目（可选 --all / --shared / --archive）
+mindmem add           # 在第二个仓库追加到 ~/.mindmem/config.json
+mindmem doctor        # 检查 SQLite、Hook、对话模型与向量端点
+mindmem audit         # 审查活跃/归档笔记与 staleFiles 过期文件
+mindmem export --pinned > MINDMEM.md
 ```
 
-- 直接回车即可在本地使用，也可执行 `mindmem init --local` 跳过交互。启用模型时，依次输入兼容 OpenAI 的 HTTPS 或回环 HTTP 地址、模型名和可选的环境变量名，例如 `OPENAI_API_KEY`。地址中不要带凭据或查询参数。密钥值只在客户端和终端的环境中设置。
-- 初始化仅为当前目录创建权限为 `0600` 的 `~/.mindmem/config.json`，保留已有文件。多个项目共用配置时参见[通用记忆模式](#universal-memory-mode)。命令不会更改客户端安装和信任设置。
-- `mindmem doctor` 检查 Node.js、SQLite、当前配置，并在临时主目录中实际运行三个客户端的内置 Hook。配置模型后还会发送一次可能计费的固定 JSON 测试请求，不含项目内容或记忆。用 `mindmem doctor --offline` 可跳过网络请求。检查失败时返回非零退出码。
-- 安装后，在客户端聊天框单独发送 `mindmem status`，确认客户端确实启用了 Hook。
+- 直接回车或使用 `mindmem init --local` 启用纯本地模式；在新项目中运行 `mindmem add`（或加 `--all` / `--shared` / `--archive`）即可扩展配置，无需手改 JSON。
+- `mindmem doctor` 检查 Node.js、SQLite、三端 Hook 以及配置好的对话/向量端点（非 `--offline` 时向已配置端点发送一条最小探测请求）。
+- `mindmem audit [--json] [--client ...]` 列出当前项目规则与 `staleFiles` 警示；`mindmem export [--format md|json] [--pinned]` 导出经过过滤的规则快照用于团队审阅。
+
+<a id="mcp"></a>
+## 零依赖 MCP 服务端（`mindmem mcp`）
+
+在使用 `mcpServers` 的客户端中添加以下配置。请确保客户端能够从 PATH 找到 `mindmem`。
+
+```json
+{
+  "mcpServers": {
+    "mindmem": {
+      "command": "mindmem",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+[Zed](https://zed.dev/docs/ai/mcp#as-custom-servers) 在设置中使用 `context_servers`。
+
+```json
+{
+  "context_servers": {
+    "mindmem": { "command": "mindmem", "args": ["mcp"] }
+  }
+}
+```
+
+显式指定 `--client` 会覆盖共享配置。它与 `--shared` 互斥。请只给可信客户端启用 MCP，工具可在传入的项目目录内保存和删除笔记。
+
+提供 `mindmem_recall`、`mindmem_remember`、`mindmem_forget`、`mindmem_list`、`mindmem_show`、`mindmem_status` 六个工具，默认写入 `~/.mindmem/shared.sqlite`（传 `--client cursor|claude|codex` 可指定独立库）。
 
 ## 从本地仓库安装
 
@@ -74,14 +108,16 @@ mindmem search Atlas
 ### 助手能看到什么
 
 - Claude Code 和 Codex 默认在 `UserPromptSubmit` 使用支持英文词干还原的词法检索和相邻、关联记录补检候选，宿主模型判断适用性。
-- <a id="universal-memory-mode"></a>**通用记忆模式（无需 Python）：** 创建仅自己可读写的（`chmod 600`）`~/.mindmem/config.json`（或通过 `MINDMEM_CONFIG` 指定路径），配置 OpenAI 兼容的 `endpoint`（HTTPS 或回环 HTTP）、`model`、可选 `apiKeyEnv`（环境变量名，禁止明文写密钥）以及作用域（`root`、`projects` 或 `scope: "all"`）。即可在任意语言仓库启用模型筛选、跨两句原文（`quotes`）的自动提取、基于 `note_refs` 的工作区文件变更过期检测（`staleFiles`），以及可选的 `sharedStore` 与冷归档 `archive`。
-- 使用[私有 Python 修复配置](../../docs/repair.zh-CN.md)时，还会在 `Stop` 阶段运行回归检查与失败诊断。安装或升级后须复核两个钩子。
+- <a id="universal-memory-mode"></a>**通用记忆模式与可选 `/v1/embeddings`（无需 Python）：** 通过 `mindmem init` 创建 `~/.mindmem/config.json`（或指定 `MINDMEM_CONFIG`）。可配置 OpenAI 兼容对话 `endpoint` + `model` 启用模型筛选、跨两句原文（`quotes`）自动提取与 `staleFiles` 检测；也可单独或同时配置 `"embedding": { "endpoint": "http://127.0.0.1:11434/v1", "model": "nomic-embed-text" }`（可选 `apiKeyEnv`）开启零三方依赖的向量缓存（`note_vectors` SQLite BLOB）与跨语言混合召回，离线时自动回退词法排序。切换嵌入服务地址或模型后，系统会按需重新生成向量。可选 `sharedStore: true` 与冷归档 `archive: true`。
+- 使用[私有 Python 修复配置](../../docs/repair.zh-CN.md)时，插件才按需动态加载 `repair-loop.ts` 在 `Stop` 阶段运行回归检查与失败诊断，不影响常规记忆主路径。安装或升级后须复核两个钩子。
 - Claude Code 和 Codex 识别到“不要保存”时取消待写入内容，仍允许本地只读召回。识别到“不要使用记忆”时也跳过召回。显式指定的 `apiKeyEnv` 缺失或为空时，不向模型发送请求。
 - Cursor 在 `sessionStart` 阶段载入最近最多 5 条记录。`beforeSubmitPrompt` 处理本地命令，不能把检索结果追加到这次提问里。更早的记录可以手动搜索。多根工作区跳过召回。
 - 两个客户端可在目标修复配置中用 `learnFrom` 单向授权同一客户端下的来源项目。模型可引用当前执行事件和成败记录给出建议，单条证据只支持提出待验证的问题。[数据范围和撤回](../../docs/repair.zh-CN.md#借用另一个项目的经验)。
 - 笔记上下文最多 5 条完整记录、合计 3,200 个 UTF-8 字节。原话标记为不可信数据，不能作为操作授权。
 
 ### 数据与限制
+
+配置向量服务后，每次语义检索可能会发送当前查询和最多 16 条尚未缓存的笔记。拒绝保存的请求只在本地检索，不请求向量服务，也不写入向量缓存。等待响应期间若暂停记忆、修改或删除笔记，本次检索将排除失效结果。
 
 默认仅保存手动管理消息，钩子不发起网络请求。启用通用记忆模式后会向配置的 `endpoint` 发送符合条件的输入和候选笔记，并在 `note_refs` 中记录关联工作区文件摘要（最多 6 个文件、各不超过 256 KiB）以在文件改动后标出 `staleFiles`。启用修复配置还会读取目标 `.py` 文件并在副本上执行回归。请勿保存秘密，客户端也可能记录钩子输出。
 
@@ -91,4 +127,4 @@ mindmem search Atlas
 
 启用共享后，多个客户端在本机共用已提交的笔记和项目暂停状态。原有私有库保持独立，待写入内容只能由发起它的客户端会话提交。这些客户端不读 DSH 日志，也无法从宿主历史回查原文。DSH 评测成绩不适用于这些适配器。
 
-独立插件的英文词干提取器 [porter.ts](porter.ts) 改编自 Titus Wormer 的 `stemmer@2.0.1`，文件内保留 MIT 许可。
+独立插件的英文词干提取器 [porter.ts](https://github.com/xu91102/dsh-mindmem/blob/v0.3.0/plugins/mindmem/porter.ts) 改编自 Titus Wormer 的 `stemmer@2.0.1`，文件内保留 MIT 许可。

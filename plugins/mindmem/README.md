@@ -13,19 +13,53 @@ Save a project decision once and recall it in a fresh session. This folder is th
 <a id="terminal"></a>
 ## Terminal setup and diagnostics
 
-On macOS or Linux, run the first line from the repository root. For the standalone [release archive](https://github.com/xu91102/dsh-mindmem/releases), extract `mindmem-v0.2.0.tar.gz` and use `export PATH="$PWD/mindmem:$PATH"` from its parent directory instead. The PATH change lasts for the current shell. Use the project directory where your client will run.
+**Install the compiled CLI** on Windows, macOS or Linux. Download `mindmem-agent-plugin-0.3.0.tgz` from [the v0.3.0 release](https://github.com/xu91102/dsh-mindmem/releases/tag/v0.3.0) and run `npm install -g ./mindmem-agent-plugin-0.3.0.tgz` in the download directory. Then run `mindmem init` and `mindmem doctor` in your project. Client hook registration is separate. Config files use mode `0600` on POSIX. Windows uses your profile's directory permissions.
+
+On macOS or Linux, run the first line from the repository root. For the standalone [release archive](https://github.com/xu91102/dsh-mindmem/releases), extract `mindmem-v0.3.0.tar.gz` and use `export PATH="$PWD/mindmem:$PATH"` from its parent directory instead. The PATH change lasts for the current shell. Use the project directory where your client will run.
 
 ```sh
 export PATH="$PWD/plugins/mindmem:$PATH"
 cd /path/to/your/project
-mindmem init
-mindmem doctor
+mindmem init          # First project (add --all, --shared, or --archive as needed)
+mindmem add           # Add a second repository to ~/.mindmem/config.json
+mindmem doctor        # Verify SQLite, hooks, model, and embedding endpoints
+mindmem audit         # Review saved notes, pinned state, and staleFiles
+mindmem export --pinned > MINDMEM.md
 ```
 
-- Press Enter for local use or run `mindmem init --local` to skip the prompt. To enable model features, enter an OpenAI-compatible HTTPS or loopback HTTP URL without credentials or query parameters, a model name and optionally the **name** of an environment variable such as `OPENAI_API_KEY`. Keep its value in the environment of the client and terminal.
-- Setup creates `~/.mindmem/config.json` with mode `0600` for the current directory and preserves any existing file. For multiple projects, see [configuration](#universal-memory-mode). The CLI leaves client installation and trust settings unchanged.
-- `mindmem doctor` checks Node.js, SQLite, the active configuration and each bundled hook in a disposable home. With a configured model it also sends one synthetic JSON probe, which may cost tokens. The probe contains no project text or notes. Use `mindmem doctor --offline` to skip the request. A failed check exits nonzero.
-- After [installation](#install-from-a-checkout), send `mindmem status` in the client to confirm that the host runs the hook.
+- Press Enter for local use or run `mindmem init --local` to skip the prompt. Pass `--all`, `--shared`, or `--archive` to `init` or run `mindmem add` inside additional repositories to expand your config without manual JSON editing.
+- `mindmem doctor` checks Node.js, SQLite, the active configuration, each bundled hook in a disposable home, and any configured chat or embedding endpoint (sending one synthetic probe per configured endpoint; use `mindmem doctor --offline` to skip network requests).
+- `mindmem audit [--json] [--client ...]` inspects saved active and archived rules with `staleFiles` flags, while `mindmem export [--format md|json] [--pinned]` exports non-sensitive active rules for human review.
+
+<a id="mcp"></a>
+## Zero-dependency MCP server (`mindmem mcp`)
+
+For clients that use `mcpServers`, add this configuration and ensure `mindmem` is on the client’s PATH.
+
+```json
+{
+  "mcpServers": {
+    "mindmem": {
+      "command": "mindmem",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+[Zed](https://zed.dev/docs/ai/mcp#as-custom-servers) uses `context_servers` in its settings.
+
+```json
+{
+  "context_servers": {
+    "mindmem": { "command": "mindmem", "args": ["mcp"] }
+  }
+}
+```
+
+An explicit `--client` takes precedence over sharing preferences. Use it on its own without `--shared`. Connect only trusted clients. MCP tools can save and delete notes for the supplied project directory.
+
+Tools exposed: `mindmem_recall`, `mindmem_remember`, `mindmem_forget`, `mindmem_list`, `mindmem_show`, `mindmem_status`. By default `mindmem mcp` reads and writes `~/.mindmem/shared.sqlite` (pass `--client cursor|claude|codex` to target an isolated store).
 
 ## Install from a checkout
 
@@ -74,14 +108,16 @@ Start a new session in the same client and directory. Ask “How do I verify Atl
 ### What the assistant can see
 
 - By default Claude Code and Codex use English-stemmed lexical search at `UserPromptSubmit` and expand to adjacent and linked notes. The host model decides applicability.
-- <a id="universal-memory-mode"></a>**Universal memory mode (no Python required):** Create an owner-only (`chmod 600`) `~/.mindmem/config.json` (or set `MINDMEM_CONFIG`) with an OpenAI-compatible `endpoint` (HTTPS or loopback HTTP), `model`, optional `apiKeyEnv` (environment variable name; never store raw keys), and scope (`root`, `projects`, or `scope: "all"`). This enables language-agnostic model selection, durable single- or dual-span (`quotes`) auto-extraction at `Stop`, automatic workspace `fileRefs` staleness detection (`staleFiles`), opt-in `sharedStore`, and opt-in cold `archive` spillover past 96 entries.
+- <a id="universal-memory-mode"></a>**Universal memory mode & optional `/v1/embeddings` (no Python required):** Create `~/.mindmem/config.json` via `mindmem init` (or `MINDMEM_CONFIG`). Configure an OpenAI-compatible chat `endpoint` + `model` for language-agnostic model selection, single- or dual-span (`quotes`) auto-extraction, and `staleFiles` checks; and/or add `"embedding": { "endpoint": "http://127.0.0.1:11434/v1", "model": "nomic-embed-text" }` (optional `apiKeyEnv`) to enable zero-dependency semantic vector caching (`note_vectors` SQLite BLOBs) and cross-language hybrid recall with graceful lexical fallback when offline. Switching the embedding endpoint or model refreshes cached vectors on demand. Optional `sharedStore: true` shares `~/.mindmem/shared.sqlite`, and `archive: true` preserves evicted notes in `archived_notes`.
 - When Claude Code or Codex recognizes a request to skip saving, it still allows local read-only recall and cancels the pending write. An explicit refusal of memory use also suppresses recall. If a configured `apiKeyEnv` is empty or missing, the hook sends no model request.
-- With a [private Python repair profile](../../docs/repair.md), a configured model also diagnoses checked edits and proposes corrections at `Stop`. Review both hooks, including after updates.
+- With a [private Python repair profile](../../docs/repair.md), a configured model dynamically loads `repair-loop.ts` to diagnose checked edits and propose corrections at `Stop`. Non-repair users keep Python repair code unloaded from the recall/learning path. Review both hooks, including after updates.
 - Cursor loads up to five recent notes at `sessionStart`. `beforeSubmitPrompt` handles local commands. Its prompt hook cannot attach search results as extra context. Use `mindmem search` for older notes. Workspaces with multiple roots are skipped.
 - Claude Code and Codex support [one-way sources](../../docs/repair.md#using-experience-from-another-project) via `learnFrom` in the target repair profile. The model must cite a current event. A single past case supports a question only.
 - Note context fits up to five whole notes in 3,200 UTF-8 bytes. It marks text as untrusted. A note never grants permission to act.
 
 ### Data and limits
+
+With an embedding endpoint configured, semantic search may send the query and up to 16 uncached notes to that endpoint. Requests that decline saving stay local and skip vector cache writes. A pause, edit or deletion during the request invalidates affected results.
 
 In universal mode, the model decides relevance and retention. Candidate notes include up to eight ranked archive entries when enabled. The model can correct a previously learned rule only with `decision: "update"`, an offered key, verbatim evidence and an unchanged revision at Stop. It can suggest deletion for confirmation. The hook snapshots project files named in the prompt and known root manifests at submission. It sends their relative paths as `observedFiles`. The model selects dependencies with `remember.filePaths`. An empty list skips them. If omitted, observed root manifests are retained.
 
@@ -91,4 +127,4 @@ By default each client uses a separate plaintext SQLite file under `~/.mindmem/`
 
 Sharing uses the same local file for committed notes and project pause state. It leaves existing private files in place. Only the originating client session can complete a pending write. These adapters cannot access DSH logs or recheck original transcript events. The DSH study does not measure the client adapters.
 
-The standalone English stemmer in [porter.ts](porter.ts) is adapted from `stemmer@2.0.1` by Titus Wormer under the MIT license included in the file.
+The standalone English stemmer in [porter.ts](https://github.com/xu91102/dsh-mindmem/blob/v0.3.0/plugins/mindmem/porter.ts) is adapted from `stemmer@2.0.1` by Titus Wormer under the MIT license included in the file.

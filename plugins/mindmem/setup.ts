@@ -1,16 +1,24 @@
-/** Terminal setup for standalone client hooks. No host process or user notes are needed. */
+/** Terminal setup, multi-project management, diagnostics, audit/export, and MCP launcher. */
 import { execFile } from 'node:child_process'
-import { linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { fileURLToPath } from 'node:url'
+import { root } from './layout.ts'
+import { formatAudit, formatExport, parseStoreTarget } from './audit.ts'
 import { defaultConfigPath, loadClientConfig, validKeyEnv } from './config.ts'
+import { isOwnerOnlyDir, outside, readOwnerFile } from './core/policy.ts'
+import { encodeTexts } from './embeddings.ts'
 import { sensitive } from './sensitive.ts'
 
-const root = dirname(fileURLToPath(import.meta.url))
-const usage = 'mindmem init [--local]   Create a private config for this directory.\n'
-  + 'mindmem doctor [--offline]   Test SQLite, bundled hooks and the configured model with one synthetic request.'
+const usage = [
+  'mindmem init [--local] [--all] [--shared] [--archive]   Create ~/.mindmem/config.json (0600) for this directory.',
+  'mindmem add [--all] [--shared] [--archive]              Add the current directory or flags to ~/.mindmem/config.json.',
+  'mindmem doctor [--offline]                              Test SQLite, bundled hooks, and configured model/embedding endpoints.',
+  'mindmem audit [--json] [--client claude|codex|cursor|shared]           Inspect stored notes and staleFiles.',
+  'mindmem export [--format md|json] [--pinned] [--client ...]            Export active rules for review.',
+  'mindmem mcp [--shared | --client claude|codex|cursor]                  Run the zero-dependency stdio MCP server.',
+].join('\n')
 
 async function answers() {
   const lines = createInterface({ input: process.stdin, terminal: false, crlfDelay: Infinity })
@@ -36,39 +44,125 @@ async function answers() {
   }
 }
 
-async function init(cwd: string, local: boolean) {
-  const path = defaultConfigPath()
-  const folder = dirname(path)
+function parseFlags(args: string[], allowed: readonly string[]) {
+  const flags = new Set<string>()
+  for (const arg of args) {
+    if (!allowed.includes(arg)) return undefined
+    flags.add(arg)
+  }
+  return flags
+}
+
+function ensureSafeConfigDir(cwd: string, path: string): boolean {
   if (process.env.MINDMEM_AGENT_PROFILE || process.env.MINDMEM_CONFIG) {
-    console.error('FAIL Unset MINDMEM_AGENT_PROFILE and MINDMEM_CONFIG to initialize the default file.')
-    return 1
+    console.error('FAIL Unset MINDMEM_AGENT_PROFILE and MINDMEM_CONFIG to manage the default file.')
+    return false
   }
-  if (!relative(cwd, path).startsWith('..' + sep)) {
-    console.error('FAIL Run init from a project outside the config directory, not your home directory.')
-    return 1
+  if (!outside(cwd, path)) {
+    console.error('FAIL Run this command from a project outside ~/.mindmem, not your home directory.')
+    return false
   }
-  if (lstatSync(path, { throwIfNoEntry: false })) {
-    console.error('FAIL ~/.mindmem/config.json already exists. Nothing was replaced. Run mindmem doctor.')
-    return 1
-  }
-  const settings = local ? {} : await answers()
-  mkdirSync(folder, { recursive: true, mode: 0o700 })
+  return true
+}
+
+function writeAtomicConfig(cwd: string, path: string, body: Record<string, unknown>, overwrite: boolean) {
+  const folder = dirname(path)
+  mkdirSync(folder, { recursive: true, ...(process.platform !== 'win32' ? { mode: 0o700 } : {}) })
   const stat = lstatSync(folder)
-  if (!stat.isDirectory() || stat.uid !== process.getuid?.() || (stat.mode & 0o022)) {
-    console.error('FAIL Expected an owned, non-symlink ~/.mindmem directory without group or public write access.')
-    return 1
+  if (!isOwnerOnlyDir(stat)) {
+    throw Error('Expected an owned, non-symlink ~/.mindmem directory without group or public write access.')
   }
-  // Publish only validated bytes. A racing writer or a dangling symlink must never be replaced.
   const scratch = mkdtempSync(join(folder, '.init-'))
   try {
     const temp = join(scratch, 'config.json')
-    writeFileSync(temp, JSON.stringify({ root: cwd, ...settings }, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
+    writeFileSync(temp, JSON.stringify(body, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
     loadClientConfig(temp, cwd)
-    linkSync(temp, path)
+    if (overwrite) renameSync(temp, path)
+    else linkSync(temp, path)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
-  console.log('OK ~/.mindmem/config.json (0600) for the current project. Run mindmem doctor.')
+}
+
+async function init(cwd: string, flags: Set<string>) {
+  const path = defaultConfigPath()
+  if (!ensureSafeConfigDir(cwd, path)) return 1
+  if (lstatSync(path, { throwIfNoEntry: false })) {
+    console.error('FAIL ~/.mindmem/config.json already exists. Nothing was replaced. Run mindmem add or mindmem doctor.')
+    return 1
+  }
+  const settings = flags.has('--local') ? {} : await answers()
+  const payload: Record<string, unknown> = {
+    ...(flags.has('--all') ? { scope: 'all' } : { root: cwd }),
+    ...settings,
+    ...(flags.has('--shared') ? { sharedStore: true } : {}),
+    ...(flags.has('--archive') ? { archive: true } : {}),
+  }
+  try {
+    writeAtomicConfig(cwd, path, payload, false)
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Expected an owned')) {
+      console.error('FAIL ' + error.message)
+      return 1
+    }
+    throw error
+  }
+  console.log('OK ~/.mindmem/config.json (0600) initialized. Run mindmem doctor.')
+  return 0
+}
+
+function addProject(cwd: string, flags: Set<string>) {
+  const path = defaultConfigPath()
+  if (!ensureSafeConfigDir(cwd, path)) return 1
+  const stat = lstatSync(path, { throwIfNoEntry: false })
+  if (!stat) {
+    console.error('FAIL ~/.mindmem/config.json does not exist. Run mindmem init first.')
+    return 1
+  }
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink > 1) {
+    console.error('FAIL Refused unsafe or multi-linked config file.')
+    return 1
+  }
+  const raw: unknown = JSON.parse(readOwnerFile(path, 32768))
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    console.error('FAIL Invalid config object.')
+    return 1
+  }
+  const next = { ...(raw as Record<string, unknown>) }
+  const hasRepair = ['file', 'python', 'line', 'test', 'learnFrom'].some(k => next[k] !== undefined)
+  if (hasRepair && (flags.has('--all') || next.root !== cwd)) {
+    console.error('FAIL Repair profiles are scoped to a single root.')
+    return 1
+  }
+  if (flags.has('--all')) {
+    delete next.root
+    delete next.projects
+    next.scope = 'all'
+  } else if (next.scope === 'all') {
+    // Already enabled for all repositories.
+  } else if (typeof next.root === 'string') {
+    if (next.root !== cwd) {
+      const prior = next.root
+      delete next.root
+      next.projects = [prior, cwd]
+    }
+  } else if (Array.isArray(next.projects)) {
+    const list = next.projects.filter((p): p is string => typeof p === 'string')
+    if (!list.includes(cwd)) {
+      if (list.length >= 32) {
+        console.error('FAIL Project list already has 32 repositories. Switch to mindmem add --all.')
+        return 1
+      }
+      next.projects = [...list, cwd]
+    }
+  } else {
+    console.error('FAIL Invalid memory config scope.')
+    return 1
+  }
+  if (flags.has('--shared')) next.sharedStore = true
+  if (flags.has('--archive')) next.archive = true
+  writeAtomicConfig(cwd, path, next, true)
+  console.log('OK Updated ~/.mindmem/config.json for ' + cwd)
   return 0
 }
 
@@ -93,10 +187,10 @@ async function probeHook(host: Host, home: string) {
     const entry = hooks[event][0]
     const action = cursor ? entry : entry.hooks[0]
     if (!cursor && action.type !== 'command') throw Error('Hook type')
-    if (action.command !== 'node "${' + variable + '}/hook.ts" ' + host) throw Error('Hook command')
+    if (action.command !== 'node "${' + variable + '}/hook.mjs" ' + host) throw Error('Hook command')
   }
   const event = (hook_event_name: string, prompt?: string) => new Promise<string>((resolve, reject) => {
-    const child = execFile(process.execPath, [join(root, 'hook.ts'), host], {
+    const child = execFile(process.execPath, [join(root, 'hook.mjs'), host], {
       timeout: 4000, cwd: home, maxBuffer: 16384,
       env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, SystemRoot: process.env.SystemRoot },
     }, (error, stdout) => error ? reject(error) : resolve(stdout))
@@ -117,7 +211,7 @@ async function doctor(cwd: string, offline: boolean) {
     failed = true
     console.error('FAIL ' + message)
   }
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'mindmem-doctor-')))
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-doctor-')))
   try {
     await Promise.all((Object.keys(hosts) as Host[]).map(async host => {
       try {
@@ -140,47 +234,131 @@ async function doctor(cwd: string, offline: boolean) {
     }
     const config = loadClientConfig(path, cwd)
     const model = config?.model
+    const embedding = config?.embedding
     if (config) console.log('OK Private config for the current project')
     else if (lstatSync(defaultConfigPath(), { throwIfNoEntry: false })) console.log('SKIP Config excludes this project.')
     else console.log('Local defaults. Run mindmem init to configure a model.')
+
     if (offline || !model) console.log('SKIP Endpoint (' + (offline ? 'offline' : 'local only') + ')')
     else if (model.apiKeyEnv && !process.env[model.apiKeyEnv]?.trim()) fail('Endpoint credential missing. Set the configured environment variable.')
     else {
-      const { ask } = await import('./learning.ts')
+      const { ask } = await import('./llm.ts')
       const reply = await ask(model, 'Reply with the JSON object {"ok":true} only.', { probe: 'mindmem' },
         AbortSignal.timeout(6000)).catch(() => undefined)
       if (reply?.ok === true) console.log('OK Endpoint returned the test JSON')
       else fail('Endpoint probe failed. Check URL, model, authentication and JSON response support.')
     }
+
+    if (embedding) {
+      if (offline) console.log('SKIP Embedding endpoint (offline)')
+      else if (embedding.apiKeyEnv && !process.env[embedding.apiKeyEnv]?.trim()) fail('Embedding credential missing. Set the configured environment variable.')
+      else {
+        const vecs = await encodeTexts(embedding, ['mindmem'], AbortSignal.timeout(6000)).catch(() => undefined)
+        if (vecs?.[0]) console.log('OK Embedding endpoint returned a normalized vector')
+        else fail('Embedding endpoint probe failed. Check URL, model and authentication.')
+      }
+    }
   } catch { fail('Config unavailable. Check project scope, owner, permissions (0600) and JSON fields.') }
   return Number(failed)
 }
 
-export async function main(args: string[]) {
-  const [command, flag] = args
-  if (command === '--help' || command === '-h') { console.log(usage); return 0 }
-  if (args.length > 2 || !['init', 'doctor'].includes(command ?? '')
-    || (flag !== undefined && flag !== (command === 'init' ? '--local' : '--offline'))) {
-    console.error(usage)
-    return 2
+function parseClientOption(rest: string[]): { client?: ReturnType<typeof parseStoreTarget>; rest: string[] } | undefined {
+  const remaining: string[] = []
+  let client: ReturnType<typeof parseStoreTarget>
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--client') {
+      const target = parseStoreTarget(rest[++i])
+      if (!target) return undefined
+      client = target
+    } else {
+      remaining.push(rest[i]!)
+    }
   }
-  console.log('OK Node.js ' + process.version)
+  return { client, rest: remaining }
+}
+
+export async function main(args: string[]) {
+  const [command, ...rest] = args
+  if (command === '--help' || command === '-h') { console.log(usage); return 0 }
+  if (command === 'mcp') {
+    const { runMcpServer } = await import('./mcp.ts')
+    return await runMcpServer(rest)
+  }
+
+  let sqliteVersion: unknown
   try {
     const { DatabaseSync } = await import('node:sqlite')
     const db = new DatabaseSync(':memory:')
     try {
       db.exec('CREATE TABLE probe (value INTEGER) STRICT')
-      console.log('OK SQLite ' + db.prepare('SELECT sqlite_version() AS version').get()?.version)
+      sqliteVersion = db.prepare('SELECT sqlite_version() AS version').get()?.version
     } finally { db.close() }
   } catch {
     console.error('FAIL SQLite. Use a supported Node.js build with node:sqlite enabled.')
     return 1
   }
-  const cwd = realpathSync(process.cwd())
-  if (command === 'doctor') return doctor(cwd, flag === '--offline')
-  try { return await init(cwd, flag === '--local') }
-  catch {
-    console.error('FAIL Setup cancelled or invalid. Check endpoint, model, variable name and file permissions.')
-    return 1
+
+  const cwd = realpathSync.native(process.cwd())
+  if (command === 'audit' || command === 'export') {
+    const parsedClient = parseClientOption(rest)
+    if (!parsedClient) { console.error(usage); return 2 }
+    let cfg
+    try { cfg = loadClientConfig(process.env.MINDMEM_AGENT_PROFILE || process.env.MINDMEM_CONFIG, cwd) }
+    catch { console.error('FAIL Config unavailable. Check project scope, owner, permissions (0600) and JSON fields.'); return 1 }
+    if (command === 'audit') {
+      const flags = parseFlags(parsedClient.rest, ['--json'])
+      if (!flags) { console.error(usage); return 2 }
+      console.log(formatAudit(cwd, cfg, { json: flags.has('--json'), client: parsedClient.client }))
+      return 0
+    }
+    let fmt: 'md' | 'json' = 'md'
+    let pinnedOnly = false
+    for (let i = 0; i < parsedClient.rest.length; i++) {
+      const arg = parsedClient.rest[i]
+      if (arg === '--pinned') pinnedOnly = true
+      else if (arg === '--format') {
+        const next = parsedClient.rest[++i]
+        if (next !== 'md' && next !== 'json') { console.error(usage); return 2 }
+        fmt = next
+      } else {
+        console.error(usage)
+        return 2
+      }
+    }
+    console.log(formatExport(cwd, cfg, { format: fmt, pinnedOnly, client: parsedClient.client }))
+    return 0
   }
+
+  if (command === 'doctor') {
+    const flags = parseFlags(rest, ['--offline'])
+    if (!flags) { console.error(usage); return 2 }
+    console.log('OK Node.js ' + process.version)
+    console.log('OK SQLite ' + sqliteVersion)
+    return doctor(cwd, flags.has('--offline'))
+  }
+  if (command === 'init') {
+    const flags = parseFlags(rest, ['--local', '--all', '--shared', '--archive'])
+    if (!flags) { console.error(usage); return 2 }
+    console.log('OK Node.js ' + process.version)
+    console.log('OK SQLite ' + sqliteVersion)
+    try { return await init(cwd, flags) }
+    catch {
+      console.error('FAIL Setup cancelled or invalid. Check endpoint, model, variable name and file permissions.')
+      return 1
+    }
+  }
+  if (command === 'add') {
+    const flags = parseFlags(rest, ['--all', '--shared', '--archive'])
+    if (!flags) { console.error(usage); return 2 }
+    console.log('OK Node.js ' + process.version)
+    console.log('OK SQLite ' + sqliteVersion)
+    try { return addProject(cwd, flags) }
+    catch {
+      console.error('FAIL Unable to update ~/.mindmem/config.json. Check file permissions and scope.')
+      return 1
+    }
+  }
+
+  console.error(usage)
+  return 2
 }
