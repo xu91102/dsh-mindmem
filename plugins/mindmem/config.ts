@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { lstatSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
+import { readFailure } from './core/diagnostics.ts'
 import { outside, readOwnerFile } from './core/policy.ts'
 import { sensitive } from './sensitive.ts'
 
@@ -43,7 +44,8 @@ export interface ClientMemoryConfig {
 
 function normalizeEndpoint(raw: string, leaf: '/chat/completions' | '/embeddings' = '/chat/completions'): string {
   if (raw.length > 512) throw Error('Endpoint URL too long')
-  const url = new URL(raw)
+  let url: URL
+  try { url = new URL(raw) } catch { throw Error('Invalid endpoint URL') }
   if (url.username || url.password || url.hash) throw Error('Invalid endpoint URL')
   const loopback = url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '[::1]'
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) {
@@ -61,6 +63,11 @@ export function validKeyEnv(name: unknown): name is string {
   return typeof name === 'string' && /^[A-Z_][A-Z0-9_]{0,63}$/u.test(name) && !sensitive(name)
 }
 
+function canonical(path: string) {
+  try { return realpathSync.native(path) }
+  catch (error) { throw readFailure('Config', error) }
+}
+
 export function defaultConfigPath(): string {
   return join(homedir(), '.mindmem', 'config.json')
 }
@@ -70,18 +77,22 @@ export function defaultConfigPath(): string {
  * Returns undefined only when no explicit path is given and `~/.mindmem/config.json` does not exist.
  */
 export function loadClientConfig(explicitPath: string | undefined, cwd: string): ClientMemoryConfig | undefined {
-  const root = realpathSync.native(cwd)
+  const root = canonical(cwd)
   let target = explicitPath
   let fromDefault = false
   if (!target) {
     const candidate = defaultConfigPath()
-    if (!lstatSync(candidate, { throwIfNoEntry: false })) return undefined
+    try {
+      if (!lstatSync(candidate, { throwIfNoEntry: false })) return undefined
+    } catch (error) { throw readFailure('Config', error) }
     target = candidate
     fromDefault = true
   }
-  if (!isAbsolute(target) || !outside(root, realpathSync.native(target))) throw Error('Expected private config outside repository')
+  if (!isAbsolute(target) || !outside(root, canonical(target))) throw Error('Expected private config outside repository')
   const rawText = readOwnerFile(target, 32768)
-  const parsed: unknown = JSON.parse(rawText)
+  let parsed: unknown
+  try { parsed = JSON.parse(rawText) }
+  catch (error) { throw readFailure('Config', error) }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('Invalid config object')
   const raw = parsed as Record<string, unknown>
   for (const forbidden of ['apiKey', 'api_key', 'token', 'secret', 'password']) {
@@ -180,8 +191,8 @@ export function loadClientConfig(explicitPath: string | undefined, cwd: string):
 /** Use the same validated settings for the checker and client, including cross-project sources. */
 function repairProfile(path: string, root: string, raw: Record<string, unknown>, service?: ModelEndpoint): Profile {
   const { file, python, line, test, learnFrom } = raw
-  if (raw.root !== root || realpathSync.native(path) !== path || typeof file !== 'string' || !/^(?:[\w-]+\/)*[\w-]+\.py$/u.test(file) ||
-      typeof python !== 'string' || !isAbsolute(python) || !outside(root, resolve(python)) || !outside(root, realpathSync.native(python)) ||
+  if (raw.root !== root || canonical(path) !== path || typeof file !== 'string' || !/^(?:[\w-]+\/)*[\w-]+\.py$/u.test(file) ||
+      typeof python !== 'string' || !isAbsolute(python) || !outside(root, resolve(python)) || !outside(root, canonical(python)) ||
       typeof line !== 'number' || !Number.isSafeInteger(line) || line < 1 || typeof test !== 'string' || !test.trim() || test.length > 12000) {
     throw Error('Invalid checker settings')
   }

@@ -11,6 +11,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import { deadline } from '@deepseek-ai/dsh-timeout'
+import { failureCode } from '../plugins/mindmem/core/diagnostics.ts'
 import { conflict, manage, proposal, type Pending } from './commands.ts'
 import { Config, validateConfig } from './config.ts'
 import { refine } from './evidence.ts'
@@ -75,7 +76,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   const { tools, sources } = validateConfig(config)
   const domain = await ctx.storageDomain.open(spec)
   const encoder = await loadEncoder(config.modelDirectory).catch(async (error: unknown) => {
-    await domain.close()
+    await domain.close().catch(() => ctx.logger.warn('mindmem: storage cleanup failed after encoder initialization'))
     throw error
   })
   const projects = new Projects(domain, config.maxEntries, config.maxAgeMs, encoder, Boolean(config.archiveEvicted),
@@ -398,7 +399,10 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       timer.signal.throwIfAborted()
       const all = own.filter(row => !isPatch(row)).concat(imported)
       const transfer = config.synthesizeRepairs && !repairBridge.inspectFirst && !steerSuppressed
-        ? await repairBridge.synthesizeFor(session, cwd, modelSelection, task, timer.signal).catch(() => undefined) : undefined
+        ? await repairBridge.synthesizeFor(session, cwd, modelSelection, task, timer.signal).catch((error: unknown) => {
+          if (!timer.signal.aborted) ctx.logger.warn('mindmem: repair advice (' + failureCode(error) + ')')
+          return undefined
+        }) : undefined
       if (!all.length && !patches.length && !mayWrite && !transfer) return decision
       // Only the active window is eligible for direct lessons. Archive candidates require selection.
       const executions = active.filter(row => row.sourceKind === 'execution' && !isPatch(row)).concat(imported)

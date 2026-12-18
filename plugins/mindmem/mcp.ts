@@ -1,6 +1,7 @@
 /** Zero-dependency stdio JSON-RPC 2.0 MCP server for Cursor, Windsurf, Cline, Zed, and Claude/Codex. */
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
+import { warn } from './core/diagnostics.ts'
 import { root } from './layout.ts'
 import { loadClientConfig, type ClientMemoryConfig } from './config.ts'
 import { manifests } from './manifests.ts'
@@ -13,7 +14,7 @@ import {
 
 const version = (() => {
   try { return String((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: unknown }).version ?? '0.3.0') }
-  catch { return '0.3.0' }
+  catch (error) { warn('package metadata', error); return '0.3.0' }
 })()
 
 const TOOLS = [
@@ -112,7 +113,8 @@ function canonicalDir(rawCwd: unknown): string | undefined {
   try {
     const real = realpathSync.native(rawCwd)
     return statSync(real).isDirectory() ? real : undefined
-  } catch {
+  } catch (error) {
+    warn('workspace file', error)
     return undefined
   }
 }
@@ -134,7 +136,8 @@ async function callTool(name: string, args: Record<string, unknown>, client: Cli
   let cfg: ClientMemoryConfig | undefined
   try {
     cfg = loadClientConfig(configPath, cwd)
-  } catch {
+  } catch (error) {
+    warn('config', error)
     return toolReply('MindMem unavailable. Check private config permissions and fields.', true)
   }
 
@@ -330,7 +333,8 @@ export async function runMcpServer(args: string[]): Promise<number> {
           return
         }
         send({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } })
-      } catch {
+      } catch (error) {
+        warn('MCP', error)
         send({ jsonrpc: '2.0', id, result: toolReply('MindMem internal error.', true) })
       }
     })

@@ -9,6 +9,7 @@ import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-session'
 import { z } from 'zod'
 import type { Config } from './config.ts'
+import { warn, warnWorkspaceProbe } from '../plugins/mindmem/core/diagnostics.ts'
 import { MAX_FILE_BYTES, MAX_FILE_REFS } from '../plugins/mindmem/core/policy.ts'
 import { manifests, selectManifests } from '../plugins/mindmem/manifests.ts'
 import { declinesMemory, privateInput } from './intake.ts'
@@ -145,7 +146,8 @@ export async function resolveSafeFileRefs(cwd: string, paths: readonly string[])
   let realCwd: string
   try {
     realCwd = await realpath(cwd)
-  } catch {
+  } catch (error) {
+    warn('workspace file', error)
     return []
   }
   const refs: FileRef[] = []
@@ -158,8 +160,8 @@ export async function resolveSafeFileRefs(cwd: string, paths: readonly string[])
       const digest = sha256Buffer(await readFile(target.realTarget))
       seen.add(target.posixPath)
       refs.push({ path: target.posixPath, digest })
-    } catch {
-      // Missing, escaped, or unreadable paths never block valid memory persistence.
+    } catch (error) {
+      warnWorkspaceProbe(error)
     }
   }
   return refs
@@ -171,7 +173,8 @@ export async function detectStaleFiles(cwd: string, refs: readonly FileRef[]): P
   let realCwd: string
   try {
     realCwd = await realpath(cwd)
-  } catch {
+  } catch (error) {
+    warn('workspace file', error)
     return refs.map(ref => ref.path)
   }
   const stale: string[] = []
@@ -181,7 +184,8 @@ export async function detectStaleFiles(cwd: string, refs: readonly FileRef[]): P
       if (!target || sha256Buffer(await readFile(target.realTarget)) !== ref.digest) {
         stale.push(ref.path)
       }
-    } catch {
+    } catch (error) {
+      warnWorkspaceProbe(error)
       stale.push(ref.path)
     }
   }
@@ -211,7 +215,8 @@ function version(cwd: string, path: string) {
     const stat = lstatSync(absolute, { bigint: true })
     if (!stat.isFile() || stat.size > MAX_FILE_REF_BYTES) return
     return [absolute, stat.dev, stat.ino, stat.size, stat.ctimeNs, stat.mtimeNs].join(':')
-  } catch {
+  } catch (error) {
+    warnWorkspaceProbe(error)
     return undefined
   }
 }
@@ -229,7 +234,7 @@ function snapshotArguments(cwd: string, args: string, shell: boolean, file?: str
     for (const name of paths.filter(path => !path.includes('/'))) paths.push(dir + name)
   }
   let root: string
-  try { root = realpathSync(cwd) } catch { return undefined }
+  try { root = realpathSync(cwd) } catch (error) { warn('workspace file', error); return undefined }
   const before = new Map<string, string>()
   const observe = (path: string) => {
     const stamp = version(root, path)

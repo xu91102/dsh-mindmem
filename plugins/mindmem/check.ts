@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
+import { readFailure } from './core/diagnostics.ts'
 import { root } from './layout.ts'
 import type { Profile } from './config.ts'
 import { sensitive } from './sensitive.ts'
@@ -29,14 +30,19 @@ function read(path: string, limit: number) {
     const stat = fstatSync(fd)
     if (!stat.isFile() || stat.size > limit || stat.nlink !== 1) throw Error('Unsafe input')
     const bytes = readFileSync(fd)
-    if (bytes.length !== stat.size) throw Error('Unstable input')
+    if (bytes.length !== stat.size) throw readFailure('Repair source', { code: 'FILE_CHANGED' })
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
   } finally { closeSync(fd) }
 }
 
 export function source(profile: Profile) {
   const { root, file } = profile
-  const text = read(join(root, file), 262144)
+  let text: string
+  try {
+    text = read(join(root, file), 262144)
+  } catch (error) {
+    throw readFailure('Repair source', error)
+  }
   if (sensitive(text) || text.includes('\0') || /[\r\v\f\x1c-\x1e\x85\u2028\u2029]/u.test(text)) throw Error('Unsupported source')
   return text
 }
@@ -60,7 +66,7 @@ export async function runCheck(profile: Profile, patch?: Edit, signal?: AbortSig
       if (error) return fail(Error('Regression unavailable'))
       try { ok(JSON.parse(output)) } catch { fail(Error('Incomplete checker result')) }
     })
-    proc.stdin!.on('error', fail)
+    proc.stdin!.on('error', () => fail(Error('Regression input unavailable')))
     proc.stdin!.end(JSON.stringify({ file, line, content, test, patch }))
   })
   if (source(profile) !== before || !result.initial || (patch && !result.verified && !result.reason)) throw Error('Unstable regression')

@@ -1,5 +1,6 @@
 /** Bounded JSON transport and input safety gate for optional client LLM features. */
 import type { ModelEndpoint } from './config.ts'
+import { cancelResponse, warn } from './core/diagnostics.ts'
 import { memoryAccess } from './intent.ts'
 
 export const safe = (text: string) => memoryAccess(text) === 'learn'
@@ -16,7 +17,10 @@ export async function ask(
   const headers: Record<string, string> = { 'content-type': 'application/json' }
   if (endpoint.apiKeyEnv) {
     const token = process.env[endpoint.apiKeyEnv]?.trim()
-    if (!token) return {}
+    if (!token) {
+      warn('model')
+      return {}
+    }
     headers.authorization = `Bearer ${token}`
   }
   const body: Record<string, unknown> = {
@@ -29,7 +33,11 @@ export async function ask(
     method: 'POST', redirect: 'error', signal: AbortSignal.any([budget, AbortSignal.timeout(16000)]),
     headers, body: JSON.stringify(body),
   })
-  if (!response.ok || !response.body) return {}
+  if (!response.ok || !response.body) {
+    await cancelResponse(response.body)
+    warn('model')
+    return {}
+  }
   let data = ''
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
@@ -38,13 +46,19 @@ export async function ask(
       const { done, value: chunk } = await reader.read()
       if (done) break
       data += decoder.decode(chunk, { stream: true })
-      if (data.length > 65536) return {}
+      if (data.length > 65536) {
+        warn('model', { code: 'INVALID_DATA' })
+        return {}
+      }
     }
   } finally {
-    await reader.cancel()
+    await cancelResponse(reader)
   }
   const choice = JSON.parse(data + decoder.decode()).choices?.[0]
-  if (choice?.finish_reason !== 'stop' || typeof choice.message?.content !== 'string') return {}
-  const result: unknown = JSON.parse(choice.message.content)
-  return result && typeof result === 'object' && !Array.isArray(result) ? result as Record<string, unknown> : {}
+  if (choice?.finish_reason === 'stop' && typeof choice.message?.content === 'string') {
+    const result: unknown = JSON.parse(choice.message.content)
+    if (result && typeof result === 'object' && !Array.isArray(result)) return result as Record<string, unknown>
+  }
+  warn('model', { code: 'INVALID_DATA' })
+  return {}
 }

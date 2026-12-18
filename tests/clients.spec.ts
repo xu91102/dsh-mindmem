@@ -426,7 +426,7 @@ it('pre-ranks >131 KB cold archived notes in universal mode without dropping or 
 
 type ClientFrame = { prompt: string; notes: { key: string; archived?: boolean }[]; observedFiles?: string[] }
 
-async function clientFixture(reply?: (payload: ClientFrame) => object) {
+async function clientFixture(reply?: (payload: ClientFrame) => object | string) {
   const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'client-shared-')))
   const cwd = join(home, 'project')
   mkdirSync(cwd)
@@ -445,7 +445,8 @@ async function clientFixture(reply?: (payload: ClientFrame) => object) {
     const payload = JSON.parse(JSON.parse(text).messages[1].content)
     sent.push(payload)
     const answer = reply?.(payload) ?? { selected: ['auto-release'], remember: { key: 'release', quote: payload.prompt, scope: 'durable' } }
-    response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(answer) } }] }))
+    const content = typeof answer === 'string' ? answer : JSON.stringify(answer)
+    response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content } }] }))
   })
   onTestFinished(() => { server.close(); rmSync(home, { recursive: true, force: true }) })
   await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
@@ -507,6 +508,58 @@ it('shares committed notes without sharing the pending write of a same-ID host s
   expect((await hook('mindmem show auto-release', 'claude')).reason).toContain('No matching')
   await hook(undefined, 'codex')
   expect((await hook('mindmem show auto-release', 'claude')).reason).toContain('Run pnpm test')
+})
+
+it('keeps a newer turn if an older model response fails to parse', async () => {
+  const replacement = JSON.stringify({ claim: 'newer-request' })
+  const { hook, dbPath } = await clientFixture(() => {
+    const db = new DatabaseSync(dbPath)
+    try { db.prepare('UPDATE turns SET data = ?').run(replacement) }
+    finally { db.close() }
+    return '{invalid'
+  })
+  await hook('Always run pnpm test')
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  try {
+    expect(db.prepare('SELECT data FROM turns').get()?.data).toBe(replacement)
+    expect(db.prepare('SELECT * FROM notes').all()).toEqual([])
+  } finally { db.close() }
+})
+
+it('never embeds, offers or injects a corrupt automatic repair while keeping manual check keys', async () => {
+  const { hook, dbPath, cwd, configure, embedding, sent, batches } = await clientFixture(() => ({
+    selected: ['check-broken', 'check-incomplete', 'check-manual'],
+  }))
+  writeFileSync(join(cwd, 'subject.py'), 'def normalize(value): return value')
+  configure({ embedding, file: 'subject.py', line: 1, test: 'assert False', python: process.execPath })
+  await hook('mindmem set check-manual Please run pytest')
+  const db = new DatabaseSync(dbPath)
+  try {
+    const { project } = db.prepare('SELECT project FROM notes').get()!
+    const add = db.prepare('INSERT INTO notes VALUES (?, ?, ?, ?, ?, 0)')
+    add.run(project!, 'check-broken', '{"candidate":"private-broken"', 'auto:42', Date.now())
+    add.run(project!, 'check-incomplete', '{"candidate":"private-incomplete"}', 'auto:43', Date.now())
+  } finally { db.close() }
+  const context = (await hook('Inspect the test commands')).hookSpecificOutput?.additionalContext
+  expect(context).toContain('Please run pytest')
+  expect(sent).toHaveLength(1)
+  expect(batches).toHaveLength(1)
+  expect(JSON.stringify({ batches, sent, context })).not.toMatch(/private-broken|private-incomplete|check-broken|check-incomplete/u)
+})
+
+it('discards a corrupt pending record without committing it or blocking the next prompt', async () => {
+  const { hook, dbPath } = await clientFixture()
+  await hook('Always run npm test')
+  const db = new DatabaseSync(dbPath)
+  try {
+    db.prepare('UPDATE turns SET data = ?').run('{invalid')
+    expect(await hook()).toEqual({})
+    expect(db.prepare('SELECT * FROM turns').all()).toEqual([])
+    expect(db.prepare('SELECT * FROM notes').all()).toEqual([])
+    await hook('Always run pnpm test')
+    await hook()
+    expect((await hook('mindmem show auto-release')).reason).toContain('Always run pnpm test')
+  } finally { db.close() }
 })
 
 it('sends no prompt or notes if the explicitly required credential is absent', async () => {

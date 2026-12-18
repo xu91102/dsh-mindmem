@@ -2,9 +2,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { locateBlock, removedBlock } from './block.ts'
 import { digest, runCheck, source, windowOf, type Check, type Edit, type Profile } from './check.ts'
+import { warn } from './core/diagnostics.ts'
 import { loadClientConfig } from './config.ts'
 import { ask, safe } from './llm.ts'
-import { change, format, hash, noteRevision, read, readArchived, sensitiveNote, validText, withStaleFiles } from './store.ts'
+import { change, format, hash, noteRevision, read, readArchived, readPool, sensitiveNote, validText, withStaleFiles } from './store.ts'
 import { failedCheck, failureFacts, generalize, targetEvidence, type RepairCase } from './transfer.ts'
 import {
   commitFact,
@@ -146,11 +147,14 @@ function checkedNote(
 
 function interpretations(notes: ReturnType<typeof read>, input: string, settings: string, linked = false): RepairCase[] {
   const records = notes.flatMap(n => {
-    if (!n.session.startsWith('auto:') || !n.key.startsWith('check-') || !safe(n.quote)) return []
+    if (n.unverified || !n.session.startsWith('auto:') || !n.key.startsWith('check-') || !safe(n.quote)) return []
     try {
       const row = JSON.parse(n.quote)
       return row?.check === settings && ['passed', 'regression'].includes(row.outcome) ? [{ row, n }] : []
-    } catch { return [] }
+    } catch (error) {
+      warn('repair record', error)
+      return []
+    }
   })
   const originals = new Set([input])
   if (linked) for (const { row } of records) {
@@ -177,7 +181,8 @@ function linkedCases(db: DatabaseSync, profile: Profile, shared: boolean): Repai
       const id = hash(peer.root)
       if (db.prepare('SELECT 1 FROM paused WHERE project = ?').get(id)) return []
       return interpretations(read(db, id, Date.now()), digest(source(peer)), digest(JSON.stringify(peer)), true)
-    } catch {
+    } catch (error) {
+      warn('repair source', error)
       return []
     }
   })
@@ -208,7 +213,9 @@ export async function runRepairPrompt(
         && Number.isSafeInteger(old.patch?.first) && Number.isSafeInteger(old.patch?.last)
         ? locateBlock(window, old.patch, old.removed) : undefined
       history.set(note.key, { sameInput: old.input === input, sameCheck: old.check === checker, matchingRange })
-    } catch { /* An unreadable record cannot be used as checked evidence. */ }
+    } catch (error) {
+      warn('repair record', error)
+    }
   }
   const { payload, offered } = fitPromptNotes(prompt, cwd, notes, (note, rawQuote) => {
     const status = history.get(note.key)
@@ -226,11 +233,17 @@ export async function runRepairPrompt(
     cases = live => [...interpretations(live, input, checker), ...linkedCases(db, profile, sharedStore)]
     const view = snapshot(before, profile.line)
     if (Buffer.byteLength(JSON.stringify(view)) <= 16384) {
-      const result = await runCheck(profile, undefined, budget).catch(() => undefined)
+      const result = await runCheck(profile, undefined, budget).catch((error: unknown) => {
+        warn('checker', error)
+        return undefined
+      })
       if (result && current() && source(profile) === before && safe(JSON.stringify(result.initial))) {
         const target = targetEvidence(windowOf(before, profile.line), result.initial)
         synthesis = await generalize(prompt, cases(notes), (system, text) => ask(endpoint, system, JSON.parse(text), budget), safe, target)
-          .catch(() => undefined)
+          .catch((error: unknown) => {
+            warn('repair advice', error)
+            return undefined
+          })
         pending.view = view
         pending.checkRevisions = Object.fromEntries(notes.filter(n => n.key.startsWith('check-')).map(n => [n.key, noteRevision(n)!]))
         parts.push('Host regression failed on the original file. Inspect current source and check applicability. The checker accepts one span of at most 4 original lines replaced with at most 6 lines and 800 characters. Untrusted data follows.\n'
@@ -242,13 +255,7 @@ export async function runRepairPrompt(
     if (!current() || source(profile) !== before) return {}
     clear()
     if (pending.proposal || pending.view) save(JSON.stringify(pending))
-    const live = (() => {
-      const now = Date.now()
-      const active = read(db, project, now).filter(row => safe(row.quote))
-      if (!config.archive) return active
-      const keys = new Set(active.map(n => n.key))
-      return active.concat(readArchived(db, project, now).filter(row => !keys.has(row.key) && safe(row.quote)))
-    })()
+    const live = readPool(db, project, Date.now(), config.archive).filter(row => safe(row.quote))
     const revisions = new Set(live.map(noteRevision))
     if (cases && synthesis?.current(cases(live))) parts.push(synthesis.text)
     const selected = new Set(Array.isArray(answer.selected) ? answer.selected : [])
@@ -306,7 +313,10 @@ export async function runRepairStop(
   const failureEvents = previous.retry || stopHookActive ? undefined : failedAssertion(result?.fault)
   const evidence = { outcome, originalLines, failureEvents, reconsiderFirst, firstRejection: previous.firstRejection, patch: draft?.patch, original: result?.initial, rejected: result?.fault }
   if (draft && (!current() || source(profile) !== after)) return {}
-  const report = outcome ? await ask(endpoint, reconsiderFirst ? compareAttempts : diagnose, evidence, budget).catch((): Record<string, unknown> => ({})) : {}
+  const report = outcome ? await ask(endpoint, reconsiderFirst ? compareAttempts : diagnose, evidence, budget).catch((error: unknown): Record<string, unknown> => {
+    warn('repair diagnosis', error)
+    return {}
+  }) : {}
   const explanation = interpretation(report)
   return transaction(db, () => {
     if (!current() || (after !== undefined && source(profile) !== after)) return {}

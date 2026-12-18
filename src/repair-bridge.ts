@@ -142,7 +142,7 @@ export function createRepairBridge(opts: {
         const live = await repairCases(trace.cwd, timer.signal, inspection)
         if (!timer.signal.aborted && active() && hint.current(live)) return hint.text
       } catch {
-        // An unavailable model or revoked source must not prevent the checked inspection.
+        if (!timer.signal.aborted) ctx.logger.warn('mindmem: repair advice unavailable during inspection')
         return
       }
     })
