@@ -79,7 +79,28 @@ If the client cannot launch `npx` directly on Windows, use `"command": "cmd"` an
 
 An explicit `--client` takes precedence over sharing preferences. Use it on its own without `--shared`. Connect only trusted clients. MCP tools can save and delete notes for the supplied project directory.
 
-Tools exposed: `mindmem_recall`, `mindmem_remember`, `mindmem_forget`, `mindmem_list`, `mindmem_show`, `mindmem_status`. By default `mindmem mcp` reads and writes `~/.mindmem/shared.sqlite` (pass `--client cursor|claude|codex` to target an isolated store).
+The server exposes `mindmem_recall`, `mindmem_remember`, `mindmem_forget`, `mindmem_list`, `mindmem_show`, `mindmem_status` and the opt-in `mindmem_learn`. By default `mindmem mcp` reads and writes `~/.mindmem/shared.sqlite` (pass `--client cursor|claude|codex` to target an isolated store).
+
+<a id="project-state"></a>
+### Shared state and task feedback
+
+Use `node /absolute/path/to/dsh-mindmem/plugins/mindmem/mindmem mcp` from the current checkout or install a tarball built from that directory. The pinned npm release `0.3.0` above predates this feature. Choose a chat model in `mindmem init` from your project, or update your private `~/.mindmem/config.json`. Replace the sample path and model, preserve your existing project scope and keep credentials out of the file.
+
+```json
+{
+  "root": "/absolute/path/to/project",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "model": "your-chat-model",
+  "projectState": true,
+  "sharedStore": true
+}
+```
+
+- `projectState` defaults to off. It requires a chat model and a profile without Python repair settings. Claude Code and Codex request selection, verbatim extraction, corrections and consolidation on prompt submission. They commit on a valid `Stop` event. Assistant replies stay local. Cursor's native hook still loads recent notes at session start. Use MCP for task-specific selection.
+- Before a task, call `mindmem_recall` with `cwd` and `query`. The model chooses linked groups across ten engineering dimensions (`S`) or individual notes (`V`). The response includes the source notes and their `revision` identifiers. A group with missing, changed or oversized sources cannot be returned as a complete group. Recall cannot write facts or feedback.
+- After a task, call `mindmem_learn` with `cwd` and the authorized verbatim user `prompt`. For a rule you actually reused, include a `report` with the returned `key` and `revision`, an `outcome` of `success` or `failure` and an exact output excerpt in `evidence`. For a first attempt, omit both identifiers to bind the report only to a newly learned rule in that call. Omit the entire report without evidence. The model must cite the evidence verbatim and cannot assign the outcome.
+
+**Data scope.** The configured model receives the query or prompt, candidate notes, state, relevant file names and any evidence supplied. Only enable this for trusted endpoints. The auxiliary `note_state` table keeps dimensions, source revisions, the last host-reported outcome and an excerpt digest. It excludes raw output. Host reports inform future selection. Only DSH can independently replay its sessions and check execution events. Disable the option to restore previous behavior and retain notes. For cross-client reuse, use the same project path and database. A concurrent write in the same database can invalidate an in-flight MCP request. Recall again before retrying.
 
 <a id="hooks"></a>
 ## Install from a checkout

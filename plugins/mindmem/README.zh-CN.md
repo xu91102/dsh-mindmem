@@ -79,7 +79,28 @@ mindmem export --pinned
 
 显式指定 `--client` 会覆盖共享配置。它与 `--shared` 互斥。请只给可信客户端启用 MCP，工具可在传入的项目目录内保存和删除笔记。
 
-提供 `mindmem_recall`、`mindmem_remember`、`mindmem_forget`、`mindmem_list`、`mindmem_show`、`mindmem_status` 六个工具，默认写入 `~/.mindmem/shared.sqlite`（传 `--client cursor|claude|codex` 可指定独立库）。
+提供 `mindmem_recall`、`mindmem_remember`、`mindmem_forget`、`mindmem_list`、`mindmem_show`、`mindmem_status` 和需要显式配置的 `mindmem_learn`，默认写入 `~/.mindmem/shared.sqlite`（传 `--client cursor|claude|codex` 可指定独立库）。
+
+<a id="project-state"></a>
+### 跨客户端状态与任务反馈
+
+使用当前仓库里的 `node /绝对路径/dsh-mindmem/plugins/mindmem/mindmem mcp` 或从该目录打包安装。上方固定的 npm `0.3.0` 尚不支持这一功能。先在项目目录执行 `mindmem init` 选择对话模型，或在已有的私有配置 `~/.mindmem/config.json` 中启用以下设置。将示例路径和模型换成自己的值，保留现有项目授权范围，不要写入密钥。
+
+```json
+{
+  "root": "/absolute/path/to/project",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "model": "your-chat-model",
+  "projectState": true,
+  "sharedStore": true
+}
+```
+
+- `projectState` 默认关闭，要求对话模型，不能与 Python 修复配置并用。开启后，Claude Code 和 Codex 在提交提示时让模型选择状态、提取原文、识别更正和整理关联，在有效的 `Stop` 事件后写入。助手回复留在本地。Cursor 原生 Hook 仍在会话开始加载近期记录，可用 MCP 按任务检索。
+- MCP 客户端在任务前调用 `mindmem_recall` 并传入 `cwd`、`query`。模型按十类工程状态选择一组相关来源（`S`）或单条笔记（`V`）。返回的是有来源的笔记及版本标识 `revision`。缺失、更改或超出预算的来源不能作为完整关联组返回。此调用不写入事实或反馈。
+- 任务结束后，可调用 `mindmem_learn`，传入 `cwd` 和用户授权的原话 `prompt`。只有实际复用了某条记录时才附上 `report`，其中 `key`、`revision` 来自本次召回，`outcome` 为 `success` 或 `failure`，`evidence` 为实际输出片段。首次任务可以省略这两个标识，结果仅能关联到同次新学到的规则。没有证据时省略整个 `report`。模型需逐字引用证据，不能自行决定执行成败。
+
+**数据范围。** 启用后，配置的模型会收到查询或用户原话、候选笔记、状态、相关文件名及主动提供的证据。请仅使用可信端点。辅助表 `note_state` 保存维度、来源版本、最近一次客户端报告的结果和证据片段摘要值，不保存输出原文。反馈只供后续模型判断适用性，无法替代 DSH 会话回放或执行验证。停用开关可恢复原有行为，笔记保留。要跨端共用，需使用同一项目路径和同一数据库。同库的并发写入可能使正在处理的 MCP 请求失效，此时应重新召回再试。
 
 <a id="hooks"></a>
 ## 从本地仓库安装

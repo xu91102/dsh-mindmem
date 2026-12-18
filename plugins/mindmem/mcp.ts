@@ -4,10 +4,13 @@ import { isAbsolute, join } from 'node:path'
 import { warn } from './core/diagnostics.ts'
 import { root } from './layout.ts'
 import { loadClientConfig, type ClientMemoryConfig } from './config.ts'
+import { memoryAccess } from './intent.ts'
+import { parseReport } from './project-state.ts'
+import { commitLearning, planProjectTurn, projectContext } from './universal.ts'
 import { manifests } from './manifests.ts'
 import { privateInput } from './privacy.ts'
 import {
-  format, hash, initialize, open, read, readArchived, recallWithEmbeddings,
+  format, hash, initialize, open, read, readArchived, recallWithEmbeddings, transaction,
   resolveClientFileRefs, sensitiveNote, validKey, validText, withStaleFiles, change,
   type Client, type StoreOptions,
 } from './store.ts'
@@ -99,6 +102,30 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'mindmem_learn',
+    description: 'Opt-in projectState only. After the task, submit exact authorized user text to the configured model. Optionally report a witnessed outcome. Supply key and revision together from mindmem_recall for reuse, omit both for a new rule. Never fabricate evidence or send secrets.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cwd: { type: 'string', description: 'Absolute project directory.' },
+        prompt: { type: 'string', description: 'Verbatim user message, up to 16384 UTF-8 bytes.' },
+        report: {
+          type: 'object',
+          properties: {
+            key: { type: 'string' }, revision: { type: 'string' },
+            outcome: { type: 'string', enum: ['success', 'failure'] },
+            evidence: { type: 'string', description: 'Exact relevant output, up to 8192 UTF-8 bytes.' },
+          },
+          required: ['outcome', 'evidence'],
+          oneOf: [{ required: ['key', 'revision'] }, { not: { anyOf: [{ required: ['key'] }, { required: ['revision'] }] } }],
+          additionalProperties: false,
+        },
+      },
+      required: ['cwd', 'prompt'],
+      additionalProperties: false,
+    },
+  },
 ] as const
 
 function parseServerArgs(args: string[]): Client | 'shared' | undefined {
@@ -126,6 +153,41 @@ function toolReply(text: string, isError = false) {
 function clampLimit(raw: unknown, fallback = 5, max = 20): number {
   if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 1) return fallback
   return Math.min(max, raw)
+}
+
+async function projectTool(
+  client: Client | 'shared', cwd: string, cfg: ClientMemoryConfig, path: string | undefined,
+  prompt: string, mode: 'learn' | 'recall', rawReport?: unknown, limit = 5,
+) {
+  const endpoint = cfg.model
+  if (!cfg.projectState || !endpoint || Buffer.byteLength(prompt) > 16384 || memoryAccess(prompt) !== 'learn') {
+    return toolReply('Requires a safe, authorized prompt and projectState in a private model configuration.', true)
+  }
+  const report = parseReport(rawReport)
+  if (rawReport !== undefined && !report) return toolReply('Invalid or unsafe reuse report.', true)
+  const config = { ...cfg, sharedStore: client === 'shared', archive: cfg.archive ?? true }
+  const project = hash(cwd)
+  const db = open(client, mode === 'learn' ? 'write' : 'existing', config)
+  if (!db) return toolReply('No matching project notes.')
+  try {
+    db.exec('PRAGMA busy_timeout = 1200')
+    if (mode === 'learn') transaction(db, () => initialize(db, config))
+    // Include pause/resume and forget/recreate while the asynchronous model call is in flight.
+    const version = () => db.prepare('PRAGMA data_version').get()?.data_version
+    const initial = version()
+    const current = () => initial === version() && !db.prepare('SELECT 1 FROM paused WHERE project = ?').get(project)
+      && loadClientConfig(path, cwd)?.digest === cfg.digest
+    if (!current()) return toolReply('MindMem paused or settings changed.', true)
+    const ctx = { db, project, cwd, current, endpoint, config, budget: AbortSignal.timeout(21000) }
+    const plan = await planProjectTurn(ctx, prompt, mode, report)
+    return transaction(db, () => {
+      if (!plan || !current()) return toolReply('No valid decision. Check the model and revision. If the store changed, recall again and retry.', true)
+      if (mode === 'recall') return toolReply(projectContext(ctx, plan, limit, true) || 'No matching project notes.')
+      return toolReply(commitLearning(ctx, 'mcp', plan))
+    }, mode === 'learn' ? 'write' : 'deferred')
+  } finally {
+    db.close()
+  }
 }
 
 async function callTool(name: string, args: Record<string, unknown>, client: Client | 'shared') {
@@ -206,8 +268,18 @@ async function callTool(name: string, args: Record<string, unknown>, client: Cli
         return toolReply('Provide a concise non-empty query string.', true)
       }
       const limit = clampLimit(args.limit, 5, 20)
+      if (cfg?.projectState && memoryAccess(args.query) === 'learn') {
+        return projectTool(client, cwd, cfg, configPath, args.query, 'recall', undefined, limit)
+      }
       const text = await recallWithEmbeddings(client, cwd, args.query, storeOpts, AbortSignal.timeout(4500), limit, true)
       return toolReply(text || 'No matching project notes.')
+    }
+
+    case 'mindmem_learn': {
+      if (!cfg?.projectState || typeof args.prompt !== 'string') {
+        return toolReply('Enable projectState in a private model configuration and supply the exact user prompt.', true)
+      }
+      return projectTool(client, cwd, cfg, configPath, args.prompt, 'learn', args.report)
     }
 
     case 'mindmem_remember': {

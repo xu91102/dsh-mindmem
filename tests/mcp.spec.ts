@@ -1,5 +1,5 @@
 import { afterEach, expect, it, onTestFinished } from 'vitest'
-import { spawn, spawnSync } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -92,7 +92,7 @@ it('serves zero-dependency JSON-RPC tools over stdio with staleness detection an
   const listTools = await mcp.request('tools/list')
   const toolNames = ((listTools.result as { tools: { name: string }[] }).tools).map(t => t.name)
   expect(toolNames).toEqual([
-    'mindmem_recall', 'mindmem_remember', 'mindmem_forget', 'mindmem_list', 'mindmem_show', 'mindmem_status',
+    'mindmem_recall', 'mindmem_remember', 'mindmem_forget', 'mindmem_list', 'mindmem_show', 'mindmem_status', 'mindmem_learn',
   ])
 
   const saved = await mcp.request('tools/call', {
@@ -281,3 +281,258 @@ it('rejects oversized UTF-8 messages once per line and resumes at the next reque
     { id: 3, result: {} },
   ])
 }, 15000)
+
+type StateFrame = {
+  prompt: string
+  states: Record<string, { id: string; key: string; sources: string[] }[]>
+  notes: { key: string; id: string; feedback?: unknown }[]
+  report?: { key: string; outcome: string; evidence: string }
+}
+
+async function stateClient() {
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'mindmem-state-')))
+  const cwd = join(home, 'project')
+  mkdirSync(cwd)
+  const file = join(home, 'config.json')
+  const frames: StateFrame[] = []
+  let respond = (_: StateFrame): object => ({ S: [], V: [] })
+  const server = createServer(async (req, res) => {
+    let raw = ''
+    for await (const part of req) raw += part
+    const frame: StateFrame = JSON.parse(JSON.parse(raw).messages[1].content)
+    frames.push(frame)
+    const content = JSON.stringify(respond(frame))
+    res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content } }] }))
+  })
+  onTestFinished(() => { server.close(); rmSync(home, { recursive: true, force: true }) })
+  await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok))
+  const configure = (projectState: unknown = true) => writeFileSync(file, JSON.stringify({
+    root: cwd, sharedStore: true, model: 'fixture', port: (server.address() as { port: number }).port, projectState,
+  }), { mode: 0o600 })
+  configure()
+  const mcp = new McpClient(home, { MINDMEM_CONFIG: file })
+  clients.push(mcp)
+  const call = async (name: string, args: object = {}) => {
+    const msg = await mcp.request('tools/call', { name: 'mindmem_' + name, arguments: { cwd, ...args } })
+    const result = msg.result as { isError?: boolean; content: [{ text: string }] }
+    return { error: Boolean(result.isError), text: result.content[0].text }
+  }
+  function hook(prompt?: string, host = 'codex') {
+    return new Promise<string>((ok, fail) => {
+      const p = execFile(process.execPath, [resolve('plugins/mindmem/hook.ts'), host], {
+        cwd, env: { HOME: home, USERPROFILE: home, MINDMEM_CONFIG: file, PATH: process.env.PATH },
+      }, (error, stdout) => error ? fail(error) : ok(JSON.parse(stdout).hookSpecificOutput?.additionalContext ?? ''))
+      p.stdin!.end(JSON.stringify({
+        cwd, session_id: 'task', prompt, hook_event_name: prompt ? 'UserPromptSubmit' : 'Stop',
+        last_assistant_message: prompt ? undefined : 'assistant text must stay local',
+      }))
+    })
+  }
+  return { cwd, call, hook, configure, frames, reply: (fn: typeof respond) => { respond = fn } }
+}
+
+it('shares grounded states, corrections and reported reuse between hooks and MCP without DSH', async () => {
+  const { call, hook, reply, frames } = await stateClient()
+  const prompt = 'Always check the release manifest before publishing'
+  reply(() => ({ S: [], V: [], remember: { key: 'release', scope: 'durable', quote: prompt, slot: 'project.release' } }))
+  await hook(prompt)
+  expect((await call('show', { key: 'auto-release' })).text).toContain('No matching')
+  await hook()
+  expect(frames).toHaveLength(1)
+  reply(() => ({ S: ['S1'], V: [], tau: 'invented instruction', remember: { key: 'bad', scope: 'durable', quote: '发布' } }))
+  const chosen = await call('recall', { query: '发布' })
+  expect(chosen.text).toContain(prompt)
+  expect(chosen.text).not.toContain('invented instruction')
+  expect(frames.at(-1)?.states['project.release']).toMatchObject([{ id: 'S1', key: 'auto-release' }])
+  expect(Object.keys(frames.at(-1)!.states)).toHaveLength(10)
+  expect((await call('show', { key: 'auto-bad' })).text).toContain('No matching')
+  const { key, revision } = JSON.parse(chosen.text.split('\n')[1]!)
+  expect(revision).toMatch(/^[a-f0-9]{64}$/u)
+  const report = { key, revision, outcome: 'failure', evidence: 'The manifest check failed on Linux' }
+  reply(() => ({ S: [], V: [], feedback: { key, quote: 'check failed on Linux' } }))
+  expect((await call('learn', { prompt: 'Review this failed check', report })).error).toBe(false)
+  reply(() => ({ S: [], V: ['V2'] }))
+  expect(await hook('怎么做版本发布', 'claude')).toContain(prompt)
+  expect(frames.at(-1)?.notes[0]?.feedback).toEqual({ source: 'host', outcome: 'failure' })
+  expect(JSON.stringify(frames.at(-1))).not.toContain('check failed on Linux')
+  const corrected = 'Always verify the release with CI instead'
+  reply(() => ({ S: [], V: [], decision: 'update', remember: { key, scope: 'durable', quote: corrected, slot: 'project.build_test' } }))
+  expect((await call('learn', { prompt: corrected })).text).toContain(key)
+  expect((await call('show', { key })).text).toContain(corrected)
+  const before = frames.length
+  expect((await call('learn', { prompt: 'Retry', report })).error).toBe(true)
+  expect(frames).toHaveLength(before)
+  reply(() => ({ S: ['S1'], V: [] }))
+  expect(await hook('编译')).toContain(corrected)
+  expect(frames.at(-1)?.notes[0]?.feedback).toBeUndefined()
+  expect(frames.at(-1)?.states['project.build_test']).toHaveLength(1)
+}, 20000)
+
+it('links cited sources, invalidates changed sources and never renders model prose', async () => {
+  const { call, reply, frames } = await stateClient()
+  await call('remember', { key: 'workflow', quote: 'Build for Linux' })
+  await call('remember', { key: 'check', quote: 'Use the release pipeline' })
+  reply(() => ({ S: [], V: [], updates: [{ key: 'workflow', dimension: 'team.workflows', sources: ['workflow', 'check'] }] }))
+  await call('learn', { prompt: 'These two steps belong together' })
+  reply(() => ({ S: { 'team.workflows': ['S2'] }, V: [], tau: 'no invented commands' }))
+  const output = await call('recall', { query: '打包流程' })
+  expect(output.text).toContain('Build for Linux')
+  expect(output.text).toContain('Use the release pipeline')
+  expect(output.text).not.toContain('invented')
+  expect((await call('recall', { query: '打包流程', limit: 1 })).text).toContain('No matching')
+  expect(frames.at(-1)?.states['team.workflows']).toMatchObject([{ sources: ['workflow', 'check'] }])
+  await call('forget', { key: 'check' })
+  await call('remember', { key: 'check', quote: 'Replaced step' })
+  expect((await call('recall', { query: '打包流程' })).text).not.toContain('Replaced step')
+  expect(frames.at(-1)?.states['team.workflows']).toEqual([])
+})
+
+it('keeps model learning opt-in and rejects ungrounded or revoked in-flight proposals', async () => {
+  const { call, configure, frames, reply } = await stateClient()
+  const prompt = 'Use cargo for builds'
+  configure(false)
+  expect((await call('learn', { prompt })).error).toBe(true)
+  await call('remember', { key: 'manual', quote: 'Use make' })
+  expect((await call('recall', { query: 'make' })).text).toContain('Use make')
+  configure()
+  expect((await call('learn', { prompt: 'Do not save this to memory. Use make' })).error).toBe(true)
+  expect((await call('learn', { prompt, report: { outcome: 'success' } })).error).toBe(true)
+  expect(frames).toHaveLength(0)
+  reply(() => ({ S: [], V: [], remember: { key: 'build', scope: 'durable', quote: 'invented' } }))
+  await call('learn', { prompt })
+  expect((await call('show', { key: 'auto-build' })).text).toContain('No matching')
+  reply(() => {
+    configure(false)
+    return { S: [], V: [], remember: { key: 'build', scope: 'durable', quote: prompt } }
+  })
+  await call('learn', { prompt })
+  expect((await call('show', { key: 'auto-build' })).text).toContain('No matching')
+  expect(frames).toHaveLength(2)
+})
+
+it('binds a first-task outcome only to a newly admitted rule and requires evidence to change it', async () => {
+  const { call, reply, frames, cwd } = await stateClient()
+  const key = 'auto-linux'
+  const prompt = 'For Linux release builds always use make verify'
+  const report = { outcome: 'failure', evidence: 'make verify: missing SDK' }
+  writeFileSync(join(cwd, 'package.json'), '{}')
+  reply(() => ({ S: [], V: [], remember: { key, scope: 'durable', quote: prompt, slot: 'project.build_test' },
+    feedback: { quote: 'missing SDK' } }))
+  expect((await call('learn', { prompt, report })).text).toContain(key)
+  reply(() => ({ S: [], V: ['V2'] }))
+  const original = await call('recall', { query: 'Linux' })
+  const { revision } = JSON.parse(original.text.split('\n')[1]!)
+  expect(frames.at(-1)?.notes[0]?.feedback).toEqual({ source: 'host', outcome: 'failure' })
+  const success = { key, revision, outcome: 'success', evidence: 'make verify passed' }
+  reply(() => ({ S: [], V: [], feedback: { key, quote: 'all green' } }))
+  expect((await call('learn', { prompt, report: success })).text).toContain('No supported changes')
+  reply(() => ({ S: [], V: [], feedback: { key, quote: 'make verify passed' } }))
+  await call('learn', { prompt, report: success })
+  expect(frames.at(-1)?.notes[0]?.feedback).toEqual({ source: 'host', outcome: 'failure' })
+  reply(() => ({ S: [], V: ['V2'] }))
+  await call('recall', { query: 'Linux' })
+  expect(frames.at(-1)?.notes[0]?.feedback).toEqual({ source: 'host', outcome: 'success' })
+  const count = frames.length
+  writeFileSync(join(cwd, 'package.json'), '{"name":"new"}')
+  expect((await call('learn', { prompt, report: success })).error).toBe(true)
+  expect(frames).toHaveLength(count)
+  expect((await call('recall', { query: 'Linux' })).text).toContain('staleFiles')
+})
+
+it('rejects conflicting selection, temporary writes, protected updates and incomplete links', async () => {
+  const { call, reply } = await stateClient()
+  const key = 'auto-manual'
+  const prompt = 'Use pnpm for this run'
+  await call('remember', { key, quote: 'Use bun' })
+  const fact = { key: 'tmp', scope: 'durable', quote: prompt }
+  for (const invalid of [
+    { S: ['V2'], V: [] }, { S: ['S1'], V: [], abstain: true }, { S: [], V: [], scope: 'temporary' },
+  ]) {
+    reply(() => ({ ...invalid, remember: fact }))
+    await call('learn', { prompt })
+    expect((await call('show', { key: 'auto-tmp' })).text).toContain('No matching')
+  }
+  reply(() => ({ S: [], V: [], decision: 'update', remember: { ...fact, key },
+    updates: [{ key, dimension: 'project.goals', sources: [key, 'invented-key'] }] }))
+  await call('learn', { prompt })
+  expect((await call('show', { key })).text).toContain('Use bun')
+  reply(() => ({ S: { 'project.goals': ['S1'] }, V: [] }))
+  expect((await call('recall', { query: 'bun' })).text).not.toContain('Use bun')
+})
+
+it('revokes in-flight model work across a pause/resume cycle in another client', async () => {
+  const { call, reply, cwd, frames } = await stateClient()
+  const dbPath = join(cwd, '..', '.mindmem', 'shared.sqlite')
+  const prompt = 'Always run tests'
+  reply(() => {
+    const db = new DatabaseSync(dbPath)
+    try {
+      const project = createHash('sha256').update(cwd).digest('hex')
+      db.prepare('INSERT INTO paused VALUES (?)').run(project)
+      db.prepare('DELETE FROM paused WHERE project = ?').run(project)
+    } finally { db.close() }
+    return { S: [], V: [], remember: { key: 'checks', scope: 'durable', quote: prompt } }
+  })
+  expect((await call('learn', { prompt })).error).toBe(true)
+  expect(frames).toHaveLength(1)
+  expect((await call('show', { key: 'auto-checks' })).text).toContain('No matching')
+})
+
+it('keeps the newer MCP consolidation when an older hook finishes after it', async () => {
+  const { call, hook, frames, reply } = await stateClient()
+  for (const key of ['build', 'local', 'remote']) await call('remember', { key, quote: 'Configure ' + key })
+  const link = (target: string) => ({
+    S: [], V: [], updates: [{ key: 'build', dimension: 'team.workflows', sources: ['build', target] }],
+  })
+  reply(() => link('local'))
+  await hook('Link the build to local')
+  reply(() => link('remote'))
+  expect((await call('learn', { prompt: 'The current build uses the remote' })).text).toContain('Updated')
+  await hook()
+  reply(() => ({ S: [], V: [] }))
+  await call('recall', { query: 'build' })
+  expect(frames.at(-1)?.states['team.workflows']).toMatchObject([{ sources: ['build', 'remote'] }])
+})
+
+it('resolves a reported archived revision before reranking a different task prompt', async () => {
+  const { call, frames, reply } = await stateClient()
+  await call('remember', { key: 'release', quote: 'Zulu deploy' })
+  for (let i = 0; i < 104; i++) await call('remember', { key: 'r' + i, quote: 'Build library ' + i })
+  reply(frame => ({ S: [], V: frame.notes.filter(note => note.key === 'release').map(note => note.id) }))
+  const output = await call('recall', { query: 'Zulu' })
+  const { key, revision, archived } = JSON.parse(output.text.split('\n')[1]!)
+  expect(archived).toBe(true)
+  reply(() => ({ S: [], V: [], feedback: { key, quote: 'deploy failed' } }))
+  const report = { key, revision, outcome: 'failure', evidence: 'deploy failed' }
+  expect((await call('learn', { prompt: 'Finish library build', report })).text).toContain('Updated')
+  expect(frames.at(-1)?.notes[0]?.key).toBe('release')
+}, 20000)
+
+it('allows one-turn selection without retaining temporary links or outcomes', async () => {
+  const { call, frames, reply, hook } = await stateClient()
+  await call('remember', { key: 'ship', quote: 'Check release' })
+  await call('remember', { key: 'extra', quote: 'Experimental checks' })
+  const updates = [{ key: 'ship', dimension: 'project.release', sources: ['ship', 'extra'] }]
+  reply(({ notes }) => ({ S: [], V: [notes.find(n => n.key === 'extra')!.id], decision: 'temporary', updates }))
+  expect(await hook('For this release only, run extra checks')).toContain('Experimental checks')
+  await hook()
+  reply(() => ({ S: [], V: [], scope: 'temporary', updates }))
+  expect((await call('learn', { prompt: 'For this one run link the checks' })).text).toContain('No supported changes')
+  expect(frames.at(-1)?.states['project.release']).toEqual([])
+})
+
+it('does not inject a linked group invalidated during hook model selection', async () => {
+  const { call, reply, hook, cwd } = await stateClient()
+  await call('remember', { key: 'build', quote: 'Build app' })
+  await call('remember', { key: 'local', quote: 'Use local cache' })
+  reply(() => ({ S: [], V: [], updates: [{ key: 'build', dimension: 'team.workflows', sources: ['build', 'local'] }] }))
+  await call('learn', { prompt: 'Build with local cache' })
+  reply(({ states }) => {
+    const db = new DatabaseSync(join(cwd, '..', '.mindmem', 'shared.sqlite'))
+    try {
+      db.prepare("DELETE FROM note_state WHERE key = 'build'").run()
+    } finally { db.close() }
+    return { S: [states['team.workflows']![0]!.id], V: [] }
+  })
+  expect(await hook('How do I build this?')).toBe('')
+})

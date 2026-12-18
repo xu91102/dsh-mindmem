@@ -2,7 +2,7 @@
 type Operation =
   | 'config' | 'learning' | 'pending turn' | 'turn cleanup' | 'hook' | 'hook input' | 'MCP' | 'package metadata'
   | 'embeddings' | 'vector cache' | 'model' | 'response cleanup' | 'rollback' | 'workspace file' | 'file references'
-  | 'repair record' | 'repair source' | 'checker' | 'repair advice' | 'repair diagnosis'
+  | 'project state' | 'repair record' | 'repair source' | 'checker' | 'repair advice' | 'repair diagnosis'
 
 const knownCodes = new Set([
   'ENOENT', 'ENOTDIR', 'EISDIR', 'ELOOP', 'EACCES', 'EPERM', 'EBUSY', 'EMFILE', 'ENFILE',

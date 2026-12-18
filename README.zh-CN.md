@@ -73,10 +73,12 @@ Atlas 通过 Cobalt 发布，团队把验证命令写在 Cobalt 的说明里。�
 | 客户端 | 召回与提取能力 | 存储与同步 | 安装与使用 |
 |---|---|---|---|
 | Claude Code、Codex（Hooks） | 默认支持英文 Porter 词干词法召回；可选 OpenAI 兼容对话 `endpoint`（自动学习 + 双片段 `quotes`）与可选 `/v1/embeddings` 跨语言检索，自动标出 `staleFiles`。可选 [Python 补丁验证](docs/repair.zh-CN.md)按需动态加载。 | `~/.mindmem/<client>.sqlite`（或可选 `shared.sqlite`） | [安装与 CLI 配置](plugins/mindmem/README.zh-CN.md) |
-| Cursor、Windsurf、Cline、Zed（`mindmem mcp`） | 零依赖 stdio MCP 服务端（提供 `mindmem_recall`、`mindmem_remember`、`mindmem_list`、`mindmem_show`、`mindmem_forget`、`mindmem_status`），支持可选 `/v1/embeddings` 与 `staleFiles`。Cursor 另提供原生 `sessionStart` 钩子。 | `~/.mindmem/shared.sqlite`（MCP 默认共享） | [配置 MCP](plugins/mindmem/README.zh-CN.md#mcp) |
+| Cursor、Windsurf、Cline、Zed（`mindmem mcp`） | 零依赖 stdio MCP 服务端（提供 `mindmem_recall`、`mindmem_remember`、`mindmem_list`、`mindmem_show`、`mindmem_forget`、`mindmem_status` 和可选的 `mindmem_learn`），支持可选 `/v1/embeddings` 与 `staleFiles`。Cursor 另提供原生 `sessionStart` 钩子。 | `~/.mindmem/shared.sqlite`（MCP 默认共享） | [配置 MCP](plugins/mindmem/README.zh-CN.md#mcp) |
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 模型筛选和提取、10 个工程维度、原文核验、v5 独立向量/归档表、可选向量检索与 [Python 补丁验证](docs/repair.zh-CN.md)。 | `$DSH_HOME/storages/mindmem.sqlite` | [构建与配置](docs/dsh.zh-CN.md) |
 
-所有端共享 `plugins/mindmem/core/` 中的统一安全策略与逐字引用核心。默认情况下原生 Hook 按客户端隔离（开启 `--shared` 或 `sharedStore: true` 共享 `~/.mindmem/shared.sqlite`；`mindmem mcp` 默认读写 `shared.sqlite` 实现多编辑器互通）。敏感信息过滤采用凭据格式与赋值检测，不会误伤 `JWT token` 或 `bearer token` 等正常开发讨论。可在项目终端运行 `mindmem doctor` 或在聊天框发送 `mindmem status` 验证启用状态。
+**从源码使用通用记忆。** 在私有对话模型配置中开启 [`projectState`](plugins/mindmem/README.zh-CN.md#project-state)，Claude Code、Codex 和 MCP 客户端即可使用与 DSH 共用的十类工程状态、来源关联和记忆选择。MCP 客户端可以在任务结束后提交复用反馈。DSH 仍独立核验自己的会话和执行日志。npm `0.3.0` 尚未包含这个开关。
+
+各端共用 [核心模块](plugins/mindmem/core/) 的安全策略和原文核验。默认情况下原生 Hook 按客户端隔离（开启 `--shared` 或 `sharedStore: true` 共享 `~/.mindmem/shared.sqlite`；`mindmem mcp` 默认读写 `shared.sqlite` 实现多编辑器互通）。敏感信息过滤采用凭据格式与赋值检测，不会误伤 `JWT token` 或 `bearer token` 等正常开发讨论。可在项目终端运行 `mindmem doctor` 或在聊天框发送 `mindmem status` 验证启用状态。
 
 <a id="dsh-quick-start"></a>
 ## 快速开始 · DSH
@@ -159,7 +161,7 @@ Zhicheng Jia 等人在 2026 年的预印本 [*We Are What We Remember: Mental-St
 
 在编程中，「Cobalt 的验证命令是什么？」可以直接查到答案。「Atlas 改完了，怎么验证？」则要先判断哪条旧约定适用于当前任务。MindMem 把论文[第 3.2 节](https://arxiv.org/pdf/2611.16223v4#page=4)的检索思路用在 DSH 中。
 
-1. **保留来源。** [状态索引](src/slots.ts)采用 10 个软件工程原生维度（`project.architecture`、`project.build_test`、`project.release`、`project.conventions`、`project.dependencies`、`project.pitfalls`、`project.decisions`、`project.goals`、`user.preferences`、`team.workflows`）将偏好、项目约定和经验关联到用户原话，并在读取时自动兼容升级早期[附录 A](https://arxiv.org/pdf/2611.16223v4#page=12) 格式的旧库记录。
+1. **保留来源。** [状态索引](plugins/mindmem/core/state.ts)采用 10 个软件工程原生维度（`project.architecture`、`project.build_test`、`project.release`、`project.conventions`、`project.dependencies`、`project.pitfalls`、`project.decisions`、`project.goals`、`user.preferences`、`team.workflows`）将偏好、项目约定和经验关联到用户原话，并在读取时自动兼容升级早期[附录 A](https://arxiv.org/pdf/2611.16223v4#page=12) 格式的旧库记录。
 2. **判断相关性。** [检索器](src/retrieval.ts)找出候选原文。需要模型筛选时，[选择器](src/reasoner.ts)结合当前任务和已有状态判断哪些经验适用。
 3. **回查原话。** 选中的状态可以关联首轮候选以外的原文。[插件](src/index.ts)在交给助手前重新核对来源和版本，让你能追溯到原始约定。
 
