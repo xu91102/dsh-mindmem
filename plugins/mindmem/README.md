@@ -13,18 +13,28 @@ Save a project decision once and recall it in a fresh session. This folder is th
 <a id="terminal"></a>
 ## Terminal setup and diagnostics
 
-**Install the compiled CLI** on Windows, macOS or Linux. Download `mindmem-agent-plugin-0.3.0.tgz` from [the v0.3.0 release](https://github.com/xu91102/dsh-mindmem/releases/tag/v0.3.0) and run `npm install -g ./mindmem-agent-plugin-0.3.0.tgz` in the download directory. Then run `mindmem init` and `mindmem doctor` in your project. Client hook registration is separate. Config files use mode `0600` on POSIX. Windows uses your profile's directory permissions.
+Use Node.js 22.19+ on the 22.x line or Node.js 24+ on Windows, macOS or Linux. For an editor that uses MCP, [configure the server directly](#mcp). For a global CLI, run these commands in your first project.
 
-On macOS or Linux, run the first line from the repository root. For the standalone [release archive](https://github.com/xu91102/dsh-mindmem/releases), extract `mindmem-v0.3.0.tar.gz` and use `export PATH="$PWD/mindmem:$PATH"` from its parent directory instead. The PATH change lasts for the current shell. Use the project directory where your client will run.
+```sh
+npm install -g mindmem-agent-plugin@0.3.0
+mindmem init --local
+mindmem doctor --offline
+```
+
+If `~/.mindmem/config.json` already exists, use `mindmem add` in the new project instead of initializing again. The file uses mode `0600` on POSIX and the current user’s directory permissions on Windows. Run `npx -y mindmem-agent-plugin@0.3.0 doctor --offline` to check the bundled hooks without installing globally. [Register native hooks](#hooks) separately for automatic context.
+
+**Offline alternative.** Download `mindmem-agent-plugin-0.3.0.tgz` and `SHA256SUMS` from the [v0.3.0 release](https://github.com/xu91102/dsh-mindmem/releases/tag/v0.3.0). Verify the archive against its checksum, then use `npm install -g --offline ./mindmem-agent-plugin-0.3.0.tgz` in the download directory.
+
+**From a checkout or standalone archive (optional).** On macOS or Linux, run the first line from the repository root. For the standalone [release archive](https://github.com/xu91102/dsh-mindmem/releases), extract `mindmem-v0.3.0.tar.gz` and use `export PATH="$PWD/mindmem:$PATH"` from its parent directory instead. The PATH change lasts for the current shell. Use the project directory where your client will run.
 
 ```sh
 export PATH="$PWD/plugins/mindmem:$PATH"
 cd /path/to/your/project
 mindmem init          # First project (add --all, --shared, or --archive as needed)
-mindmem add           # Add a second repository to ~/.mindmem/config.json
+# Run mindmem add from each additional project
 mindmem doctor        # Verify SQLite, hooks, model, and embedding endpoints
 mindmem audit         # Review saved notes, pinned state, and staleFiles
-mindmem export --pinned > MINDMEM.md
+mindmem export --pinned
 ```
 
 - Press Enter for local use or run `mindmem init --local` to skip the prompt. Pass `--all`, `--shared`, or `--archive` to `init` or run `mindmem add` inside additional repositories to expand your config without manual JSON editing.
@@ -34,25 +44,31 @@ mindmem export --pinned > MINDMEM.md
 <a id="mcp"></a>
 ## Zero-dependency MCP server (`mindmem mcp`)
 
-For clients that use `mcpServers`, add this configuration and ensure `mindmem` is on the client’s PATH.
+**[Install in Cursor](https://cursor.com/install-mcp?name=mindmem&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIm1pbmRtZW0tYWdlbnQtcGx1Z2luQDAuMy4wIiwibWNwIl19)** opens a confirmation for `npx -y mindmem-agent-plugin@0.3.0 mcp`. Check the command and version before you approve. The first run downloads the package. The editor must be able to find `node` and `npx` on its PATH.
+
+**Windsurf and manual setup.** In Cascade, open the MCP settings and edit the raw configuration (`~/.codeium/windsurf/mcp_config.json`). The same block works in Cursor’s `~/.cursor/mcp.json`. If you have other servers, merge only the `mindmem` entry into the existing `mcpServers` object. Save and reload the server list.
 
 ```json
 {
   "mcpServers": {
     "mindmem": {
-      "command": "mindmem",
-      "args": ["mcp"]
+      "command": "npx",
+      "args": ["-y", "mindmem-agent-plugin@0.3.0", "mcp"]
     }
   }
 }
 ```
+
+If the client cannot launch `npx` directly on Windows, use `"command": "cmd"` and `"args": ["/c", "npx", "-y", "mindmem-agent-plugin@0.3.0", "mcp"]`. With a global CLI on your PATH you can instead use `"command": "mindmem"` and `"args": ["mcp"]`.
+
+**Verify the connection.** Ask the assistant to run `mindmem_status` with your project’s absolute path as `cwd`. A new store reports `MindMem active (shared). 0 notes.` The client starts the server. Running the same command in a shell waits for MCP messages on stdin.
 
 [Zed](https://zed.dev/docs/ai/mcp#as-custom-servers) uses `context_servers` in its settings.
 
 ```json
 {
   "context_servers": {
-    "mindmem": { "command": "mindmem", "args": ["mcp"] }
+    "mindmem": { "command": "npx", "args": ["-y", "mindmem-agent-plugin@0.3.0", "mcp"] }
   }
 }
 ```
@@ -61,6 +77,7 @@ An explicit `--client` takes precedence over sharing preferences. Use it on its 
 
 Tools exposed: `mindmem_recall`, `mindmem_remember`, `mindmem_forget`, `mindmem_list`, `mindmem_show`, `mindmem_status`. By default `mindmem mcp` reads and writes `~/.mindmem/shared.sqlite` (pass `--client cursor|claude|codex` to target an isolated store).
 
+<a id="hooks"></a>
 ## Install from a checkout
 
 Run the command pair for your client from the **repository root**, in a checkout that contains the marketplace files. Review the hooks and approve them in the host if prompted. Local registration changes that client's settings. Restart or reload the client after installation.

@@ -12,6 +12,39 @@
 
 [Quick start](#quick-start) · [Supported clients](#clients) · [Comparison with Mem0](#comparison) · [Paper and implementation](#paper) · [Apache 2.0](LICENSE)
 
+<a id="quick-start"></a>
+## Quick start with npm
+
+Use Node.js 22.19+ on the 22.x line or Node.js 24+. No API key, Python or DeepSeek Harness (DSH) is required for local MCP tools. Choose one setup per client.
+
+**[Install in Cursor](https://cursor.com/install-mcp?name=mindmem&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIm1pbmRtZW0tYWdlbnQtcGx1Z2luQDAuMy4wIiwibWNwIl19)** · [Windsurf and other MCP clients](plugins/mindmem/README.md#mcp) · [Native hooks](plugins/mindmem/README.md#hooks) · [DSH](#dsh-quick-start)
+
+The Cursor link opens a confirmation for `npx -y mindmem-agent-plugin@0.3.0 mcp`. Run one command below to register the server globally in Codex or for the current project in Claude Code. Restart the client if the tools do not appear.
+
+```sh
+# Codex
+codex mcp add mindmem -- npx -y mindmem-agent-plugin@0.3.0 mcp
+```
+
+```sh
+# Claude Code
+claude mcp add --transport stdio mindmem -- npx -y mindmem-agent-plugin@0.3.0 mcp
+```
+
+**Try it across sessions.** In a scratch project, ask the agent to call `mindmem_remember` with the absolute project directory as `cwd`, key `mindmem-demo-030` and quote `Atlas uses pnpm verify`. In a fresh chat in that directory, ask it to call `mindmem_recall` with the same `cwd` and query `Atlas`. Look for `pnpm verify`. Use `mindmem_forget` with the same key to remove the example.
+
+**Prefer a global CLI?** Run these commands in your first project. Use `mindmem add` instead of `init` if you already have a config.
+
+```sh
+npm install -g mindmem-agent-plugin@0.3.0
+mindmem init --local
+mindmem doctor --offline
+```
+
+The offline diagnostic checks the bundled hooks. Register them separately for automatic context. MCP clients share a local database by default and use the project path to separate notes. Only enable trusted clients. [Storage and configuration](plugins/mindmem/README.md#terminal)
+
+### Historical comparison
+
 **[V13 benchmark](#comparison)** · [Results](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [Source labels](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v9/tasks.ts#L103-L115)
 
 | Historical run | Evidence recall ↑ | Answer accuracy ↑ | Candidate noise ↓ | Search p95 ↓ |
@@ -20,8 +53,6 @@
 | Mem0 OSS 3.3.1 | 97.79% | 88.4% | 90% | 310.45 ms |
 
 Recall, accuracy and search time cover 500 questions. Noise counts results outside the two labeled sources per question on 300 synthetic time and revision questions. Both found all 600 sources. MindMem returned 150 extra results out of 750 and Mem0 returned 5,400 out of 6,000. Extra results may still help. With both lists fixed at 20, overall recall was **97.56% vs 97.79%**. These figures describe the archived V13 configuration. The [code repair study](#comparison) found no consistent winner.
-
-**Claude Code, Codex, Cursor & MCP clients** · Run `mindmem init`, `mindmem add`, `mindmem doctor`, `mindmem audit`, `mindmem export`, or `mindmem mcp` using Node.js alone ([terminal & MCP setup](plugins/mindmem/README.md#terminal)).
 
 ## Pick up a project in a fresh session
 
@@ -47,7 +78,7 @@ Memory grants no permission to run commands. DSH isolates projects by directory 
 
 All adapters share the canonical zero-dependency policy and quotation engine in `plugins/mindmem/core/`. By default native hooks keep separate per-client databases (`--shared` or `sharedStore: true` shares `~/.mindmem/shared.sqlite`; `mindmem mcp` defaults to `shared.sqlite` so all MCP hosts interoperate). Credential detection checks secret formats and assignments (e.g., `sk-...`, `password: ...`, `api_key=...`) without blocking engineering prose about `JWT token` or `bearer token`. Run `mindmem doctor` in a project directory or send `mindmem status` in chat to verify setup.
 
-<a id="quick-start"></a>
+<a id="dsh-quick-start"></a>
 ## Quick start with DSH
 
 Use Node.js 22.19 or later in the 22.x series, or Node.js 24+. Run these commands from the repository root. The first two install dependencies and build the plugin. The last two need a configured DSH CLI and consume model quota.
