@@ -1,5 +1,0 @@
--r ../requirements.txt
-webencodings==0.5.1
-ply==3.11
-attrs==25.3.0
-setuptools==75.8.0
