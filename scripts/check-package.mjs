@@ -1,7 +1,7 @@
 /** Exercise the installed npm layout, including the OS-specific npm bin shim. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -17,6 +17,10 @@ try {
   npm(plugin, 'pack', '--pack-destination', home, '--silent')
   const tgz = join(home, name + '-' + version + '.tgz')
   npm(home, 'install', '--prefix', home, '--ignore-scripts', '--offline', '--no-audit', '--no-fund', tgz)
+  const installed = join(home, 'node_modules', name)
+  for (const path of readdirSync(installed, { recursive: true })) {
+    assert.doesNotMatch(path, /(^|[\\/])(benchmarks|research|mem0|mem0ai)([\\/]|$)/i)
+  }
   const windows = process.platform === 'win32'
   function run(command, input = '') {
     const args = windows ? ['/d', '/c', 'mindmem.cmd', ...command] : command

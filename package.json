@@ -12,6 +12,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "vitest run",
+    "benchmark:verify": "bash benchmarks/verify.sh",
     "typecheck": "tsc --noEmit",
     "check:package": "node scripts/check-package.mjs",
     "smoke": "node scripts/smoke.mjs"

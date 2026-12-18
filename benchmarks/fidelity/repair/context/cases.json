@@ -1,0 +1,692 @@
+{
+  "archives": {
+    "braceexpand@0.1.5": {
+      "url": "https://files.pythonhosted.org/packages/54/76/ff5e24b3d80f12de1158d69d0e27125799578c48aef380c1b95270555fd1/braceexpand-0.1.5.tar.gz",
+      "sha256": "d3d932030c3ab4740b33df68a58d70f3a10368f33b3a56eb951da649bec0bb52"
+    },
+    "braceexpand@0.1.6": {
+      "url": "https://files.pythonhosted.org/packages/83/b1/87a3047338688b727eb2882102e530ce7d2d39760093571b1a8d2b7a9ca3/braceexpand-0.1.6.tar.gz",
+      "sha256": "c1bf4fdc1713e46feacac0f1acbbb12239bdda7c7c4183fc8fb22bf6f285f854"
+    },
+    "braceexpand@0.1.3": {
+      "url": "https://files.pythonhosted.org/packages/63/4d/4f652cf14af5fe4a9eb6ca02b99bf128d039f4338da844e7fd58ff1fdfa3/braceexpand-0.1.3.tar.gz",
+      "sha256": "84f31e7211ff626c394ebf46854483e53a8c581557d38d390a6c63b967c30505"
+    },
+    "dirty-equals@0.0.4": {
+      "url": "https://files.pythonhosted.org/packages/a0/59/c891896a4f92b390b63708aadb78d9e06f84e930894f54d569cab4d09f7f/dirty-equals-0.0.4.tar.gz",
+      "sha256": "6b3162ae84075ba982640a24874f92dcb403c3bd7a335c20431b0b0d46cc38a8"
+    },
+    "dirty-equals@0.0.5": {
+      "url": "https://files.pythonhosted.org/packages/aa/78/1e4bd2853417e518f6c72de710165a6e2bd8c55e636088e9a18d7730b080/dirty-equals-0.0.5.tar.gz",
+      "sha256": "ba7d02001c57f0b1113b49ad6899368c733e6cb523ca9a5012e5be58ccdeffe2"
+    },
+    "dotty-dict@1.1.1": {
+      "url": "https://files.pythonhosted.org/packages/15/5e/364a4eebef491936d048e96deda26800a7cd9848e658db956a9c10bbd2c3/dotty_dict-1.1.1.tar.gz",
+      "sha256": "2d290a86bad0e7eb1cc5e748bcbb6ddf30597e2fb64613c5eca745a9b263ab91"
+    },
+    "dotty-dict@1.1.2": {
+      "url": "https://files.pythonhosted.org/packages/d0/08/43acdabe71b0c47e2cb3886336667869987a10d3a2f0facee7c7811cadda/dotty_dict-1.1.2.tar.gz",
+      "sha256": "2e11232771d41e37896119c4f4b2c24b177117d53ac25f65e6019038177c415b"
+    },
+    "dotty-dict@1.1.0": {
+      "url": "https://files.pythonhosted.org/packages/8c/33/896f79def5c10a6a8c6a1228d8571d24e4e6eeeaad576a8952322d87f43b/dotty_dict-1.1.0.tar.gz",
+      "sha256": "bfe2ca59e8d1831b35cb4b591aaae9d4679b347f281676187cf6b31cf4523fc4"
+    },
+    "dotty-dict@1.3.0": {
+      "url": "https://files.pythonhosted.org/packages/a7/da/fc25898c4edb9549b2aac0f7329fec027d654e94d4c4b89849d4c5fff0a4/dotty_dict-1.3.0.tar.gz",
+      "sha256": "eb0035a3629ecd84397a68f1f42f1e94abd1c34577a19cd3eacad331ee7cbaf0"
+    },
+    "dotty-dict@1.3.1": {
+      "url": "https://files.pythonhosted.org/packages/6a/ab/88d67f02024700b48cd8232579ad1316aa9df2272c63049c27cc094229d6/dotty_dict-1.3.1.tar.gz",
+      "sha256": "4b016e03b8ae265539757a53eba24b9bfda506fb94fbce0bee843c6f05541a15"
+    },
+    "dotty-dict@1.0.2": {
+      "url": "https://files.pythonhosted.org/packages/1d/ce/2006037bd6ec7dcd8d180e39996600319a5c322882472e7bf1a792c2a5f9/dotty_dict-1.0.2.tar.gz",
+      "sha256": "eeff2b42e9af79144e302b9c068f2700099162f4e3a65671be5ea828ae449869"
+    },
+    "fire@0.2.1": {
+      "url": "https://files.pythonhosted.org/packages/d9/69/faeaae8687f4de0f5973694d02e9d6c3eb827636a009157352d98de1129e/fire-0.2.1.tar.gz",
+      "sha256": "6865fefc6981a713d2ce56a2a2c92c56c729269f74a6cddd6f4b94d16ae084c9"
+    },
+    "fire@0.3.0": {
+      "url": "https://files.pythonhosted.org/packages/fa/42/6252075cbad90b9efb27b6586827779758c62fd73868a1cd0d23ebb5aac6/fire-0.3.0.tar.gz",
+      "sha256": "96c372096afcf33ddbadac8a7ca5b7e829e8d7157d0030bd964bf959afde5c2c"
+    },
+    "fire@0.2.0": {
+      "url": "https://files.pythonhosted.org/packages/40/6e/48cf0cffb7bf0bb58746bff99ed2d1a2769a32c4d74c06f988eb3e554f86/fire-0.2.0.tar.gz",
+      "sha256": "cdae28ea728d6cad487c900d534426d2cd09ddd2993287a885ff7c8accb097c8"
+    },
+    "filelock@4.0.4": {
+      "url": "https://files.pythonhosted.org/packages/c8/d7/37691dc5063438a448b646f6f2442b4beebf16cc0e18d8cdfa7aeec60b8c/filelock-4.0.4.tar.gz",
+      "sha256": "90999ed63a26ccf86b93b959ab10cf1017f422d816be454ed54cbed263e71ab5"
+    },
+    "filelock@4.0.5": {
+      "url": "https://files.pythonhosted.org/packages/95/31/fbad823d8dfc56e2ff694db0319959382bdb01f2fe40c382e34c6f672392/filelock-4.0.5.tar.gz",
+      "sha256": "2b155f098c4f285fb41954a22c616c4e8a0635b78c184338ba3023c1c91a4b4d"
+    },
+    "filelock@4.0.1": {
+      "url": "https://files.pythonhosted.org/packages/6f/38/88cd6eda96c40594a1e3da7d8b40f04bc40ace5a6aef9ac5cb407540f173/filelock-4.0.1.tar.gz",
+      "sha256": "fdefc3f3e87716d855ae2b732c1cfd521dd99799ef2b4d00e8c0d4dcdc7cc94b"
+    },
+    "loguru@0.5.3": {
+      "url": "https://files.pythonhosted.org/packages/6d/25/0d65383fc7b4f4ce9505d16773b2b2a9f0f465ef00ab337d66afff47594a/loguru-0.5.3.tar.gz",
+      "sha256": "b28e72ac7a98be3d28ad28570299a393dfcd32e5e3f6a353dec94675767b6319"
+    },
+    "loguru@0.6.0": {
+      "url": "https://files.pythonhosted.org/packages/75/1f/d3818863e4be96bd641c4643c535a98f0fa2a12efa7c8ba35f763fa778ee/loguru-0.6.0.tar.gz",
+      "sha256": "066bd06758d0a513e9836fd9c6b5a75bfb3fd36841f4b996bc60b547a309d41c"
+    },
+    "loguru@0.5.0": {
+      "url": "https://files.pythonhosted.org/packages/7b/ae/a0e2d02fb46e5bb23a7e58f7bdace699f8173eb0271909b4bc4d90f95460/loguru-0.5.0.tar.gz",
+      "sha256": "1e0e6ff59be5e22f863d909ca989e34bb14c21b374f6af45281e603d003dbb96"
+    },
+    "markdownify@1.2.2": {
+      "url": "https://files.pythonhosted.org/packages/3f/bc/c8c8eea5335341306b0fa7e1cb33c5e1c8d24ef70ddd684da65f41c49c92/markdownify-1.2.2.tar.gz",
+      "sha256": "b274f1b5943180b031b699b199cbaeb1e2ac938b75851849a31fd0c3d6603d09"
+    },
+    "markdownify@1.2.3": {
+      "url": "https://files.pythonhosted.org/packages/92/ab/d1297139c0e2ceb151ae564c8c4f57ac0155d8f1f8b4cbd5d6523c82ea36/markdownify-1.2.3.tar.gz",
+      "sha256": "1a176f05522c8a2cb1dd3ab9d307dcdadbed5c26ae717855bfc42b3b6d38d937"
+    },
+    "markdownify@0.13.0": {
+      "url": "https://files.pythonhosted.org/packages/59/04/8a02ee56cdb210b5d5fbc9e7b1b0f65a38895af555772ade49079a9a3475/markdownify-0.13.0.tar.gz",
+      "sha256": "534e9b72fb3d219ce833facc7eecf57217d13bbe8e945a51e4dc1458f0a4e25d"
+    },
+    "markdownify@1.1.0": {
+      "url": "https://files.pythonhosted.org/packages/2f/78/c48fed23c7aebc2c16049062e72de1da3220c274de59d28c942acdc9ffb2/markdownify-1.1.0.tar.gz",
+      "sha256": "449c0bbbf1401c5112379619524f33b63490a8fa479456d41de9dc9e37560ebd"
+    },
+    "pytoolconfig@1.2.1": {
+      "url": "https://files.pythonhosted.org/packages/6e/c1/6156c684e2879c4873ef470048710ec00b08e639c9142c9263cf443f6f2b/pytoolconfig-1.2.1.tar.gz",
+      "sha256": "5ac82f78d731531f9f82e5cc7f5ebae9473b1404c0e75aa5ac0b8b41cd99b510"
+    },
+    "pytoolconfig@1.2.2": {
+      "url": "https://files.pythonhosted.org/packages/9b/20/f6327067e79d7f36c89cb6b52b83befb6918672b3d8eb432d8793b08a967/pytoolconfig-1.2.2.tar.gz",
+      "sha256": "2512a1f261a40e73cef2e58e786184261b60c802ae7ed01249342b1949ec3aa2"
+    },
+    "pytoolconfig@1.1.2": {
+      "url": "https://files.pythonhosted.org/packages/05/34/5eb0179fdba0d2f7c74016f79703cfb9feb05677083c2d0f5679c076f9e6/pytoolconfig-1.1.2.tar.gz",
+      "sha256": "6da301f86c551dd1a7f0e722b33db40e5a1be25c41320449b47bdace0b4ea76c"
+    },
+    "tenacity@8.5.0": {
+      "url": "https://files.pythonhosted.org/packages/a3/4d/6a19536c50b849338fcbe9290d562b52cbdcf30d8963d3588a68a4107df1/tenacity-8.5.0.tar.gz",
+      "sha256": "8bc6c0c8a09b31e6cad13c47afbed1a567518250a9a171418582ed8d9c20ca78"
+    },
+    "tenacity@9.0.0": {
+      "url": "https://files.pythonhosted.org/packages/cd/94/91fccdb4b8110642462e653d5dcb27e7b674742ad68efd146367da7bdb10/tenacity-9.0.0.tar.gz",
+      "sha256": "807f37ca97d62aa361264d497b0e31e92b8027044942bfa756160d908320d73b"
+    },
+    "tenacity@8.3.0": {
+      "url": "https://files.pythonhosted.org/packages/32/6c/57df6196ce52c464cf8556e8f697fec5d3469bb8cd319c1685c0a090e0b4/tenacity-8.3.0.tar.gz",
+      "sha256": "953d4e6ad24357bceffbc9707bc74349aca9d245f68eb65419cf0c249a1949a2"
+    },
+    "xmltodict@0.14.1": {
+      "url": "https://files.pythonhosted.org/packages/98/f7/d29b8cdc9d8d075673be0f800013c1161e2fd4234546a140855a1bcc9eb4/xmltodict-0.14.1.tar.gz",
+      "sha256": "338c8431e4fc554517651972d62f06958718f6262b04316917008e8fd677a6b0"
+    },
+    "xmltodict@0.14.2": {
+      "url": "https://files.pythonhosted.org/packages/50/05/51dcca9a9bf5e1bce52582683ce50980bcadbc4fa5143b9f2b19ab99958f/xmltodict-0.14.2.tar.gz",
+      "sha256": "201e7c28bb210e374999d1dde6382923ab0ed1a8a5faeece48ab525b7810a553"
+    },
+    "xmltodict@1.0.2": {
+      "url": "https://files.pythonhosted.org/packages/6a/aa/917ceeed4dbb80d2f04dbd0c784b7ee7bba8ae5a54837ef0e5e062cd3cfb/xmltodict-1.0.2.tar.gz",
+      "sha256": "54306780b7c2175a3967cad1db92f218207e5bc1aba697d887807c0fb68b7649"
+    },
+    "xmltodict@1.0.3": {
+      "url": "https://files.pythonhosted.org/packages/a9/66/d1242ce8748c698e0036837dfbb530480e31f11d3ecf7101cd4e30d29913/xmltodict-1.0.3.tar.gz",
+      "sha256": "3bf1f49c7836df34cf6d9cc7e690c4351f7dfff2ab0b8a1988bba4a9b9474909"
+    },
+    "xmltodict@1.0.0": {
+      "url": "https://files.pythonhosted.org/packages/8b/79/1b8215b967eb66b92ba323a2d70ff820188b5dd18c8975326fa06e7d50ef/xmltodict-1.0.0.tar.gz",
+      "sha256": "f50eb9020d28c673b40bbe3f43458ee165f0267c67f8ad8df0d70d9a4f3ac824"
+    },
+    "zipp@3.20.0": {
+      "url": "https://files.pythonhosted.org/packages/0e/af/9f2de5bd32549a1b705af7a7c054af3878816a1267cb389c03cc4f342a51/zipp-3.20.0.tar.gz",
+      "sha256": "0145e43d89664cfe1a2e533adc75adafed82fe2da404b4bbb6b026c0157bdb31"
+    },
+    "zipp@3.20.1": {
+      "url": "https://files.pythonhosted.org/packages/d3/8b/1239a3ef43a0d0ebdca623fb6413bc7702c321400c5fdd574f0b7aa0fbb4/zipp-3.20.1.tar.gz",
+      "sha256": "c22b14cc4763c5a5b04134207736c107db42e9d3ef2d9779d465f5f1bcba572b"
+    },
+    "zipp@3.19.3": {
+      "url": "https://files.pythonhosted.org/packages/99/6c/4683407284ea7a9e3976b930269ce7f8b82fc7ffbea820034bb9beb6de8e/zipp-3.19.3.tar.gz",
+      "sha256": "61a02feb08438034af19c0e67c20aa2760968530b5062a7d281e49c6008281cf"
+    },
+    "dicttoxml@1.7.7": {
+      "url": "https://files.pythonhosted.org/packages/9f/1a/753f82e651bf50e9e12840d440deeebba06a67f6d71d2c0572be1cfde697/dicttoxml-1.7.7.tar.gz",
+      "sha256": "1144f5867bd5849fc799520b7a63c9448d0a2055fcbed0805a3646917e08d533"
+    },
+    "dicttoxml@1.7.8": {
+      "url": "https://files.pythonhosted.org/packages/c5/1b/135c6d96b72833d058ddd5d35a28b8b58b2f54dc8a95f49c415679c4a859/dicttoxml-1.7.8.tar.gz",
+      "sha256": "78e6f2d4f655fa21ea70421a6f6c1291e45b531f195c5b389cf72161fd2a865f"
+    },
+    "html5tagger@1.3.0": {
+      "url": "https://files.pythonhosted.org/packages/9e/02/2ae5f46d517a2c1d4a17f2b1e4834c2c7cc0fb3a69c92389172fa16ab389/html5tagger-1.3.0.tar.gz",
+      "sha256": "84fa3dfb49e5c83b79bbd856ab7b1de8e2311c3bb46a8be925f119e3880a8da9"
+    },
+    "html5tagger@1.4.0": {
+      "url": "https://files.pythonhosted.org/packages/08/3a/87923186c4f99531cc99ec4eaf34939baefd6242bd1648215ed6360f6fec/html5tagger-1.4.0.tar.gz",
+      "sha256": "d19e72e3dc794621abacfdabe6be9d18da8dbf58f6992c0695e92ade8fae5466"
+    },
+    "html5tagger@1.2.0": {
+      "url": "https://files.pythonhosted.org/packages/3e/b6/88554f1aba0c6390cecc36000e8cbb21fc7c3562a57a6ce9816eca904dfd/html5tagger-1.2.0.tar.gz",
+      "sha256": "a3884eb60ec14db45923788eb705381aa77764aec61c7cd5668904866c6b3623"
+    },
+    "importlib-metadata@8.5.0": {
+      "url": "https://files.pythonhosted.org/packages/cd/12/33e59336dca5be0c398a7482335911a33aa0e20776128f038019f1a95f1b/importlib_metadata-8.5.0.tar.gz",
+      "sha256": "71522656f0abace1d072b9e5481a48f07c138e00f079c38c8f883823f9c26bd7"
+    },
+    "importlib-metadata@8.6.0": {
+      "url": "https://files.pythonhosted.org/packages/49/a1/7ff55df64939d27b4c7b2e263f2aacc9eb6a67d6bb76a6510a9e0017886f/importlib_metadata-8.6.0.tar.gz",
+      "sha256": "41de0ebd24696ce441af2951a79d09a0a235f9af08e30199a8bd6e8cd11aba4d"
+    },
+    "pytimeparse2@1.7.0": {
+      "url": "https://files.pythonhosted.org/packages/e6/df/cf7420af2b0e8ec2b321f2ffe71651a9cc87d3b9ec03316b282fcf60a02b/pytimeparse2-1.7.0.tar.gz",
+      "sha256": "a55a33324e67038c9e0666e33ffe55be73165b0cb2da6e1266806c08ae8f4799"
+    },
+    "pytimeparse2@1.7.1": {
+      "url": "https://files.pythonhosted.org/packages/19/10/cc63fecd69905eb4d300fe71bd580e4a631483e9f53fdcb8c0ad345ce832/pytimeparse2-1.7.1.tar.gz",
+      "sha256": "98668cdcba4890e1789e432e8ea0059ccf72402f13f5d52be15bdfaeb3a8b253"
+    },
+    "croniter@6.0.0": {
+      "url": "https://files.pythonhosted.org/packages/ad/2f/44d1ae153a0e27be56be43465e5cb39b9650c781e001e7864389deb25090/croniter-6.0.0.tar.gz",
+      "sha256": "37c504b313956114a983ece2c2b07790b1f1094fe9d81cc94739214748255577"
+    },
+    "croniter@6.1.0": {
+      "url": "https://files.pythonhosted.org/packages/d8/ed/e1e40ca10761ec7c626c4d2105d9fa13be63beaec6233a3b9e476443ccf1/croniter-6.1.0.tar.gz",
+      "sha256": "3294a17cf9b58d50350d87d2874c7f66752df5cb071b7b35a0be853f5ec121fc"
+    },
+    "croniter@4.0.0": {
+      "url": "https://files.pythonhosted.org/packages/c7/7c/ad5d5ecca499c00ac83c08fde57a49af929844b9c39d6256cc3fea30c940/croniter-4.0.0.tar.gz",
+      "sha256": "3df735b70d005b68414d80728987ecba4d71054a1bb1b011f6d475bdefdbeddd"
+    },
+    "dirty-equals@0.9.0": {
+      "url": "https://files.pythonhosted.org/packages/b0/99/133892f401ced5a27e641a473c547d5fbdb39af8f85dac8a9d633ea3e7a7/dirty_equals-0.9.0.tar.gz",
+      "sha256": "17f515970b04ed7900b733c95fd8091f4f85e52f1fb5f268757f25c858eb1f7b"
+    },
+    "dirty-equals@0.10.0": {
+      "url": "https://files.pythonhosted.org/packages/30/69/f8a63f97166565dbf01e6a3fdf4665313719a6781125f105e4ffde82c5cd/dirty_equals-0.10.0.tar.gz",
+      "sha256": "623d7a07c5ba437f1a834c6246d1e3eb97238ca70331c61a499d9aabd757b899"
+    },
+    "dirty-equals@0.2.1": {
+      "url": "https://files.pythonhosted.org/packages/f4/f3/120a306f848e1c3cef7618471817180d5b0d6b3d558214bf6a687426c3d3/dirty-equals-0.2.1.tar.gz",
+      "sha256": "31040d02306b16a1f55b43bb938da02a86e23eeeb092765dc2e8f53d01585571"
+    }
+  },
+  "cases": [
+    {
+      "id": "198",
+      "project": "braceexpand",
+      "path": "braceexpand.py",
+      "title": "Descending letter ranges that end at the start of the alphabet disappear. Honor the endpoint and stride.",
+      "test": "from braceexpand import braceexpand\nassert list(braceexpand(\"{E..A..2}\"))==[\"E\",\"C\",\"A\"]\nassert list(braceexpand(\"{b..c}\"))==[\"b\",\"c\"]",
+      "fixed": "0.1.6",
+      "reference": [
+        202,
+        5
+      ],
+      "targets": [
+        {
+          "version": "0.1.5",
+          "line": 202,
+          "count": 2
+        },
+        {
+          "version": "0.1.3",
+          "line": 196,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "804",
+      "project": "dirty-equals",
+      "path": "dirty_equals/_dict.py",
+      "title": "Dictionary comparison crashes on unhashable values when configured to ignore a set of scalars. Keep nested values.",
+      "test": "from dirty_equals import IsDict\ncheck=IsDict().settings(ignore_values={0})._ignore_value\nassert check([])==False\nassert check(0)==True\nassert check({\"x\":1})==False",
+      "fixed": "0.0.5",
+      "reference": [
+        129,
+        5
+      ],
+      "targets": [
+        {
+          "version": "0.0.4",
+          "line": 127,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "895",
+      "project": "dotty-dict",
+      "path": "dotty_dict/dotty_dict.py",
+      "title": "Reading a dotted path that ends at a list index recurses one step past the leaf. Preserve deeper traversal.",
+      "test": "from dotty_dict import dotty_l\nd=dotty_l({\"a\":[42,{\"s\":\"ok\"}]})\nassert d[\"a.0\"]==42\nassert d[\"a.1.s\"]==\"ok\"",
+      "fixed": "1.1.2",
+      "reference": [
+        130,
+        4
+      ],
+      "targets": [
+        {
+          "version": "1.1.1",
+          "line": 130,
+          "count": 1
+        },
+        {
+          "version": "1.1.0",
+          "line": 127,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "904",
+      "project": "dotty-dict",
+      "path": "dotty_dict/dotty_dict.py",
+      "title": "Reading beyond a null intermediate value raises instead of returning null. Preserve non-null nested lookups.",
+      "test": "from dotty_dict import dotty\nd=dotty({\"a\":None,\"b\":{\"k\":42}})\nassert d[\"a.value\"]==None\nassert d[\"b.k\"]==42",
+      "fixed": "1.3.1",
+      "reference": [
+        157,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.3.0",
+          "line": 156,
+          "count": 1
+        },
+        {
+          "version": "1.0.2",
+          "line": 94,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "997",
+      "project": "fire",
+      "path": "fire/docstrings.py",
+      "title": "The docstring blank-line trimmer crashes for a block consisting entirely of whitespace. Keep internal blank lines.",
+      "test": "from fire.docstrings import _strip_blank_lines\nassert _strip_blank_lines([\" \",\" \"])==[]\nassert _strip_blank_lines([\"\",\"x\",\"\",\"y\",\"\"])==[\"x\",\"\",\"y\"]",
+      "fixed": "0.3.0",
+      "reference": [
+        217,
+        2
+      ],
+      "targets": [
+        {
+          "version": "0.2.1",
+          "line": 215,
+          "count": 1
+        },
+        {
+          "version": "0.2.0",
+          "line": 220,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "986",
+      "project": "fire",
+      "path": "fire/docstrings.py",
+      "title": "Docstring line metadata confuses an empty next line with the absence of a next line. Preserve an empty stripped value.",
+      "test": "from fire.docstrings import _create_line_info\nassert _create_line_info(\"example\",\"\").next.stripped==\"\"\nassert _create_line_info(\"example\",None).next.stripped==None",
+      "fixed": "0.2.1",
+      "reference": [
+        503,
+        2
+      ],
+      "targets": [
+        {
+          "version": "0.2.0",
+          "line": 507,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "982",
+      "project": "filelock",
+      "path": "src/filelock/_read_write.py",
+      "title": "Read acquisition should honor configured timeout and blocking when the caller explicitly passes None. Keep explicit overrides including zero.",
+      "test": "from filelock._read_write import ReadWriteLock\nfrom types import SimpleNamespace\nobj=SimpleNamespace(timeout=8,blocking=False,_acquire=lambda mode,t,blocking:(mode,t,blocking))\nassert ReadWriteLock.acquire_read(obj,None,blocking=None)==(\"read\",8,False)\nassert ReadWriteLock.acquire_read(obj,0,blocking=True)==(\"read\",0,True)",
+      "fixed": "4.0.5",
+      "reference": [
+        347,
+        5
+      ],
+      "targets": [
+        {
+          "version": "4.0.4",
+          "line": 346,
+          "count": 1
+        },
+        {
+          "version": "4.0.1",
+          "line": 346,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1745",
+      "project": "loguru",
+      "path": "loguru/_handler.py",
+      "title": "Serialized logs unnecessarily escape non-ASCII message characters. Preserve literal Unicode while keeping the output valid JSON.",
+      "test": "from loguru import logger\nimport json\nlines=[]\nlogger.remove()\nlogger.add(lines.append,serialize=True)\nlogger.info(\"你好\")\nassert \"你好\" in lines[0]\nassert json.loads(lines[0])[\"record\"][\"message\"]==\"你好\"",
+      "fixed": "0.6.0",
+      "reference": [
+        260,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.5.3",
+          "line": 258,
+          "count": 1
+        },
+        {
+          "version": "0.5.0",
+          "line": 253,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1936",
+      "project": "markdownify",
+      "path": "markdownify/__init__.py",
+      "title": "The default Markdown line break loses trailing child text. Preserve the payload after the standard break.",
+      "test": "from markdownify import MarkdownConverter\nconvert=MarkdownConverter().convert_br\nassert convert(None,\"hello\",set())==\"  \\nhello\"\nassert convert(None,\"\",set())==\"  \\n\"",
+      "fixed": "1.2.3",
+      "reference": [
+        483,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.2.2",
+          "line": 483,
+          "count": 1
+        },
+        {
+          "version": "0.13.0",
+          "line": 260,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1934",
+      "project": "markdownify",
+      "path": "markdownify/__init__.py",
+      "title": "Inline line breaks discard child text. Preserve the payload with a space after it, including empty input.",
+      "test": "from markdownify import MarkdownConverter\nconvert=MarkdownConverter().convert_br\nassert convert(None,\"hello\",{\"_inline\"})==\"hello \"\nassert convert(None,\"\",{\"_inline\"})==\" \"",
+      "fixed": "1.2.3",
+      "reference": [
+        478,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.2.2",
+          "line": 478,
+          "count": 1
+        },
+        {
+          "version": "1.1.0",
+          "line": 446,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "2993",
+      "project": "pytoolconfig",
+      "path": "pytoolconfig/sources/pyproject.py",
+      "title": "Reading universal configuration fails on a pyproject with only a project table. Missing optional tool configuration should produce the default.",
+      "test": "from pytoolconfig.sources.pyproject import PyProject,UniversalConfig\nfrom types import SimpleNamespace\nx=SimpleNamespace(toml_dict={\"project\":{\"name\":\"demo\"}},_read=lambda:True)\nassert PyProject.universalconfig(x)==UniversalConfig()",
+      "fixed": "1.2.2",
+      "reference": [
+        87,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.2.1",
+          "line": 84,
+          "count": 1
+        },
+        {
+          "version": "1.1.2",
+          "line": 93,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "3368",
+      "project": "tenacity",
+      "path": "tenacity/wait.py",
+      "title": "Exponential backoff with full jitter can wait less than the configured minimum. Keep the sampled interval within the configured bounds.",
+      "test": "from tenacity import wait_random_exponential\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\nwith patch(\"random.uniform\",side_effect=lambda a,b:(a,b)):\n assert wait_random_exponential(min=3,max=9)(SimpleNamespace(attempt_number=4))==(3,8)\n assert wait_random_exponential()(SimpleNamespace(attempt_number=1))==(0,1)",
+      "fixed": "9.0.0",
+      "reference": [
+        200,
+        1
+      ],
+      "targets": [
+        {
+          "version": "8.5.0",
+          "line": 200,
+          "count": 1
+        },
+        {
+          "version": "8.3.0",
+          "line": 200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "3928",
+      "project": "xmltodict",
+      "path": "xmltodict.py",
+      "title": "Whitespace stripping is skipped on leaf elements without attributes. Strip surrounding whitespace when enabled and keep it when disabled.",
+      "test": "import xmltodict\nassert xmltodict.parse(\"<a>  hello  </a>\")[\"a\"]==\"hello\"\nassert xmltodict.parse(\"<a> x </a>\",strip_whitespace=False)[\"a\"]==\" x \"",
+      "fixed": "0.14.2",
+      "reference": [
+        126,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.14.1",
+          "line": 126,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "3952",
+      "project": "xmltodict",
+      "path": "xmltodict.py",
+      "title": "A null character-data entry is serialized as the literal word None. Emit empty content for null but retain other values.",
+      "test": "import xmltodict\ndef emit(v):\n return xmltodict.unparse({\"root\":{\"#text\":v}},full_document=False)\nassert emit(None)==\"<root></root>\"\nassert emit(\"hello\")==\"<root>hello</root>\"",
+      "fixed": "1.0.3",
+      "reference": [
+        496,
+        4
+      ],
+      "targets": [
+        {
+          "version": "1.0.2",
+          "line": 494,
+          "count": 1
+        },
+        {
+          "version": "1.0.0",
+          "line": 514,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "3964",
+      "project": "zipp",
+      "path": "zipp/__init__.py",
+      "title": "Archive ancestry fails to terminate for a path rooted at a double slash. Stop at a slash-only parent.",
+      "test": "from itertools import islice\nfrom zipp import _ancestry\nassert list(islice(_ancestry(\"//a/b\"),5))==[\"//a/b\",\"//a\"]\nassert list(_ancestry(\"a/b\"))==[\"a/b\",\"a\"]",
+      "fixed": "3.20.1",
+      "reference": [
+        68,
+        1
+      ],
+      "targets": [
+        {
+          "version": "3.20.0",
+          "line": 54,
+          "count": 1
+        },
+        {
+          "version": "3.19.3",
+          "line": 54,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "661",
+      "project": "dicttoxml",
+      "path": "dicttoxml.py",
+      "title": "Boolean dictionary values are serialized like numeric values. Emit lowercase XML booleans while preserving numbers.",
+      "test": "import collections.abc\ncollections.Iterable=collections.abc.Iterable\nfrom dicttoxml import dicttoxml\ns=dicttoxml({\"ok\":True,\"bad\":False,\"n\":1},attr_type=False).decode()\nassert \"<ok>true</ok>\" in s\nassert \"<bad>false</bad>\" in s\nassert \"<n>1</n>\" in s",
+      "fixed": "1.7.8",
+      "reference": [
+        220,
+        4
+      ],
+      "targets": [
+        {
+          "version": "1.7.7",
+          "line": 220,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1517",
+      "project": "html5tagger",
+      "path": "html5tagger/builder.py",
+      "title": "Rendering an empty script with null content raises. Produce an empty script and preserve nonempty text.",
+      "test": "from html5tagger.builder import Builder\ndef make(code):\n b=Builder(\"test\")\n b._script(code)\n return \"\".join(b._pieces)\nassert \"<script></script>\" in make(None)\nassert \"<script>abc</script>\" in make(\"abc\")",
+      "fixed": "1.4.0",
+      "reference": [
+        229,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.3.0",
+          "line": 180,
+          "count": 1
+        },
+        {
+          "version": "1.2.0",
+          "line": 176,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "1525",
+      "project": "importlib-metadata",
+      "path": "importlib_metadata/_adapters.py",
+      "title": "Header repair adds indentation to unindented multiline metadata. Leave ordinary multiline values alone while repairing indented continuations.",
+      "test": "import email.message\nfrom importlib_metadata._adapters import Message\ndef value(v):\n m=email.message.Message()\n m[\"Summary\"]=v\n return Message(m)[\"Summary\"]\nassert value(\"one\\ntwo\")==\"one\\ntwo\"\nassert value(\"one\\n        two\")==\"one\\ntwo\"",
+      "fixed": "8.6.0",
+      "reference": [
+        101,
+        2
+      ],
+      "targets": [
+        {
+          "version": "8.5.0",
+          "line": 60,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "2940",
+      "project": "pytimeparse2",
+      "path": "pytimeparse2.py",
+      "title": "Normalizing a standard timedelta crashes when the optional relative-date implementation is absent. Preserve non-relative values.",
+      "test": "import pytimeparse2 as m\nfrom datetime import timedelta\nm.relativedelta=None\nassert m._normilized_relativedelta(timedelta(days=1))==timedelta(days=1)\nassert m._normilized_relativedelta(None)==None",
+      "fixed": "1.7.1",
+      "reference": [
+        152,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.7.0",
+          "line": 152,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "505",
+      "project": "croniter",
+      "path": "src/croniter/croniter.py",
+      "title": "Falsy hash identifiers bypass validation. Reject invalid types even when zero, and keep a missing identifier valid.",
+      "test": "from croniter import croniter\ntry:croniter(\"0 0 * * *\",0,hash_id=0)\nexcept TypeError:pass\nelse:raise AssertionError()\nassert croniter(\"0 0 * * *\",0,hash_id=None).get_next()==86400.0",
+      "fixed": "6.1.0",
+      "reference": [
+        307,
+        1
+      ],
+      "targets": [
+        {
+          "version": "6.0.0",
+          "line": 247,
+          "count": 1
+        },
+        {
+          "version": "4.0.0",
+          "line": 249,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "870",
+      "project": "dirty-equals",
+      "path": "dirty_equals/_sequence.py",
+      "title": "The sequence length formatter tries to unpack the ellipsis wildcard. Accept the unconstrained marker alongside integers.",
+      "test": "from dirty_equals._sequence import _length_repr\nassert _length_repr(...)==...\nassert _length_repr(3)==3",
+      "fixed": "0.10.0",
+      "reference": [
+        263,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.9.0",
+          "line": 256,
+          "count": 1
+        },
+        {
+          "version": "0.2.1",
+          "line": 262,
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

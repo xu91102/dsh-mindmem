@@ -105,11 +105,11 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 <a id="benchmarks"></a>
 ## MindMem and Mem0 OSS
 
-[New repair and correction study on 16 projects](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/fidelity/repair/reconsider/README.md). MindMem passed 71/96 first attempts and 76/96 within two. Mem0 OSS default passed 68 and 75, and the coding configuration passed 67 and 74. On repeats of 36 previously solved tasks, first passes were 36, 33 and 32. On 12 unsolved tasks, each got 2 first passes. **No stable lead.** Gateway outages and length stops left few comparable runs.
+[New repair and correction study on 16 projects](benchmarks/fidelity/repair/reconsider/README.md). MindMem passed 71/96 first attempts and 76/96 within two. Mem0 OSS default passed 68 and 75, and the coding configuration passed 67 and 74. On repeats of 36 previously solved tasks, first passes were 36, 33 and 32. On 12 unsolved tasks, each got 2 first passes. **No stable lead.** Gateway outages and length stops left few comparable runs.
 
-[Evaluation and reproduction guide](https://github.com/xu91102/mindmem-benchmarks#setup) · [Earlier studies, including transfer failures and interrupted trials](https://github.com/xu91102/dsh-mindmem/blob/15ebb2246182777e84ae58d27fa7aeeac490410f/README.md#comparison)
+[Evaluation and reproduction guide](benchmarks/README.md#setup) · [Earlier studies, including transfer failures and interrupted trials](https://github.com/xu91102/dsh-mindmem/blob/15ebb2246182777e84ae58d27fa7aeeac490410f/README.md#comparison)
 
-[PR #9 evaluation](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/v38/pr9.md) used WorkBuddy DeepSeek V4.1 Flash on 600 synthetic English and Chinese messages. MindMem enabled `autoExtract`. Mem0 OSS 3.3.1 ran with defaults and with custom instructions to keep durable facts only.
+[PR #9 evaluation](benchmarks/v38/pr9.md) used WorkBuddy DeepSeek V4.1 Flash on 600 synthetic English and Chinese messages. MindMem enabled `autoExtract`. Mem0 OSS 3.3.1 ran with defaults and with custom instructions to keep durable facts only.
 
 | Metric | MindMem recheck | Mem0 default | Mem0 durable only |
 |---|---:|---:|---:|
@@ -119,7 +119,7 @@ Your model provider can see recalled quotes. DSH also sends candidates and relev
 | Temporary writes | 0/200 | 198/200 | 0/200 |
 | Extraction tokens/message | 402.23 | 7,920.45 | 7,962.59 |
 
-MindMem initially scored 359 durable hits. The revised prompt ran on the same inputs. Each case tested extraction and readback in a fresh store. Mem0 defaults allow temporary facts. Token counts include cached input, so savings in billed cost require separate pricing data. See [paired counts](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/v38/pr9.json) and the [historical V38 study](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/v38/README.md).
+MindMem initially scored 359 durable hits. The revised prompt ran on the same inputs. Each case tested extraction and readback in a fresh store. Mem0 defaults allow temporary facts. Token counts include cached input, so savings in billed cost require separate pricing data. See [paired counts](benchmarks/v38/pr9.json) and the [historical V38 study](benchmarks/v38/README.md).
 
 ### Original V13 comparison
 
@@ -147,9 +147,9 @@ Both systems used WorkBuddy DeepSeek V4.1 Flash for answers, extraction and blin
 - **Indexing and search.** Cold indexing covered 250 histories and 10,401 turns, with batched embeddings for MindMem and individual explicit SDK writes for Mem0. MindMem used local links for all 500 questions. Search timing excludes query embeddings computed solely for the fixed-width control.
 - **Tokens and latency.** The mean includes selection and answer inputs and outputs across 500 questions. It excludes test data generation, extraction, grading and embeddings. At p95, 95% of requests finished within the time shown. Answer timing includes the complete gateway response. We summed search and answer times per question before taking p95.
 
-V13 enabled optional `structuredEvidence` and `workflowStatements` and used a shared evaluation prompt for answers. These results cover this configuration only. We did not measure hosted Mem0, default client performance or end-to-end DSH latency. **MindMem runs without the Mem0 SDK, a Mem0 account or a separate memory service.** Only the [benchmark repository](https://github.com/xu91102/mindmem-benchmarks/blob/5e139a38b76746b00e3581d99f14bba36bd54fe7/research/v38/mem0/package.json) declares the comparison SDK.
+V13 enabled optional `structuredEvidence` and `workflowStatements` and used a shared evaluation prompt for answers. These results cover this configuration only. We did not measure hosted Mem0, default client performance or end-to-end DSH latency. **MindMem runs without the Mem0 SDK, a Mem0 account or a separate memory service.** Only the [benchmark manifest](benchmarks/v38/mem0/package.json) declares the comparison SDK.
 
-[Archived V13 protocol and reproduction](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/README.md) · [Final results](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [Current study](https://github.com/xu91102/mindmem-benchmarks#setup)
+[Archived V13 protocol and reproduction](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/README.md) · [Final results](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v13/summary.json) · [Current study](benchmarks/README.md#setup)
 
 <a id="paper"></a>
 <a id="understand-the-implementation"></a>

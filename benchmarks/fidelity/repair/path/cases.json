@@ -1,0 +1,537 @@
+{
+  "archives": {
+    "configargparse@1.5.3": {
+      "url": "https://files.pythonhosted.org/packages/16/05/385451bc8d20a3aa1d8934b32bd65847c100849ebba397dbf6c74566b237/ConfigArgParse-1.5.3.tar.gz",
+      "sha256": "1b0b3cbf664ab59dada57123c81eff3d9737e0d11d8cf79e3d6eb10823f1739f"
+    },
+    "configargparse@1.7.1": {
+      "url": "https://files.pythonhosted.org/packages/85/4d/6c9ef746dfcc2a32e26f3860bb4a011c008c392b83eabdfb598d1a8bbe5d/configargparse-1.7.1.tar.gz",
+      "sha256": "79c2ddae836a1e5914b71d58e4b9adbd9f7779d4e6351a637b7d2d9b6c46d3d9"
+    },
+    "configargparse@1.5.2": {
+      "url": "https://files.pythonhosted.org/packages/42/1c/3e40ae017361f30b01b391b1ee263ec93e4c2666221c69ebba297ff33be6/ConfigArgParse-1.5.2.tar.gz",
+      "sha256": "c39540eb4843883d526beeed912dc80c92481b0c13c9787c91e614a624de3666"
+    },
+    "decouple@0.0.6": {
+      "url": "https://files.pythonhosted.org/packages/74/70/5957373e2dd892c8202b700762e2a58bd92bdd53042c87060dd6c9290a2f/decouple-0.0.6.tar.gz",
+      "sha256": "4d5246f34cfc2510868d3d4aa2a763a1cd20ece99c96c0ac191d2db2e7d795a3"
+    },
+    "decouple@0.0.7": {
+      "url": "https://files.pythonhosted.org/packages/6c/e3/f70681dd89a96a701f22055caedc79cf88cebdeac9df827a5720bca80278/decouple-0.0.7.tar.gz",
+      "sha256": "c253c1cc62b76e9720a066f334552548c6de1884bc3bdf456ddb62d61b867b09"
+    },
+    "decouple@0.0.3": {
+      "url": "https://files.pythonhosted.org/packages/74/de/ff52f72a2a14319394763d96dbdb442ddfaa9c93dce1f9cf8755b6cb1e3d/decouple-0.0.3.tar.gz",
+      "sha256": "d372ff2bfab8ffa8f19bd607ab004003d7a5ba1bda801402714f3b35e6e5a58e"
+    },
+    "python-liquid@2.2.1": {
+      "url": "https://files.pythonhosted.org/packages/f6/05/38a825b18c6a08d4b42b9b8a4ec0fb08babe2e815ab47d866af09b8bfd63/python_liquid-2.2.1.tar.gz",
+      "sha256": "a800c3aa47f7614893f3dc3381ec07587ef04d5e076a8e4b266a81cdbe512c8c"
+    },
+    "python-liquid@2.2.2": {
+      "url": "https://files.pythonhosted.org/packages/00/1d/ae3f6e2f7a2a7faef68811fd16f645fd5a1cf01f8348763c8d0c67a83305/python_liquid-2.2.2.tar.gz",
+      "sha256": "20f33d4762e6e0b39597e27ef7c577c07a481670818291526e5e50d2844dc406"
+    },
+    "python-liquid@2.2.0": {
+      "url": "https://files.pythonhosted.org/packages/96/15/f76284f919bd1eda0490b4fc34b416ccb10dcb20628b4afe133bf1c03366/python_liquid-2.2.0.tar.gz",
+      "sha256": "ee3cda2ce6e9ef873a9d0e5180ad1de38dc39bf05044d8a6459ca1b999dbe13e"
+    },
+    "url-normalize@2.0.1": {
+      "url": "https://files.pythonhosted.org/packages/4e/43/544f33f375c1936459448cf403da60917d87afa4188ba129f1d4a4b8bf8e/url_normalize-2.0.1.tar.gz",
+      "sha256": "f45566acecd1a10b198b22bac6737887a261d08f4254c058294bd10e777fb5cf"
+    },
+    "url-normalize@2.1.0": {
+      "url": "https://files.pythonhosted.org/packages/32/2e/84fbac7fdf225425f3444a65fcab2d357823efaffba4f0622e0329e28116/url_normalize-2.1.0.tar.gz",
+      "sha256": "f04526a5fbf9f32476301e6f38c6f95665b561439a6659e411f26ed295497c67"
+    },
+    "url-normalize@2.0.0": {
+      "url": "https://files.pythonhosted.org/packages/a3/8d/a51e133efac6d04701832d1f12cdb83c4d9536002e96b3a00e941a8fac01/url_normalize-2.0.0.tar.gz",
+      "sha256": "d987ae0bc134cd2ffcdfd0c6528954dfa7a4065b188499f370b0d39308889443"
+    },
+    "edn-format@0.7.5": {
+      "url": "https://files.pythonhosted.org/packages/f7/7e/f83b0a61d33b3bcb7c586cc721a6bc2b2ece7cd2aad014df6708d10e0c9f/edn_format-0.7.5.tar.gz",
+      "sha256": "05a4b3078def5e4bb07ed58fb48c2aef52f3db019489dc2845808a5ae990c80e"
+    },
+    "edn-format@0.8.0": {
+      "url": "https://files.pythonhosted.org/packages/93/bb/4d044fbd99bc1f6c96785e9b1cc70c51defa9892506ecaf6ba13241b98d8/edn_format-0.8.0.tar.gz",
+      "sha256": "a0febbe33b44f18f8c1d8e767eda282c4c30344ce1975fda7f2362412893b192"
+    },
+    "edn-format@0.6.5": {
+      "url": "https://files.pythonhosted.org/packages/ef/e7/46679584f09688053410af4fe6cc1b575c649524338ed4935cab45472fbd/edn_format-0.6.5.tar.gz",
+      "sha256": "259c92a97ce4c842eddfd00953cf34cccbd0232263f98b66931cf1e6818f0140"
+    },
+    "charset-normalizer@3.4.4": {
+      "url": "https://files.pythonhosted.org/packages/13/69/33ddede1939fdd074bce5434295f38fae7136463422fe4fd3e0e89b98062/charset_normalizer-3.4.4.tar.gz",
+      "sha256": "94537985111c35f28720e43603b8e7b43a6ecfb2ce1d3058bbe955b73404e21a"
+    },
+    "charset-normalizer@3.4.5": {
+      "url": "https://files.pythonhosted.org/packages/1d/35/02daf95b9cd686320bb622eb148792655c9412dbb9b67abb5694e5910a24/charset_normalizer-3.4.5.tar.gz",
+      "sha256": "95adae7b6c42a6c5b5b559b1a99149f090a57128155daeea91732c8d970d8644"
+    },
+    "charset-normalizer@3.4.3": {
+      "url": "https://files.pythonhosted.org/packages/83/2d/5fd176ceb9b2fc619e63405525573493ca23441330fcdaee6bef9460e924/charset_normalizer-3.4.3.tar.gz",
+      "sha256": "6fce4b8500244f6fcb71465d4a4930d132ba9ab8e71a7859e6a5d59851068d14"
+    },
+    "beautifulsoup4@4.13.4": {
+      "url": "https://files.pythonhosted.org/packages/d8/e4/0c4c39e18fd76d6a628d4dd8da40543d136ce2d1752bd6eeeab0791f4d6b/beautifulsoup4-4.13.4.tar.gz",
+      "sha256": "dbb3c4e1ceae6aefebdaf2423247260cd062430a410e38c66f2baa50a8437195"
+    },
+    "beautifulsoup4@4.13.5": {
+      "url": "https://files.pythonhosted.org/packages/85/2e/3e5079847e653b1f6dc647aa24549d68c6addb4c595cc0d902d1b19308ad/beautifulsoup4-4.13.5.tar.gz",
+      "sha256": "5e70131382930e7c3de33450a2f54a63d5e4b19386eab43a5b34d594268f3695"
+    },
+    "beautifulsoup4@4.13.2": {
+      "url": "https://files.pythonhosted.org/packages/52/f4/c64f8d746f61edb305afc057c58895d0ded4b01532472aff6a5e15ba4655/beautifulsoup4-4.13.2.tar.gz",
+      "sha256": "da9184389e6848818cf31c970ba3cbe6f33c2b8fbabd70d5bd4a2bfa0c1c4272"
+    },
+    "jsondiff@2.0.0": {
+      "url": "https://files.pythonhosted.org/packages/dd/13/2b691afe0a90fb930a32b8fc1b0fd6b5bdeaed459a32c5a58dc6654342da/jsondiff-2.0.0.tar.gz",
+      "sha256": "2795844ef075ec8a2b8d385c4d59f5ea48b08e7180fce3cb2787be0db00b1fb4"
+    },
+    "jsondiff@2.1.1": {
+      "url": "https://files.pythonhosted.org/packages/9e/c4/efc93ce3c13daeeacd39c98f9b9b720bea85b2970282553a2aad07cf5b01/jsondiff-2.1.1.tar.gz",
+      "sha256": "c7dfd4f8c9307500a536e9b93492b2c1ba62dac2b3c5189aa6e37d63b427b4d8"
+    },
+    "jsondiff@1.2.0": {
+      "url": "https://files.pythonhosted.org/packages/64/5c/2b4b0ae4d42cb1b0b1a89ab1c4d9fe02c72461e33a5d02009aa700574943/jsondiff-1.2.0.tar.gz",
+      "sha256": "34941bc431d10aa15828afe1cbb644977a114e75eef6cc74fb58951312326303"
+    },
+    "python-box@7.1.1": {
+      "url": "https://files.pythonhosted.org/packages/69/0d/b463241f95bc0dc47dee176508fb0c1cf2d5ca100832ccf10b75401bfed4/python-box-7.1.1.tar.gz",
+      "sha256": "2a3df244a5a79ac8f8447b5d11b5be0f2747d7b141cb2866060081ae9b53cc50"
+    },
+    "python-box@7.2.0": {
+      "url": "https://files.pythonhosted.org/packages/d2/e4/8de6f91bb2a3c07eab631a2d8fc100fa759529b8576ea01c1c5d83ef886c/python_box-7.2.0.tar.gz",
+      "sha256": "551af20bdab3a60a2a21e3435120453c4ca32f7393787c3a5036e1d9fc6a0ede"
+    },
+    "python-box@7.0.1": {
+      "url": "https://files.pythonhosted.org/packages/11/b4/3db81c812236f252f833dcfd470a559a26d0a86a0371be70b84f4f283440/python-box-7.0.1.tar.gz",
+      "sha256": "dc6724f88255ccbc07092abd506281439cc2b75c6569c754ffc2b22580e7ae06"
+    },
+    "yarl@1.20.0": {
+      "url": "https://files.pythonhosted.org/packages/62/51/c0edba5219027f6eab262e139f73e2417b0f4efffa23bf562f6e18f76ca5/yarl-1.20.0.tar.gz",
+      "sha256": "686d51e51ee5dfe62dec86e4866ee0e9ed66df700d55c828a615640adc885307"
+    },
+    "yarl@1.20.1": {
+      "url": "https://files.pythonhosted.org/packages/3c/fb/efaa23fa4e45537b827620f04cf8f3cd658b76642205162e072703a5b963/yarl-1.20.1.tar.gz",
+      "sha256": "d017a4997ee50c91fd5466cef416231bb82177b93b029906cefc542ce14c35ac"
+    },
+    "yarl@1.19.0": {
+      "url": "https://files.pythonhosted.org/packages/fc/4d/8a8f57caccce49573e567744926f88c6ab3ca0b47a257806d1cf88584c5f/yarl-1.19.0.tar.gz",
+      "sha256": "01e02bb80ae0dbed44273c304095295106e1d9470460e773268a27d11e594892"
+    },
+    "deepdiff@9.0.0": {
+      "url": "https://files.pythonhosted.org/packages/24/20/63dd34163ed07393968128dc8c7ab948c96e47c4ce76976ea533de64909d/deepdiff-9.0.0.tar.gz",
+      "sha256": "4872005306237b5b50829803feff58a1dfd20b2b357a55de22e7ded65b2008a7"
+    },
+    "deepdiff@9.1.0": {
+      "url": "https://files.pythonhosted.org/packages/f9/6b/6a4a5aaf38535eb332c2856aa08e73ed7c549d0851b1215401af0a2db1a7/deepdiff-9.1.0.tar.gz",
+      "sha256": "07e9e366fab4297755153c4eab795ad4ef3cbd0d51660e847f5751c6bd727687"
+    },
+    "deepdiff@8.4.0": {
+      "url": "https://files.pythonhosted.org/packages/a1/f1/f448ddeedbbc5f5bb1f6d9e4d7d2d6a1454252b0cba0c2bf317881427f09/deepdiff-8.4.0.tar.gz",
+      "sha256": "13bdc83c51a2a698d001e367b5766fcf2f74cec4984124bd5d7c15bac9ecee53"
+    },
+    "pyquery@2.0.1": {
+      "url": "https://files.pythonhosted.org/packages/ae/48/79e774ea00b671d08867f06d9258203be81834236c150ac00e942d8fc4db/pyquery-2.0.1.tar.gz",
+      "sha256": "0194bb2706b12d037db12c51928fe9ebb36b72d9e719565daba5a6c595322faf"
+    },
+    "pyquery@2.0.2": {
+      "url": "https://files.pythonhosted.org/packages/1a/48/500aa06c23443919c76b6ac4e5e3c3e57271b99a026beac00fd676e7208c/pyquery-2.0.2.tar.gz",
+      "sha256": "a17b5e0b22810fccf264795c4671fd67dfb27a697a4ecf627cdbbddbcf93a7fb"
+    },
+    "pyquery@1.4.1": {
+      "url": "https://files.pythonhosted.org/packages/6b/94/4663206f709ac32446e995227cc5be34d5e2aa74ba8f92b8083c2740d3d7/pyquery-1.4.1.tar.gz",
+      "sha256": "8fcf77c72e3d602ce10a0bd4e65f57f0945c18e15627e49130c27172d4939d98"
+    },
+    "pyparsing@3.2.1": {
+      "url": "https://files.pythonhosted.org/packages/8b/1a/3544f4f299a47911c2ab3710f534e52fea62a633c96806995da5d25be4b2/pyparsing-3.2.1.tar.gz",
+      "sha256": "61980854fd66de3a90028d679a954d5f2623e83144b5afe5ee86f43d762e5f0a"
+    },
+    "pyparsing@3.2.2": {
+      "url": "https://files.pythonhosted.org/packages/55/f0/3a81fb395058f5fc84bccb0dc9ca09eddf69b3cc86ccab6729c680121912/pyparsing-3.2.2.tar.gz",
+      "sha256": "2a857aee851f113c2de9d4bfd9061baea478cb0f1c7ca6cbf594942d6d111575"
+    },
+    "pyparsing@3.2.0": {
+      "url": "https://files.pythonhosted.org/packages/8c/d5/e5aeee5387091148a19e1145f63606619cb5f20b83fccb63efae6474e7b2/pyparsing-3.2.0.tar.gz",
+      "sha256": "cbf74e27246d595d9a74b186b810f6fbb86726dbf3b9532efb343f6d7294fe9c"
+    },
+    "tqdm@4.68.3": {
+      "url": "https://files.pythonhosted.org/packages/87/d7/0535a28b1f5f24f6612fb3ff1e89fb1a8d160fee0f976e0aa6803862134b/tqdm-4.68.3.tar.gz",
+      "sha256": "00dfa48452b6b6cfae3dd9885636c23d3422d1ec97c66d96818cbd5e0821d482"
+    },
+    "tqdm@4.68.4": {
+      "url": "https://files.pythonhosted.org/packages/ae/5f/57ff8b434839e70dab45601284ea413e947a63799891b7553e5960a793a8/tqdm-4.68.4.tar.gz",
+      "sha256": "19829c9673638f2a0b8617da4cdcb927e831cd88bcfcb6e78d42a4d1af131520"
+    },
+    "tqdm@4.68.0": {
+      "url": "https://files.pythonhosted.org/packages/6a/1e/a5e2602851e2a8c49372e3ed4d8437fa43c996941899af7aea6e30173a3d/tqdm-4.68.0.tar.gz",
+      "sha256": "c627124266fe7904cabb70e88a940d75a06b889a0b11680307a67c18ce094f19"
+    },
+    "qrcode@7.3.1": {
+      "url": "https://files.pythonhosted.org/packages/94/9f/31f33cdf3cf8f98e64c42582fb82f39ca718264df61957f28b0bbb09b134/qrcode-7.3.1.tar.gz",
+      "sha256": "375a6ff240ca9bd41adc070428b5dfc1dcfbb0f2507f1ac848f6cded38956578"
+    },
+    "qrcode@7.4.1": {
+      "url": "https://files.pythonhosted.org/packages/f1/c9/15cd4e3097813a60ecf0fe643af6233008055ae5869a66e53abcb71cb03c/qrcode-7.4.1.tar.gz",
+      "sha256": "26185f4c48ea8a896d5c9a0b080c41b75448e30b533b418ea0c65d91d10f0901"
+    }
+  },
+  "cases": [
+    {
+      "id": "273",
+      "project": "configargparse",
+      "path": "configargparse.py",
+      "title": "Configuration files reject the disabled spelling off for boolean flags. Support either letter case, including flags enabled by default. Keep existing boolean values working.",
+      "test": "import configargparse\nclass Parser(configargparse.ArgumentParser):\n def error(self,msg): raise ValueError\np=Parser()\non=p.add_argument(\"--verbose\",action=\"store_true\")\noff=p.add_argument(\"--quiet\",action=\"store_false\")\nfor value in (\"off\",\"OFF\",\"no\",\"false\"):\n assert p.convert_item_to_command_line_arg(on,\"verbose\",value)==[]\n assert p.convert_item_to_command_line_arg(off,\"quiet\",value)==[]\nassert p.convert_item_to_command_line_arg(on,\"verbose\",\"yes\")==[\"--verbose\"]",
+      "fixed": "1.7.1",
+      "reference": [
+        1135,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.5.3",
+          "line": 801,
+          "count": 1
+        },
+        {
+          "version": "1.5.2",
+          "line": 793,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "660",
+      "project": "decouple",
+      "path": "decouple/registry.py",
+      "title": "Registering the first handler crashes before dispatch. Ensure empty registries can add default or custom priorities, including multiple handlers and independent event names.",
+      "test": "from decouple.registry import Registry\nr=Registry()\na,b,c=lambda e:1,lambda e:2,lambda e:3\nr.add(\"start\",a)\nr.add(\"start\",b,4)\nr.add(\"stop\",c,3)\nassert set(r.get(\"start\"))=={a,b}\nassert r.get(\"stop\")==[c]",
+      "fixed": "0.0.7",
+      "reference": [
+        14,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.0.6",
+          "line": 14,
+          "count": 1
+        },
+        {
+          "version": "0.0.3",
+          "line": 14,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "11948",
+      "project": "python-liquid",
+      "path": "liquid/context.py",
+      "title": "Cycling over zero items raises an arithmetic error. Treat the empty cycle as staying at index zero, keeping other cycles independent and wrapping normally.",
+      "test": "from liquid.context import RenderContext\nfrom types import SimpleNamespace\nobj=SimpleNamespace(tag_namespace={\"cycles\":{}})\ncycle=lambda key,n:RenderContext.cycle(obj,key,n)\nassert cycle(\"empty\",0)==0\nassert cycle(\"empty\",0)==0\nassert [cycle(\"a\",2) for _ in range(4)]==[0,1,0,1]",
+      "fixed": "2.2.2",
+      "reference": [
+        324,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.2.1",
+          "line": 319,
+          "count": 1
+        },
+        {
+          "version": "2.2.0",
+          "line": 319,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "12459",
+      "project": "url-normalize",
+      "path": "url_normalize/normalize_fragment.py",
+      "title": "Normalizing a fragment changes the equals separator in anchor parameters. Keep literal and encoded separators usable without relaxing escaping for spaces or slashes.",
+      "test": "from url_normalize.normalize_fragment import normalize_fragment as f\nassert f(\"p=a b\")==\"p=a%20b\"\nassert f(\"a%3Db/c\")==\"a=b%2Fc\"\nassert f(\"a=b=c\")==\"a=b=c\"",
+      "fixed": "2.1.0",
+      "reference": [
+        27,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.0.1",
+          "line": 18,
+          "count": 1
+        },
+        {
+          "version": "2.0.0",
+          "line": 18,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "919",
+      "project": "edn-format",
+      "path": "edn_format/edn_lex.py",
+      "title": "Hexadecimal integers containing lowercase digits do not parse like their uppercase equivalents. Retain signed values and ordinary decimal parsing.",
+      "test": "from edn_format import loads\nassert loads(\"0xabc\")==2748\nassert loads(\"-0xaF\")==-175\nassert loads(\"0xFA\")==250\nassert loads(\"42\")==42",
+      "fixed": "0.8.0",
+      "reference": [
+        295,
+        1
+      ],
+      "targets": [
+        {
+          "version": "0.7.5",
+          "line": 259,
+          "count": 1
+        },
+        {
+          "version": "0.6.5",
+          "line": 229,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "20517",
+      "project": "charset-normalizer",
+      "path": "src/charset_normalizer/utils.py",
+      "title": "Encoding detection rejects mutable binary buffers. Accept bytearrays the same as bytes and still reject text.",
+      "test": "from charset_normalizer.utils import any_specified_encoding as f\nb=b\"# coding: utf-8\"\nassert f(bytearray(b))==f(b)==\"utf_8\"\nassert f(bytearray(b\"plain\")) is None\ntry: f(\"text\")\nexcept TypeError: pass\nelse: raise AssertionError",
+      "fixed": "3.4.5",
+      "reference": [
+        235,
+        1
+      ],
+      "targets": [
+        {
+          "version": "3.4.4",
+          "line": 229,
+          "count": 1
+        },
+        {
+          "version": "3.4.3",
+          "line": 229,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "20037",
+      "project": "beautifulsoup4",
+      "path": "bs4/builder/_lxml.py",
+      "title": "XML tag parsing throws on an unmatched opening brace. Preserve incomplete names as ordinary tags without disturbing qualified names.",
+      "test": "from bs4.builder._lxml import LXMLTreeBuilderForXML\ndef f(s): return LXMLTreeBuilderForXML._getNsTag(None,s)\nassert f(\"{open\")==(None,\"{open\")\nassert f(\"{urn:doc}tag\")==(\"urn:doc\",\"tag\")\nassert f(\"local}name\")==(None,\"local}name\")",
+      "fixed": "4.13.5",
+      "reference": [
+        197,
+        1
+      ],
+      "targets": [
+        {
+          "version": "4.13.4",
+          "line": 195,
+          "count": 1
+        },
+        {
+          "version": "4.13.2",
+          "line": 190,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "22087",
+      "project": "jsondiff",
+      "path": "jsondiff/__init__.py",
+      "title": "Explicit list diffs lose individual edits when the two sides have no overlap. Retain operations even for zero similarity and keep whole replacements when no operations are available.",
+      "test": "from jsondiff import ExplicitJsonDiffSyntax, insert, delete\ns=ExplicitJsonDiffSyntax()\nassert s.emit_list_diff([1],[2],0.0,[(0,2)],{},[(0,1)])=={insert:[(0,2)],delete:[0]}\nassert s.emit_list_diff([1],[2],0.0,[],{0:2},[])=={0:2}\nassert s.emit_list_diff([1],[2],0.0,[],{},[])==[2]\nassert s.emit_list_diff([1],[1],1.0,[],{},[])=={}",
+      "fixed": "2.1.1",
+      "reference": [
+        246,
+        1
+      ],
+      "targets": [
+        {
+          "version": "2.0.0",
+          "line": 174,
+          "count": 1
+        },
+        {
+          "version": "1.2.0",
+          "line": 174,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "23361",
+      "project": "python-box",
+      "path": "box/box.py",
+      "title": "Checking a dotted key below a numeric or null value can crash. Membership should return false there while still finding actual nested keys.",
+      "test": "from box import Box\nb=Box({\"a\":1,\"b\":{\"x\":2},\"c\":None},box_dots=True)\nassert (\"a.x\" in b) is False\nassert \"b.x\" in b\nassert \"c.x\" not in b\nassert \"a\" in b",
+      "fixed": "7.2.0",
+      "reference": [
+        418,
+        2
+      ],
+      "targets": [
+        {
+          "version": "7.1.1",
+          "line": 418,
+          "count": 1
+        },
+        {
+          "version": "7.0.1",
+          "line": 413,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "25211",
+      "project": "yarl",
+      "path": "yarl/_parse.py",
+      "title": "Parsing a URL with empty brackets in the host raises an unexpected indexing error. Report an ordinary invalid URL and retain valid bracketed hosts.",
+      "test": "from yarl._parse import split_url\ntry: split_url(\"http://[]/foo\")\nexcept ValueError: pass\nelse: raise AssertionError\nassert split_url(\"https://[::1]/hello\")[1]==\"[::1]\"\nassert split_url(\"http://example.org/\")[1]==\"example.org\"",
+      "fixed": "1.20.1",
+      "reference": [
+        72,
+        1
+      ],
+      "targets": [
+        {
+          "version": "1.20.0",
+          "line": 72,
+          "count": 1
+        },
+        {
+          "version": "1.19.0",
+          "line": 72,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "20820",
+      "project": "deepdiff",
+      "path": "deepdiff/delta.py",
+      "title": "Sorting delta paths sometimes crashes on mixed types below the same key. Keep the existing string ordering fallback for incomparable types and normal numeric ordering for numbers.",
+      "test": "from deepdiff.delta import Delta\ndef f(a,b): return Delta._sort_comparison((a,0),(b,0))\nassert f(\"root[1][2]\",\"root[1]['z']\")==-1\nassert f(\"root[1]['z']\",\"root[1][2]\")==1\nassert f(\"root[1][11]\",\"root[1][2]\")==1\nassert f(\"root[1]\",\"root[1]\")==0",
+      "fixed": "9.1.0",
+      "reference": [
+        447,
+        1
+      ],
+      "targets": [
+        {
+          "version": "9.0.0",
+          "line": 451,
+          "count": 1
+        },
+        {
+          "version": "8.4.0",
+          "line": 427,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "23324",
+      "project": "pyquery",
+      "path": "pyquery/pyquery.py",
+      "title": "Setting several attributes with a single dictionary crashes. Keep the single-name getter and setter working and allow multiple attributes at once.",
+      "test": "from pyquery import PyQuery\nq=PyQuery(\"<p>Hello</p>\")\nq.attr({\"id\":\"row\",\"title\":\"first\"})\nassert q.attr(\"id\")==\"row\"\nassert q.attr(\"title\")==\"first\"\nq.attr(\"id\",\"new\")\nassert q.attr(\"id\")==\"new\"",
+      "fixed": "2.0.2",
+      "reference": [
+        781,
+        2
+      ],
+      "targets": [
+        {
+          "version": "2.0.1",
+          "line": 771,
+          "count": 1
+        },
+        {
+          "version": "1.4.1",
+          "line": 785,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "23097",
+      "project": "pyparsing",
+      "path": "pyparsing/core.py",
+      "title": "When alternatives fail immediately after leading whitespace the parser blames just one option. Report the combined expected alternatives, keeping the deeper error if one option partially matched.",
+      "test": "import pyparsing as p\nexpr=p.Literal(\"one\")|p.Literal(\"two\")\nfor value in [\"  xyz\",\"x\"]:\n try: expr.parseImpl(value,0)\n except p.ParseException as e: assert e.msg==expr.errmsg\n else: raise AssertionError\nexpr=(p.Literal(\"x\")+p.Literal(\"y\"))|p.Literal(\"z\")\ntry: expr.parseImpl(\"  x!\",0)\nexcept p.ParseException as e: assert e.loc==3 and e.msg!=expr.errmsg\nelse: raise AssertionError",
+      "fixed": "3.2.2",
+      "reference": [
+        4450,
+        2
+      ],
+      "targets": [
+        {
+          "version": "3.2.1",
+          "line": 4396,
+          "count": 1
+        },
+        {
+          "version": "3.2.0",
+          "line": 4400,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "23768",
+      "project": "tqdm",
+      "path": "tqdm/std.py",
+      "title": "When there is a total, a custom progress format without a bar placeholder ignores the output width. Respect terminal display widths including wide characters and keep uncapped text intact.",
+      "test": "from tqdm import tqdm\nfrom tqdm.utils import disp_len\ndef fmt(s,n): return tqdm.format_meter(3,10,1,ncols=n,prefix=s,bar_format=\"{desc}\")\nassert fmt(\"abcdefgh\",4)==\"abcd\"\nassert disp_len(fmt(\"测试测试\",4))==4\nassert fmt(\"abc\",8)==\"abc\"\nassert fmt(\"abcdef\",None)==\"abcdef\"",
+      "fixed": "4.68.4",
+      "reference": [
+        632,
+        1
+      ],
+      "targets": [
+        {
+          "version": "4.68.3",
+          "line": 632,
+          "count": 1
+        },
+        {
+          "version": "4.68.0",
+          "line": 632,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "23430",
+      "project": "qrcode",
+      "path": "qrcode/image/svg.py",
+      "title": "SVG fragments silently drop custom attributes and the requested SVG version during image creation. Preserve defaults for calls without options.",
+      "test": "from qrcode.image.svg import SvgFragmentImage\nimg=SvgFragmentImage.__new__(SvgFragmentImage)\nimg.pixel_size=50\na=img.new_image(version=\"2.0\",id=\"symbol\")\nassert a.get(\"id\")==\"symbol\"\nassert a.get(\"version\")==\"2.0\"\nassert img.new_image().get(\"version\")==\"1.1\"",
+      "fixed": "7.4.1",
+      "reference": [
+        63,
+        1
+      ],
+      "targets": [
+        {
+          "version": "7.3.1",
+          "line": 46,
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

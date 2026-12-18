@@ -104,7 +104,7 @@ npm run smoke -- --desktop "C:\Program Files\DSH\DeepSeek Harness.exe"
 
 同一活跃会话中的多条普通笔记会跨整批合并共用一次会话快照（即使同会话内混有执行经验也不打断批处理）。每条笔记仍需核对对应事件。插件在内存中各保留多槽位 LRU 搜索索引和关联召回索引。只有有序输入的摘要匹配时才复用索引，排序使用本次核验的记录和向量。最终选择结果不缓存。
 
-词法和向量检索在预算内选出候选。包括问句和确认请求在内的语义判断交给模型，由它决定相关性、时效、更正以及历史结果的解释。仅拒存写入（`declinesMemory`）时只关闭自动提取和轮后学习，仍保留对既有项目规则的只读召回；显式停用召回（`optedOut`）则同时跳过召回。有原文依据的撤回只建议用户执行 `memory forget KEY`，不会自行删除。明确命令、权限、隐私、拒存、原文核对、日期运算和预算仍由代码检查。旧版的实验排序器移至[独立评测仓库](https://github.com/xu91102/mindmem-benchmarks/tree/main/research/legacy-evidence)。
+词法和向量检索在预算内选出候选。包括问句和确认请求在内的语义判断交给模型，由它决定相关性、时效、更正以及历史结果的解释。仅拒存写入（`declinesMemory`）时只关闭自动提取和轮后学习，仍保留对既有项目规则的只读召回；显式停用召回（`optedOut`）则同时跳过召回。有原文依据的撤回只建议用户执行 `memory forget KEY`，不会自行删除。明确命令、权限、隐私、拒存、原文核对、日期运算和预算仍由代码检查。旧版的实验排序器移至[评测目录](../benchmarks/legacy-evidence)。
 
 模型选择器分别读取 10 个工程状态维度（`project.architecture`、`project.build_test`、`project.release`、`project.conventions`、`project.dependencies`、`project.pitfalls`、`project.decisions`、`project.goals`、`user.preferences`、`team.workflows`）和排序后的候选原文，读取旧版数据库时会自动把[附录 A](https://arxiv.org/pdf/2611.16223v4#page=12) 槽位映射升级到工程维度。常规写入选择器接收全部 10 个维度，并兼容 Markdown 代码块或文本包裹的 JSON 响应。手动写入的内容兼作提示。插件在提供提示和排序前逐条核验来源。选择器提出本轮回复建议，分别选择状态和候选原文。选中的状态可以关联首轮候选以外的事件。插件先校验全部引用，再按选择顺序保留每个维度的前 8 条不同记录。超限时舍弃建议和模型提议的写入。未知引用会使整次选择失效。注入前，插件对选中的来源再次核对会话、序号、时间、原文范围和摘要，并复查版本。共享条目还须匹配手动全局设置。主模型按时间顺序收到证据，只有选中的来源全部可用且预算允许时才附带建议和关联状态。本轮建议不会成为历史事实。
 
@@ -146,7 +146,7 @@ verifiedPatchTools: [test_edit]
 
 宿主负责提供当前源码、工具、模型和重试预算。导出的函数只校验数据和组织反馈，由可访问会话存储的 DSH 宿主调用。生成前用 `preparePatch(numberedLines, { maxRemoved: 4, maxInserted: 6, maxChars: 800 })` 校验连续行号和编辑上限。行号从 1 开始，如 `[[8, "    return x"]]`。每行不含换行符，文件末尾的换行不额外算一行。将返回的 `window`、`instruction` 和当前源码一起交给模型。示例上限可调整，长度按 UTF-16 码元计，最多 4096。
 
-登记的检查工具先运行 `plan.inspect(draft)`。返回 `format`、`range`、`window`、`size` 或 `unchanged` 时拒绝草稿。返回 `undefined` 时继续检查语法、权限，并在隔离环境里执行回归测试。明确失败时用 `patchRejection(reason)` 生成带非零退出标记的单个文本结果。只有相应检查确实失败时才使用 `syntax`、`policy` 或 `regression`。超时和基础设施故障不能记成坏补丁。重试时把原始源码、失败草稿和 `plan.retry(draft, reason)` 交回同一模型重新生成，再完整校验新稿。[评测脚本](https://github.com/xu91102/mindmem-benchmarks/blob/main/research/fidelity/repair/run.ts)提供了一次重试的接入示例。
+登记的检查工具先运行 `plan.inspect(draft)`。返回 `format`、`range`、`window`、`size` 或 `unchanged` 时拒绝草稿。返回 `undefined` 时继续检查语法、权限，并在隔离环境里执行回归测试。明确失败时用 `patchRejection(reason)` 生成带非零退出标记的单个文本结果。只有相应检查确实失败时才使用 `syntax`、`policy` 或 `regression`。超时和基础设施故障不能记成坏补丁。重试时把原始源码、失败草稿和 `plan.retry(draft, reason)` 交回同一模型重新生成，再完整校验新稿。[评测脚本](../benchmarks/fidelity/repair/run.ts)提供了一次重试的接入示例。
 
 开启 `learnPatchFailures: true` 后，即便在同一输入上重试成功，也保留首个证据完整的失败补丁。重试格式错误但有可信拒绝回执，仍能保留先前的有效反例。末次回执缺失或含敏感内容时跳过。直接召回被拒编辑要求同项目、同一原文件版本。检查配置核验一致时，模型可以同时对比成败案例，即使用户换了说法。配置不匹配时跳过该反例。缺少配置摘要的旧回执仅在请求完全相同且该文件没有匹配的当前成功编辑时可用。使用内置检查器[在同一项目换版本后复查](repair.zh-CN.md#在同一项目换版本后复查失败假设)后，模型在相同检查配置下可参考旧假设，归纳请求不含被拒编辑。[检查器配置与证据](repair.zh-CN.md)
 
