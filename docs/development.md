@@ -1,6 +1,6 @@
 # MindMem development and acceptance
 
-**English** · [简体中文](development.zh-CN.md) · [Project home](../README.md) · [Evaluation methods](../research/README.md)
+**English** · [简体中文](development.zh-CN.md) · [Project home](../README.md) · [Evaluation methods](https://github.com/xu91102/mindmem-benchmarks#setup)
 
 **The V4 evaluations met all five numeric targets.** DSH verifies sources and can select a small set of verbatim project records locally. Other cases use the current model for selection. The multi-hop target uses a separate offline corpus with speaker labels. See the [paired evaluation](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v4/README.md).
 
@@ -39,7 +39,7 @@
 
 ## Local checks
 
-Check the plugin and current evaluation scripts from the repository root.
+Run the product checks from the repository root.
 
 ```sh
 npm ci
@@ -48,7 +48,9 @@ npm test -- --no-cache
 npm run build
 ```
 
-See the [V38 instructions](../research/v38/README.md#reproduction) for offline scoring and live extraction. Live runs consume quota. Keep credentials, inputs and per-message records outside the repository.
+CI also runs the [benchmark tests](https://github.com/xu91102/mindmem-benchmarks#setup) against the candidate MindMem commit in a temporary workspace. Local builds and plugin installation work independently of the benchmark repository.
+
+See the [V38 instructions](https://github.com/xu91102/mindmem-benchmarks/blob/main/research/v38/README.md#reproduction) for offline scoring and live extraction. Live runs consume quota. Keep credentials, inputs and per-message records outside the repository.
 
 ### Local memory latency
 

@@ -1,6 +1,6 @@
 # MindMem 开发与验收
 
-[English](development.md) · **简体中文** · [项目首页](../README.zh-CN.md) · [评测方法](../research/README.md)
+[English](development.md) · **简体中文** · [项目首页](../README.zh-CN.md) · [评测方法](https://github.com/xu91102/mindmem-benchmarks#setup)
 
 **V4 两组评测覆盖并达到五项数值目标。** DSH 在少量明确的项目原话中可以本地选择，其他情况使用当前模型筛选，并核验选中的来源。多跳指标单独在带说话人标注的离线对话上测得。详见[同模型验收报告](https://github.com/xu91102/dsh-mindmem/blob/617ca1616ac2345b75b658ff43a647e2d448a20a/research/v4/README.zh-CN.md)。
 
@@ -43,7 +43,7 @@
 
 ## 本地复核
 
-从仓库根目录验证插件和当前评测脚本。
+在仓库根目录运行产品检查。
 
 ```sh
 npm ci
@@ -52,7 +52,9 @@ npm test -- --no-cache
 npm run build
 ```
 
-[V38 复现说明](../research/v38/README.md#reproduction)列出了离线复算与在线提取的步骤。在线运行会消耗模型额度。凭据、输入和逐条记录保留在仓库外。
+CI 还会在临时工作区用待合并的 MindMem 提交运行[评测回归测试](https://github.com/xu91102/mindmem-benchmarks#setup)。本地构建和安装插件无需下载评测仓库。
+
+[V38 复现说明](https://github.com/xu91102/mindmem-benchmarks/blob/main/research/v38/README.md#reproduction)列出了离线复算与在线提取的步骤。在线运行会消耗模型额度。凭据、输入和逐条记录保留在仓库外。
 
 ### 本地记忆耗时
 

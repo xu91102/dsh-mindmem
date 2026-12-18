@@ -56,6 +56,17 @@ jobs:
         run: |
           node -e 'const report = require(process.env.RUNNER_TEMP + "/vitest.json")
             if (report.numPassedTests !== report.numTotalTests || !report.numPassedTests) process.exit(1)'
-          for suite in context path reconsider recovery; do
-            python -B -m unittest discover -s "research/fidelity/repair/$suite" -p 'test_*.py'
-          done
+      - name: Check out the benchmark regression suite
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: xu91102/mindmem-benchmarks
+          ref: 5e139a38b76746b00e3581d99f14bba36bd54fe7 # mindmem-benchmarks PR 1
+          path: .benchmarks
+          persist-credentials: false
+      - name: Test benchmark compatibility with this MindMem commit
+        shell: bash
+        run: |
+          workspace="$(bash .benchmarks/scripts/prepare.sh "$PWD")"
+          cd "$workspace"
+          npm ci --no-audit --no-fund
+          bash scripts/check.sh

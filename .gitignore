@@ -13,30 +13,15 @@ __pycache__/
 *.onnx
 *.tsbuildinfo
 
-# Benchmark inputs, model responses and per-question exports
+# Keep local model files, datasets and run logs private.
 *.jsonl
-# Published digests and verdicts only. Raw probe answers stay under .mindmem-runs/.
-!research/fidelity/repair/reconsider/probe-results.jsonl
 *.gguf
+*.parquet
 *.csv
+.mindmem-runs/
 mem0-input.json
 locomo*.json
 longmemeval*.json
 panel.json
-.mindmem-runs/
-research/runs/
-research/v*/initial/
-research/v*/pilot/
-research/v*/round*/
-research/v*/replay*/
-research/v*/generation.json
-research/v*/freeze.json
-# Keep source datasets and private benchmark runs out of version control.
-*.parquet
-research/v*/auto-*/
-research/v*/ranks/
-research/v*/responses/
-research/v*/batch-*.json
-research/v*/ordering/
-research/v*/coding/prepared.json
-research/v*/coding/[0-9]*.json
+# Local research data from checkouts predating the split.
+/research/

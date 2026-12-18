@@ -1,5 +1,0 @@
-h11==0.16.0
-heapdict==1.0.1
-jalali-core==1.0.0
-python-dateutil==2.9.0.post0
-six==1.17.0
